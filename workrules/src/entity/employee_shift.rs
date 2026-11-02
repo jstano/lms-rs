@@ -70,6 +70,7 @@ pub struct EmployeeShift {
     hours_distributions: Vec<HoursDistribution>,
     worked_hours: f64,
     net_hours: f64,
+    reg_hours: f64,
     adj_hours: f64,
     reg_rate: f64,
     shift_category_id: Option<i32>,
@@ -93,6 +94,15 @@ pub struct EmployeeShift {
     /// The *persisted* errors, as last saved. Distinct from
     /// [`derived_errors`](EmployeeShift::derived_errors).
     errors: Vec<ShiftErrorType>,
+    /// The persisted `overlap` flag: this shift overlaps another. Set by the
+    /// calculation, not by anything in the rules tree, so rules only read it.
+    /// Distinct from [`is_overlapping`](EmployeeShift::is_overlapping), which
+    /// compares two shifts' times.
+    overlap: bool,
+    /// `getMgrApprovedBy()`: the id of the `WatsonUser` who approved the shift.
+    mgr_approved_by: Option<i32>,
+    /// `getMgrApprovedDT()`: when, in the approving user's local time.
+    mgr_approved_dt: Option<LocalDateTime>,
 }
 
 impl EmployeeShift {
@@ -118,6 +128,7 @@ impl EmployeeShift {
             hours_distributions: Vec::new(),
             worked_hours: 0.0,
             net_hours: 0.0,
+            reg_hours: 0.0,
             adj_hours: 0.0,
             reg_rate: 0.0,
             shift_category_id: None,
@@ -126,6 +137,9 @@ impl EmployeeShift {
             schedule_lunch_adjustment: false,
             reallocated_to_earning_hours: 0.0,
             errors: Vec::new(),
+            overlap: false,
+            mgr_approved_by: None,
+            mgr_approved_dt: None,
         }
     }
 
@@ -134,6 +148,43 @@ impl EmployeeShift {
     pub fn with_errors(mut self, errors: Vec<ShiftErrorType>) -> Self {
         self.errors = errors;
         self
+    }
+
+    /// Set the persisted `overlap` flag, as loading from the database would.
+    #[must_use]
+    pub fn with_overlap(mut self, overlap: bool) -> Self {
+        self.overlap = overlap;
+        self
+    }
+
+    /// Whether the shift is flagged as overlapping another. `isOverlap()`.
+    pub fn is_overlap(&self) -> bool {
+        self.overlap
+    }
+
+    /// Set the manager approval, as loading from the database would.
+    #[must_use]
+    pub fn with_mgr_approval(mut self, by: i32, at: LocalDateTime) -> Self {
+        self.mgr_approved_by = Some(by);
+        self.mgr_approved_dt = Some(at);
+        self
+    }
+
+    /// `getMgrApprovedBy()`: the approving user's id, if approved.
+    pub fn mgr_approved_by(&self) -> Option<i32> {
+        self.mgr_approved_by
+    }
+
+    /// `getMgrApprovedDT()`: when the shift was approved, if it was.
+    pub fn mgr_approved_dt(&self) -> Option<LocalDateTime> {
+        self.mgr_approved_dt
+    }
+
+    /// `setMgrApprovedBy` and `setMgrApprovedDT` together, which is how every
+    /// caller uses them.
+    pub fn approve(&mut self, by: i32, at: LocalDateTime) {
+        self.mgr_approved_by = Some(by);
+        self.mgr_approved_dt = Some(at);
     }
 
     /// Set the start and end directly, as loading from the database would.
@@ -314,6 +365,16 @@ impl EmployeeShift {
         self
     }
 
+    /// Set the persisted regular hours, as loading from the database would.
+    ///
+    /// Java's `calcOTHours` derives it as net − overtime − double time; the
+    /// holiday-eligibility helpers read the stored column.
+    #[must_use]
+    pub fn with_reg_hours(mut self, reg_hours: f64) -> Self {
+        self.reg_hours = reg_hours;
+        self
+    }
+
     /// Set the persisted worked hours directly, the same way
     /// [`with_net_hours`](Self::with_net_hours) sets net hours — for a spec
     /// that fixes `workedHours` on the fixture rather than deriving it from
@@ -346,6 +407,11 @@ impl EmployeeShift {
     /// `getNetHours()` — worked hours plus adjustments, rounded to 2 places.
     pub fn net_hours(&self) -> f64 {
         self.net_hours
+    }
+
+    /// `getRegHours()` — the stored regular-hours column.
+    pub fn reg_hours(&self) -> f64 {
+        self.reg_hours
     }
 
     /// `getAdjHours()`.
@@ -902,6 +968,62 @@ impl EmployeeShift {
     /// `ShiftUtil.getBreaks(shift, false)` — the rounded-time breaks.
     pub fn breaks(&self) -> Vec<DateTimeRange> {
         self.breaks_using(false)
+    }
+
+    /// `ShiftUtil.getBreaksFromShift(shift, useActual)`: a break is a BREAK (or MEAL)
+    /// punch **immediately followed** by a BACK in `PunchTimeComparator` order — unlike
+    /// [`breaks_using`](Self::breaks_using), which pairs by position. Needs more than
+    /// two punches and no persisted errors.
+    ///
+    /// Java finds "the punch after" with `punches.indexOf(punch) + 1`, which is the
+    /// **first** equal element; punches are compared by identity, so a shift that holds
+    /// the same punch twice (the post-punch temp shift can) pairs the second copy with
+    /// whatever follows the first. `identity` carries that: `identity[i]` names punch
+    /// `i`, and two punches with the same name are the same object. A BREAK that is the
+    /// last punch throws in Java; here it pairs with nothing (divergence 150).
+    pub fn breaks_from_shift_with_identity(
+        &self,
+        use_actual: bool,
+        identity: &[usize],
+    ) -> Vec<DateTimeRange> {
+        let mut breaks = Vec::new();
+        if self.has_errors() || self.punches.len() <= 2 {
+            return breaks;
+        }
+        let order = self.punch_order();
+        for &index in &order {
+            let punch = &self.punches[index];
+            if !matches!(punch.punch_type(), PunchType::Break | PunchType::Meal) {
+                continue;
+            }
+            // `indexOf(punch)`: the first position in sorted order holding this same punch.
+            let Some(position) = order.iter().position(|&o| identity[o] == identity[index]) else {
+                continue;
+            };
+            let Some(&after) = order.get(position + 1) else {
+                continue;
+            };
+            let after = &self.punches[after];
+            if after.punch_type() != PunchType::Back {
+                continue;
+            }
+            let (from, to) = if use_actual {
+                (punch.adj_time(), after.adj_time())
+            } else {
+                (punch.rounded_time(), after.rounded_time())
+            };
+            if let (Some(from), Some(to)) = (from, to) {
+                breaks.push(DateTimeRange::of(from, to));
+            }
+        }
+        breaks
+    }
+
+    /// [`breaks_from_shift_with_identity`](Self::breaks_from_shift_with_identity) with
+    /// every punch distinct. `ShiftUtil.getBreaksFromShift`.
+    pub fn breaks_from_shift(&self, use_actual: bool) -> Vec<DateTimeRange> {
+        let identity: Vec<usize> = (0..self.punches.len()).collect();
+        self.breaks_from_shift_with_identity(use_actual, &identity)
     }
 
     /// The time of the first punch of a type, by adjusted time (`use_actual`)

@@ -169,6 +169,14 @@ mod tests {
         fn eligible_hours(&self, _employee_id: i32, _period: &DateRange) -> Option<EligibleHours> {
             self.eligible_hours
         }
+        fn load_holiday_eligibility_hours(
+            &self,
+            _employee_id: i32,
+            _period: &DateRange,
+            _property_ids: &[i32],
+        ) -> Vec<crate::rules::algorithm::holidayeligibility::hours::HolidayEligibilityHours> {
+            Vec::new()
+        }
     }
 
     fn home_status(hourly_rate: f64) -> EmployeeJobStatus {

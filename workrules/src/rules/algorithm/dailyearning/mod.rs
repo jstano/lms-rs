@@ -352,6 +352,7 @@ pub(crate) mod fixtures {
 
     /// Always answers one earning type, whatever id is asked for — the specs
     /// stub `findByID(_)` / `findByID(0)` the same way.
+    #[derive(Clone)]
     pub struct FixedEarningType(pub EarningType);
 
     impl EarningTypePort for FixedEarningType {

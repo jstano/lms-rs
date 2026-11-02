@@ -12,7 +12,10 @@
 
 use crate::common::enums::employee_avail_type::EmployeeAvailType;
 use crate::common::enums::employee_status_type::EmployeeStatusType;
+use crate::entity::assignment::Assignment;
+use crate::entity::employee_assignment::EmployeeAssignment;
 use crate::entity::employee_availability::EmployeeAvailability;
+use crate::entity::employee_certification::EmployeeCertification;
 use crate::entity::employee_job_status::EmployeeJobStatus;
 use crate::entity::employee_status::EmployeeStatus;
 use crate::entity::rule_set::RuleSet;
@@ -35,6 +38,8 @@ pub struct Employee {
     statuses: Vec<EmployeeStatus>,
     rule_sets: Vec<RuleSet>,
     availability: Vec<EmployeeAvailability>,
+    certifications: Vec<EmployeeCertification>,
+    assignments: Vec<EmployeeAssignment>,
 }
 
 impl Employee {
@@ -58,6 +63,8 @@ impl Employee {
             statuses: Vec::new(),
             rule_sets: Vec::new(),
             availability: Vec::new(),
+            certifications: Vec::new(),
+            assignments: Vec::new(),
         }
     }
 
@@ -66,6 +73,52 @@ impl Employee {
     pub fn with_rule_sets(mut self, rule_sets: Vec<RuleSet>) -> Self {
         self.rule_sets = rule_sets;
         self
+    }
+
+    /// Every job status in effect on a date, not only the home one.
+    /// `getActiveEmployeeJobStatusesForDate(LocalDate)`.
+    pub fn active_job_statuses_for_date(&self, date: LocalDate) -> Vec<&EmployeeJobStatus> {
+        self.employee_job_statuses
+            .iter()
+            .filter(|status| status.contains_date(date))
+            .collect()
+    }
+
+    /// Attach the assignments the employee may work. `setAssignments()`.
+    #[must_use]
+    pub fn with_assignments(mut self, assignments: Vec<EmployeeAssignment>) -> Self {
+        self.assignments = assignments;
+        self
+    }
+
+    /// The assignments under `job` (at any depth) that the employee may currently work,
+    /// in the order [`Assignment::assignments_and_sub_assignments`] gives them.
+    /// `assignmentsEmployeeHasAccessTo(job)`.
+    pub fn assignments_employee_has_access_to(
+        &self,
+        job: &Assignment,
+        assignments: &dyn crate::rules::ports::AssignmentPort,
+    ) -> Vec<Assignment> {
+        job.assignments_and_sub_assignments(assignments)
+            .into_iter()
+            .filter(|a| {
+                self.assignments
+                    .iter()
+                    .any(|e| e.is_active() && e.assignment_id() == a.id())
+            })
+            .collect()
+    }
+
+    /// Attach the certifications the employee holds. `setCertifications()`.
+    #[must_use]
+    pub fn with_certifications(mut self, certifications: Vec<EmployeeCertification>) -> Self {
+        self.certifications = certifications;
+        self
+    }
+
+    /// `getCertifications()`.
+    pub fn certifications(&self) -> &[EmployeeCertification] {
+        &self.certifications
     }
 
     /// Attach the dates accrual and eligibility rules measure from.

@@ -2,22 +2,27 @@
 //!
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/hibernate/entity/EmployeeTimeOff.java`.
 //!
-//! A request for time away. Only what the `schedulelabel` rules read comes
-//! across: the status, the span, whether it is a full-day request, and the
-//! type's id. The approval trail, the distributions and the notes do not.
+//! A request for time away. Only what the rules read comes across: the status,
+//! the span, whether it is a full-day request, the type's id and default earning
+//! type, the hours requested and the day-by-day distributions. The approval trail
+//! and the notes do not.
 
 use crate::common::enums::time_off_status::TimeOffStatus;
+use crate::entity::tor_distribution::TorDistribution;
 use date_range_rs::datetimerange::date_time_range::DateTimeRange;
 use joda_rs::{LocalDate, LocalDateTime};
 
 /// A time-off request. `EmployeeTimeOff`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct EmployeeTimeOff {
     start: LocalDateTime,
     end: LocalDateTime,
     status: TimeOffStatus,
     time_off_type_id: i32,
     full_day: bool,
+    hours_requested: f64,
+    default_earning_type_id: Option<i32>,
+    tor_distributions: Vec<TorDistribution>,
 }
 
 impl EmployeeTimeOff {
@@ -34,6 +39,9 @@ impl EmployeeTimeOff {
             status,
             time_off_type_id,
             full_day: false,
+            hours_requested: 0.0,
+            default_earning_type_id: None,
+            tor_distributions: Vec::new(),
         }
     }
 
@@ -43,6 +51,46 @@ impl EmployeeTimeOff {
     pub fn with_full_day(mut self, full_day: bool) -> Self {
         self.full_day = full_day;
         self
+    }
+
+    /// Set the hours requested. `setHoursRequested()`.
+    #[must_use]
+    pub fn with_hours_requested(mut self, hours: f64) -> Self {
+        self.hours_requested = hours;
+        self
+    }
+
+    /// Set the id of the time-off type's default earning type.
+    /// `getTimeOffType().getDefaultEarningType().getID()`.
+    #[must_use]
+    pub fn with_default_earning_type_id(mut self, earning_type_id: Option<i32>) -> Self {
+        self.default_earning_type_id = earning_type_id;
+        self
+    }
+
+    /// `getHoursRequested()`.
+    pub fn hours_requested(&self) -> f64 {
+        self.hours_requested
+    }
+
+    /// `getTimeOffType().getDefaultEarningType()`'s id, if the type has one.
+    pub fn default_earning_type_id(&self) -> Option<i32> {
+        self.default_earning_type_id
+    }
+
+    /// `getTORDistributions()`.
+    pub fn tor_distributions(&self) -> &[TorDistribution] {
+        &self.tor_distributions
+    }
+
+    /// `getTORDistributions().addAll(...)`.
+    pub fn add_tor_distributions(&mut self, distributions: Vec<TorDistribution>) {
+        self.tor_distributions.extend(distributions);
+    }
+
+    /// `toDateRange()`: the calendar days from the start's date to the end's date.
+    pub fn to_date_range(&self) -> date_range_rs::DateRange {
+        date_range_rs::DateRange::new(self.start.to_local_date(), self.end.to_local_date())
     }
 
     /// `getStartDateTime()`.

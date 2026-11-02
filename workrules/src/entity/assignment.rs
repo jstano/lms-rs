@@ -29,6 +29,10 @@ pub struct Assignment {
     code: String,
     parent_assignment_id: Option<i32>,
     pay_rates: Vec<AssignmentPayRate>,
+    certification_ids: Vec<i32>,
+    abbrev: String,
+    job_level: bool,
+    child_ids: Vec<i32>,
 }
 
 impl Assignment {
@@ -47,7 +51,104 @@ impl Assignment {
             code: code.into(),
             parent_assignment_id,
             pay_rates: Vec::new(),
+            certification_ids: Vec::new(),
+            abbrev: String::new(),
+            job_level: false,
+            child_ids: Vec::new(),
         }
+    }
+
+    /// Set the abbreviation. `setAbbrev()`.
+    #[must_use]
+    pub fn with_abbrev(mut self, abbrev: impl Into<String>) -> Self {
+        self.abbrev = abbrev.into();
+        self
+    }
+
+    /// Mark this as being at the **job** level of the labour hierarchy
+    /// (`getLevel().isJob()`): the level at which the department above it stops
+    /// being part of a name shown to an employee.
+    #[must_use]
+    pub fn with_job_level(mut self, job_level: bool) -> Self {
+        self.job_level = job_level;
+        self
+    }
+
+    /// Set the ids of the assignments directly under this one. `getAssignments()`.
+    #[must_use]
+    pub fn with_child_ids(mut self, child_ids: Vec<i32>) -> Self {
+        self.child_ids = child_ids;
+        self
+    }
+
+    /// `isJob()`.
+    pub fn is_job(&self) -> bool {
+        self.job_level
+    }
+
+    /// The ids of the assignments directly under this one. `getAssignments()`.
+    pub fn child_ids(&self) -> &[i32] {
+        &self.child_ids
+    }
+
+    fn name_or_abbreviation(&self) -> &str {
+        if self.abbrev.is_empty() {
+            &self.name
+        } else {
+            &self.abbrev
+        }
+    }
+
+    /// Every assignment under this one, in Java's order: all the direct children first,
+    /// then, child by child, that child's own descendants the same way.
+    /// `getAssignmentsAndSubAssignments()`.
+    pub fn assignments_and_sub_assignments(
+        &self,
+        assignments: &dyn AssignmentPort,
+    ) -> Vec<Assignment> {
+        fn below(of: &Assignment, assignments: &dyn AssignmentPort) -> Vec<Assignment> {
+            let children: Vec<Assignment> = of
+                .child_ids
+                .iter()
+                .filter_map(|id| assignments.find_by_id(*id))
+                .collect();
+            let mut all = children.clone();
+            for child in &children {
+                all.extend(below(child, assignments));
+            }
+            all
+        }
+        below(self, assignments)
+    }
+
+    /// The name with the path **up to the job** level, using each assignment's abbreviation
+    /// when it has one: `job\assignment\sub`. Stops at a job-level assignment or a root.
+    /// `getFullNameFromJob()`.
+    pub fn full_name_from_job(&self, assignments: &dyn AssignmentPort) -> String {
+        let name = self.name_or_abbreviation().to_string();
+        let parent = if self.job_level {
+            None
+        } else {
+            self.parent_assignment_id
+                .and_then(|id| assignments.find_by_id(id))
+        };
+        match parent {
+            Some(parent) => format!("{}\\{name}", parent.full_name_from_job(assignments)),
+            None => name,
+        }
+    }
+
+    /// Set the certifications the job requires. `setCertifications()`.
+    #[must_use]
+    pub fn with_certification_ids(mut self, certification_ids: Vec<i32>) -> Self {
+        self.certification_ids = certification_ids;
+        self
+    }
+
+    /// The ids of the certifications working this job requires.
+    /// `getCertifications()`.
+    pub fn certification_ids(&self) -> &[i32] {
+        &self.certification_ids
     }
 
     /// Attach the job's own dated pay rates. `setAssignmentPayRates()`.
@@ -98,6 +199,18 @@ impl Assignment {
     ) -> f64 {
         self.effective_pay_rate(effective_date, assignments)
             .map_or(0.0, |rate| rate.hourly_rate())
+    }
+
+    /// The tip rate in force on a date, found the same way as the hourly rate
+    /// (this job's own latest on or before the date, else up the parent chain);
+    /// `0.0` if there is none. `getEffectiveTipRate(LocalDate)`.
+    pub fn effective_tip_rate(
+        &self,
+        effective_date: LocalDate,
+        assignments: &dyn AssignmentPort,
+    ) -> f64 {
+        self.effective_pay_rate(effective_date, assignments)
+            .map_or(0.0, |rate| rate.tip_rate())
     }
 
     /// `findEffectiveAssignmentPayRate(LocalDate)`.

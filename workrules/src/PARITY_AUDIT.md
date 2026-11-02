@@ -16,6 +16,13 @@ stubs of the package are). Its ground truth is
 **Open question:** `taps/build.gradle` does not visibly pin a tbx version, so
 this has not been confirmed as the exact version `taps` builds against.
 
+`com.unifocus.watson.timeclock.common` — the DTOs the time clock exchanges with the server
+(`PunchLogDTO`, `RequestForPostPunchResponseDTO`, `PostPunchResponseDTO`, `OfflinePostPunchRuleItemDTO`,
+`UFTCPunchType`, `TimeClockServerResultDTO`, …) — is likewise not in `taps`. Its ground truth is
+`~/workspace/unifocus/uftc/ui-swing/src/main/java/com/unifocus/watson/timeclock/common/` (an identical
+copy sits under `uftc-java6/`). Same caveat: `taps` consumes it as a jar, so the version it builds against
+is not confirmed (see "The DTOs against the time clock" in the `postpunch` sections).
+
 Ported Java test cases go in a `#[cfg(test)] mod java_parity_tests` alongside
 the regular `mod tests`, following `planner`. Nothing in Wave 0 has one yet —
 see "Test backing" below for why.
@@ -55,9 +62,13 @@ see "Test backing" below for why.
 | 4 | `mealpunch` — 2 of 2 rules | **done** (no runner: the punch loader drives them) |
 | 4 | `reconcileemployee` — 2 of 2 rules | **done** (no runner: the reconcile process drives them) |
 | 4 | `closepayperiod` — 2 of 2 rules + runner | **done** |
-| 1+ | the other 10 rule types | not started — itemized in "Unstarted scope inventory" below |
+| 4 | `postcalc` — 8 of 8 rules + registry + runner (slices 1-6) | **done** — see "`postcalc` — slice 1" to "slice 6" |
+| 4 | `timeoffdistribution` — 3 of 3 rules + registry | **done** (no runner: the time-off subsystem drives them) |
+| 4 | `postpunch` — 9 of 9 rules + registry + runner (slices 1-10) | **done** — see "`postpunch` — slice 1" to "slice 10" |
+| 4 | `holidayeligibility` — 0 of 12 rules; slice 1 (pure helpers) | **in progress** — see "`holidayeligibility` — slice 1" |
+| 1+ | the other 6 rule types | not started — itemized in "Unstarted scope inventory" below |
 
-32 `RuleType`s in all; 22 ported, 10 not started.
+32 `RuleType`s in all; 25 ported, 7 not started.
 (An earlier revision of this row said "16": a miscount, 32 − 11 − 4 = 17.)
 
 ### Master checklist — every `RuleType`
@@ -93,20 +104,20 @@ ported, ⬜ not ported (the rules are driven by nothing yet), — none exists in
 | 20 | `MealPunch` (MP) | `mealpunch` | 2/2 | — | done |
 | 21 | `ReconcileEmployee` (RE) | `reconcileemployee` | 2/2 | — | done |
 | 22 | `ClosePayPeriod` (CP) | `closepayperiod` | 2/2 | ✅ (`closepayperiod/runner.rs`) | done |
-| 23 | `PostCalc` (PC) | — | 0/8 | ⬜ (`PostCalcRunner`) | **not started** — 13 Java files |
-| 24 | `PostPunch` (PP) | — | 0/9 | ? | **not started** — 10 Java files |
-| 25 | `HolidayEligibility` (HE) | — | 0/12 | ? | **not started** — 13 Java files |
+| 23 | `PostCalc` (PC) | `postcalc` | 8/8 | ✅ (`runner/post_calc.rs`) | done |
+| 24 | `PostPunch` (PP) | `postpunch` | 9/9 | ✅ (`runner/post_punch.rs`) | done |
+| 25 | `HolidayEligibility` (HE) | `holidayeligibility` | 0/12 | ? | **in progress** — slices 1-2 (shared helpers, period calculators, entity) done; no rule yet |
 | 26 | `EmployeeAlert` (EA) | — | 0/7 | ? | **not started** — plus `ActualsAlertRuleImpl`, `ScheduleAlertRuleImpl` |
 | 27 | `EmployeeEvent` (EE) | — | 0/3 | ? | **not started** |
-| 28 | `TimeOffDistribution` (TD) | — | 0/3 | ? | **not started** |
+| 28 | `TimeOffDistribution` (TD) | `timeoffdistribution` | 3/3 | — | done |
 | 29 | `TimeOffEarning` (TE) | — | 0/3 | ? | **not started** |
 | 30 | `EmployeePoints` (EP) | — | 0/18 | ? | **not started** — benefits/points, scope undecided |
 | 31 | `BenefitAccrual` (BA) | — | 0/15 | ? | **not started** — benefits/points, scope undecided |
 | 32 | `BenefitExpiration` (BE) | — | 0/7 | ? | **not started** — benefits/points, scope undecided |
-| | **Total** | | **138/225** | | 20 done · 2 done with a deferred rule · 10 not started |
+| | **Total** | | **158/225** | | 23 done · 2 done with a deferred rule · 7 not started |
 
-How to read the totals: 22 of 32 types have every catalogue rule ported except the
-two deferred (so 138 of 225 rules, 61%). "Runner ⬜" on a done family means the
+How to read the totals: 25 of 32 types have every catalogue rule ported except the
+two deferred (so 158 of 225 rules, 70%). "Runner ⬜" on a done family means the
 rules are individually tested but nothing drives them in Java's order (seven
 families — see "Runner inventory"); "?" means the driver for a not-started family
 has not been looked at. Per-family test and transcription counts are in each
@@ -114,7 +125,7 @@ family's own section; the running totals are under "Where the work stands".
 
 ## Where the work stands
 
-**2,127 tests, 905 of them transcribed Java assertions.** Clippy clean,
+**2,414 tests** (the transcribed-assertion count, 905 at 2,127 tests, has not been re-derived since `postcalc`). Clippy clean,
 `cargo fmt` clean.
 
 Waves 0 and 1 are complete: the support layer, the catalogue, the parameter and
@@ -182,7 +193,7 @@ lesson, read the Java before estimating any of these.
 
 **The prioritized types are all done** (`ShiftCorrection`, `DailyDifferential`, `WeeklyDifferential`, `ShiftDifferential`). *(The table that was here listed `ShiftDifferential` — `shiftearning` — as next; it is ported.)*
 
-**Not started, unprioritized** (10 rule types; every other `RuleType` is ported):
+**Not started, unprioritized** (7 rule types; every other `RuleType` is ported):
 
 | RuleType (code) | Catalogue | Java impls | Java directory / notes |
 |---|---:|---:|---|
@@ -192,9 +203,6 @@ lesson, read the Java before estimating any of these.
 | `EmployeeEvent` (EE) | 3 | 4 | `employeeevent` |
 | `EmployeePoints` (EP) | 18 | 21 | `employeepoints` |
 | `HolidayEligibility` (HE) | 12 | 13 | `holidayeligibility`; `HolidayMatcher` at the algorithm root |
-| `PostCalc` (PC) | 8 | 13 | `postcalc`; runner `PostCalcRunner` |
-| `PostPunch` (PP) | 9 | 10 | `postpunch` |
-| `TimeOffDistribution` (TD) | 3 | 4 | `timeoffdistribution`; single-item type |
 | `TimeOffEarning` (TE) | 3 | 3 | `timeoffearning` |
 
 **Naming traps.** The Java directory names `dailyearning`, `weeklyearning` and
@@ -238,8 +246,7 @@ families and their runners are ported.
 
 - Prioritized types: all done (`ShiftDifferential`, `ShiftCorrection`,
   `DailyDifferential`, `WeeklyDifferential`).
-- Other T&A, still to do, ~40 rules: `PostCalc` 8, `PostPunch` 9,
-  `HolidayEligibility` 12, `EmployeeEvent` 3, `TimeOffDistribution` 3,
+- Other T&A, still to do, ~20 rules: `HolidayEligibility` 12, `EmployeeEvent` 3,
   `TimeOffEarning` 3 (plus `EmployeeAlert` above). `MealPunch`, `ReconcileEmployee`
   and `ClosePayPeriod` are done.
 - Benefits and points, ~40 rules: `BenefitAccrual` 15, `BenefitExpiration` 7,
@@ -254,15 +261,15 @@ points, alerts and time-off can be deferred):
    (`ScheduleLabel`, `ScheduleLabelAddendum`, `ScheduleChangeValidation` and
    `ShiftDiffOt` are ported).
 2. ~~The prioritized differential types~~ — all done.
-3. The payroll-calculation and punch-lifecycle types: `PostCalc`, `PostPunch`,
-   `HolidayEligibility` still to do (`MealPunch`, `ReconcileEmployee` and
+3. The payroll-calculation and punch-lifecycle types: `HolidayEligibility`
+   still to do (`PostCalc`, `PostPunch`, `MealPunch`, `ReconcileEmployee` and
    `ClosePayPeriod` are done).
-4. The runner layer (see below), unported for seven of the 22 finished families.
+4. The runner layer (see below), unported for seven of the 25 finished families.
 
 ### Runner inventory
 
 Java runners live in `taps/.../server/labor/calcshift/rules/`. Rust has
-`rules/runner/{punch_rounding,regular_hours_distribution,shift_correction,daily_differential,weekly_differential,shift_differential,shift_difference_ot,schedule_change_validation,schedule_label,schedule_label_addendum}.rs` and the shared `clear_time_card_earnings.rs`; the close-pay-period runner is `rules/algorithm/closepayperiod/runner.rs`.
+`rules/runner/{post_punch,post_calc,punch_rounding,regular_hours_distribution,shift_correction,daily_differential,weekly_differential,shift_differential,shift_difference_ot,schedule_change_validation,schedule_label,schedule_label_addendum}.rs` and the shared `clear_time_card_earnings.rs`; the close-pay-period runner is `rules/algorithm/closepayperiod/runner.rs`.
 
 | Java runner | State |
 |---|---|
@@ -277,7 +284,8 @@ Java runners live in `taps/.../server/labor/calcshift/rules/`. Rust has
 | `WeeklyDifferentialRuleRunner` | **ported** (`rules/runner/weekly_differential.rs`) |
 | `ShiftDifferentialRunner` | **ported** (`rules/runner/shift_differential.rs`) |
 | `ShiftDifferenceOTRunner` | **ported** (`rules/runner/shift_difference_ot.rs`) |
-| `PostCalcRunner` | not ported — rules not started |
+| `PostCalcRunner` | **ported** (`rules/runner/post_calc.rs`) |
+| `PostPunchRuleRunner` | **ported** (`rules/runner/post_punch.rs`) |
 | `ClosePayPeriodRuleRunner` (in `rms/timekeeping/…/closing`) | **ported** (`rules/algorithm/closepayperiod/runner.rs`) |
 | meal-punch and reconcile-employee drivers | no runner in `calcshift/rules`: the punch loader and the reconcile process drive those rules, outside the rules tree |
 | `ScheduleChangeValidationRunner` | **ported** (`rules/runner/schedule_change_validation.rs`) |
@@ -285,7 +293,7 @@ Java runners live in `taps/.../server/labor/calcshift/rules/`. Rust has
 | `ScheduleLabelAddendumRunner`, `ScheduleLabelAddendumExtraDataRunner` | **ported** (`rules/runner/schedule_label_addendum.rs`) |
 | `EarningSorter`, `RuleItemPriorityComparator`, `AbstractRunner` | support classes; only the priority comparator is ported (`rules/priority.rs`, post-punch only) |
 
-So for seven of the 22 ported families (`hoursdistribution`, the four rate
+So for seven of the 25 ported families (`hoursdistribution`, the four rate
 families, `shiftadjustment`, `schedulelunch`) the rules exist and are tested
 individually but nothing yet drives them in Java's order; the runner layer
 (and the end-to-end calculation order across families) is a separate piece of
@@ -4675,3 +4683,793 @@ on `Employee`: `is_active_on_date_include_loa`, `is_active_during_period`,
 
 135. **An unresolvable earning type, or no home job on the day an earning would be
      written, writes nothing** where Java dereferences null.
+
+## `postcalc` — slice 1
+
+`RuleType::PostCalc` (`PC`), module `rules/algorithm/postcalc/`. Java's
+`PostCalcRuleImpl` is an empty marker over four stage interfaces (shift, daily,
+weekly, pay period) that `PostCalcRunner` filters with `instanceof`; here one
+`PostCalcRule` trait has a no-op default method per stage and a rule overrides the
+one it is. Slice 1 adds only the weekly stage method; the others arrive with the
+rules that need them.
+
+**Ported: `TipMakeUp` and `MinWageCompliance`** — 9 tests, 4 transcribed from
+`MinWageComplianceRuleImplTest`; `TipMakeUpRuleImplTest` is not transcribed because
+its `where:` table is mostly dead (a Groovy closure only returns its last
+expression, so the hours/rate/dollars comparisons never run); behaviour tests were
+written from the Java instead.
+
+**Remaining:** nothing — slice 6 finished the family (see below).
+
+### Findings
+
+- **The two rules trigger differently.** Tip make-up writes only when `> 0`;
+  min-wage compliance writes when `!= 0`, so a negative make-up becomes a negative
+  earning.
+- **`TipMakeUp` reads its earning id from `MinWageComplianceRuleConfig.EARNING_PROP`**
+  (both are `"earning"`), a copy-paste with no effect.
+- **The note text is identical** (`Rule: <set> - <config name>`); one builds it by
+  hand, the other via `RuleUtils.getRuleDescription`.
+
+### Deliberate divergences (continued)
+
+136. **An unresolvable earning type, or no home job on the week's end date, writes
+     nothing** where Java dereferences null (same stance as 135).
+
+## `postcalc` — slice 2
+
+Adds the pay-period stage (`PostCalcRule::execute_pay_period`) and
+**`GuaranteedHoursInPayPeriod`** with its config (`PRORATE`, `GTD_PAY_PERIOD_HOURS`,
+defaults `true` / `86.67`). 10 new tests, 9 transcribed from
+`GuaranteedHoursInPayPeriodRuleImplTest` (the spec's nine cases; the include-in-salary
+case is a two-row `where:`) plus the config spec's defaults and validation.
+
+### Findings
+
+- **The note is `Rule: RuleItem: <name>`**, not `Rule: <set> - <config name>`: the
+  Java concatenates `ruleItem.toString()`, which is `"RuleItem: " + name`.
+- **Eligibility counts any shift, errors or not**, but earned hours skip shifts with
+  errors, so a period of only errored shifts is eligible with zero earned hours.
+- **Non-prorated is all-or-nothing**: the configured hours if active on every day of
+  the period, else zero — no earning, however little was worked.
+- **Prorated hours are rounded to 2 places** (`roundHours`) *before* earned hours are
+  subtracted; earned hours are not rounded.
+- **Rate and date come from the last active-or-on-leave day**, whose home job supplies
+  the hourly rate; the spec's last case relies on the terminated status being set up
+  *before* the active one is shortened, leaving a gap day.
+- **Earning hours filter by earning type** (`include_in_salary_distribution`), read
+  through `EarningTypePort` per earning.
+
+### Deliberate divergences (continued)
+
+137. **No active day in the period, no home job on it, or an unresolvable earning type
+     writes nothing** where Java dereferences null (same stance as 135/136).
+
+## `postcalc` — slice 3
+
+Adds the shift stage (`PostCalcRule::execute_shift(&mut EmployeeShift, &dyn TimeCard,
+&RuleItem)` — mutable shift, read-only card, as in `ShiftAdjustmentRule`) and
+**`PremiumHoursRounding`** with its config (defaults `0`/`true`/`0`/`true`;
+`rounding_option_minutes` maps 1/2/3 to 15/30/60, anything else to 0). 6 new tests,
+24 of them table rows transcribed from `PremiumHoursRoundingRuleImplTest` (one
+test over the whole table) plus 4 behaviour tests and the config test.
+
+### Findings
+
+- **Only overtime (type 2) and double-time (type 3) distributions are rounded**,
+  each with its own interval and its own "round up only" flag; regular and any
+  other type are untouched. The flag names are inverted in spirit: *true* means
+  round **up**, *false* means round to **nearest** (never down).
+- **Hours go through a time of day**: midnight + whole hours + `round(fraction × 60)`
+  minutes, rounded, then read back as `hour + minute/60`. A round-up that reaches
+  24:00 (e.g. 23.99 h to a 60-minute interval) therefore reads back as **0 hours**,
+  and 24 or more hours wrap modulo a day. Ported as is and pinned by a test.
+- **The config's validation can never fail**: it only checks the two selections are
+  non-null, and the parameters are always filled with defaults first.
+- **Java calls `System.gc()` inside `validateProperties`.** Not ported.
+
+No new divergence number: nothing here dereferences null in Java.
+
+## `postcalc` — slice 4
+
+**`ContractGuarantee`** (`ContractGuaranteePostCalcRuleImpl`, pay-period stage) and
+its config (same three parameters as the shift-stage `ContractGuaranteeRuleConfig`,
+rule class `CONTRACT_GUARANTEE_PCR`, name "Contract Guarantee Rule"). `execute_pay_period`
+now also takes the rule set's name, as the weekly stage does. 12 new tests (11 rule,
+1 config); no Groovy spec exists, so all are written from the Java.
+
+It is the pay-period sibling of `shiftearning::contract_guarantee` and shares its
+`employee_contract_hours`; see that module for the contract-hours arithmetic.
+
+### Findings
+
+- **Order of accumulation differs from the shift-stage rule.** Home-department
+  shifts are summed *first, whatever their date*; only the other-department shifts are
+  walked in start order. The shift-stage rule instead counts home-department hours
+  plus anything starting earlier. So an early secondary shift here sees *later*
+  home-department hours.
+- **One earning per (job, gap, secondary rate)**, not per shift; hours are summed
+  across shifts with the same key (exact `double` equality, as `TTriple` does).
+- **The earning order is unspecified in Java** (`HashMap.keySet()`); here it is
+  first-seen order.
+- **A paid shift's whole net hours join the running total**, not just the paid part.
+- **The note says `rate=` the *secondary* rate** (the shift's rate), while the
+  earning's own rate is the gap; Java's `Double.toString` and Rust's `{:?}` agree for
+  ordinary magnitudes (`15.0`, `12.5`).
+- **Rate comparison uses the home job on each shift's own date**, and the
+  contract hours are those for that date's pay period, not the `payPeriod` argument.
+
+### Deliberate divergences (continued)
+
+138. **A shift with no home job on its date, a job or status that cannot be resolved,
+     or an unresolvable earning type is skipped** where Java dereferences null
+     (same stance as 135-137).
+
+## `postcalc` — slice 5
+
+The daily stage (`PostCalcRule::execute_daily`) and both break-period-penalty rules,
+with their configs: **`BreakPeriodPenalty`** (shift stage, "Group by Shift") and
+**`BreakPeriodPenaltyGroupByDay`**. `execute_shift` changed to take `&mut dyn TimeCard`
+(was `&dyn`) and the rule-set name, because these rules write earnings while holding
+the shift; the runner will take the shift out of the card, run the rule and put it
+back, so rules identify the shift by id. A shared `break_penalty_common::earning_rate`
+holds the pricing both rules copy. 23 new tests (13 for the shift rule, 8 for the day rule, 2 config
+tests; the shared-rate cases sit inside the rule tests); there is no Groovy spec for either rule, so all are
+written from the Java. They are not the same rule as `shiftearning::break_period_penalty`
+(see the shift-stage section of that module): this one adds `checkMissingBreaks`,
+`maxHoursWorked`, `checkForOnlyOneEarning`, FLSA / other-earnings pricing and the
+`bypassShiftLengthCheck` property.
+
+### Findings
+
+- **"Group by Shift" has several quirks.** With `bypassShiftLengthCheck` on and a shift
+  too short for the *second* break, the **first**-break limit and checks run again
+  (copy-paste in Java). In `checkMissingBreaks` mode the second-break test does not use
+  the break up, unlike every other test. Outside that mode a shift with **no** breaks
+  earns nothing, even a long one — only a late or short break does.
+- **`checkMissingBreaks` filters breaks shorter than `minBreakLength` out up front**,
+  so a too-short break reads as a *missing* one — unless the property bypasses the
+  shift-length check, which disables the filter.
+- **`checkForOnlyOneEarning` means different things in the two rules.** Per shift it
+  blocks when the card has *any* RULE earning of the **same earning type** on the
+  shift's date (another rule item's included); a suppressed penalty still counts toward
+  the cap. Per day it is **broken**: it looks at earnings dated *today*
+  (`LocalDate.now()`), not the processed date, and matches the rule item id.
+- **Group-by-day thresholds are asymmetric**: it runs only when the day's hours are
+  *above* `minHoursWorked` (strict) and then pays only at or *over* `maxHoursWorked`;
+  the per-shift rule instead requires hours *below* `maxHoursWorked`.
+- **The group-by-day note has no space before the dash**:
+  `...(Group by Day)- max hours worked`.
+- **The penalty lands on one shift**: the first on the employee's home job that day,
+  else the longest (first of equals). Its rate and job are that shift's.
+- **Pricing**: FLSA mode is the effective regular rate *at minimum wage* for the work
+  week; otherwise the job's hourly rate plus the rates of earnings already attached to
+  that shift whose type is in `otherEarnings`, floored at minimum wage when the type
+  pays at least minimum wage.
+- **Config validation** checks the earning, `maxHoursWorked` ≥ 0.01 and (day rule)
+  `minHoursWorked` ≥ 0.01 and in `(0, max]`; a `minHoursWorked` of zero therefore
+  reports two errors. Messages are simplified like the rest of the crate (the Java
+  builds them from resource-bundle display names).
+
+### Deliberate divergences (continued)
+
+139. **No FLSA data for the shift's week, no job status for the shift's job that day,
+     an unresolvable earning type, or (day rule) no employee or no shift to carry the
+     penalty writes nothing** where Java dereferences null (same stance as 135-138).
+
+## `postcalc` — slice 6: `ApproveBySchedule`, the registry and `PostCalcRunner`
+
+The last rule, the dispatch table and the runner, which finish `RuleType::PostCalc`.
+
+**New surface.** On `EmployeeShift`: the persisted `overlap` flag (`is_overlap`,
+`with_overlap`) and manager approval (`mgr_approved_by`, `mgr_approved_dt`, `approve`,
+`with_mgr_approval`). A `CurrentUserPort` (`watson_user_id`, `client_local_date_time`)
+stands in for `CurrentUser` plus `ServerDTUtils.getClientLocalDateTime(CurrentTimeZone…)`.
+`PostCalcRegistry` dispatches all eight rule classes (one test: eight dispatch, none
+missing); its shared ports (earning types, earning writer, minimum wage, property) must be
+`Clone`. 25 new tests: 12 for the rule (2 transcribed from `ApproveByScheduleRuleImplTest`,
+10 from the Java), 1 config, 1 registry, 11 for the runner. `PostCalcRunnerTest` does not
+exist in `taps`, so the runner tests are written from the Java.
+
+### Findings
+
+- **The grace names are crosswise.** The start window opens `gracePostSchedStart`
+  minutes *before* the IN punch and closes `gracePreSchedStart` minutes *after* it (the
+  names read from the schedule's side); likewise for the end. Both bounds are inclusive.
+- **Approval needs a schedule that fits in length**, not just in time: minutes are
+  `round(net hours × 60, 2)` and must lie in
+  `[scheduled − minLengthUnder, scheduled + maxLengthOver]`; the **first** fitting
+  schedule approves.
+- **Skipped without comment** for errors, `overlap`, an existing approval (so an
+  approver is never overwritten), a missing start or end, any `MANUAL` punch, no IN or
+  OUT punch, or premium hours with `approveOT` off. The last IN and last OUT punch are
+  used.
+- **Java never fills in defaults for this rule**: it `Integer.parseInt`s the raw
+  parameters, so a missing one throws. Here the defaults (15 / 15 / 15 / 15 / true / 15 /
+  15 / false / true) fill the gap (divergence 140).
+- **The runner does not sort rule items and clears nothing**, unlike the differential
+  runners.
+- **The daily stage is not extended to the pay period's end** (`maxActualDate` only),
+  while the weekly stage is; and it resolves the rule set from the employee's last home
+  job in the *current pay period*, for every date.
+- **Shift stage resolves by the shift's own job**, the other three by home job.
+- **Rules run on a copy of the shift** that is written back afterwards (as
+  `ShiftCorrectionRunner` does), so a rule sees the card's earlier copy of its own shift.
+
+### Deliberate divergences (continued)
+
+140. **`ApproveBySchedule` fills missing parameters with their defaults** where Java
+     throws on the first one.
+
+141. **The daily stage treats a calculation start date after `maxActualDate` as no
+     dates** where Java builds an `ArbitraryDateRange` from the reversed pair.
+
+## `timeoffdistribution` — done
+
+`RuleType::TimeOffDistribution` (`TD`): `NoTimeOffEarningDistribution`,
+`FrontLoadTimeOffDistribution` and `EvenSpreadTimeOffDistribution`, their configs and
+a registry (Java directory `timeoffdistribution`, 164 lines; no runner in
+`calcshift/rules` — the time-off subsystem drives it). **18 tests, none transcribed**:
+no Groovy spec exists for any of the three. All were written from the Java; the
+registry test confirms all three catalogue entries dispatch.
+
+Each rule takes a time-off request and appends one `TorDistribution` per chosen day
+(hours, the home job that day, the earning type to pay it as).
+
+New surface: `TorDistribution` entity; on `EmployeeTimeOff` the hours requested, the
+type's default earning type id, the distributions, and `to_date_range`
+(`EmployeeTimeOff` no longer derives `Eq`, now that it holds an `f64`).
+
+### Findings
+
+- **Eligible days** are the request's calendar days whose weekday is in `dow` (ids
+  Sunday = 1, from `translateDOWFromISO`), on which the employee `isActiveOnDate` **and**
+  has a home job (`isActiveHomeJobStatusAllPeriod` over that single day).
+- **Even spread** puts `round_hours(requested ÷ days)` on every day, then fixes the
+  **last** day by the rounding remainder so the total equals the request (10 h over
+  3 days is 3.33, 3.33, 3.34). Writes nothing for zero or negative hours.
+- **Front load** fills from the front up to `maxHrsPaid` a day, and the **last** eligible
+  day takes everything left **ignoring the cap**, so a long request overloads its last
+  day (50 h over Mon-Fri at 8 h is 8, 8, 8, 8, 18). A cap of zero or less therefore
+  gives the whole request to the last day. Days that would get no hours get no row.
+- **The earning type** is the request's time-off type's default earning type if it has
+  one, else the rule's `defaultEarning` looked up; a failed lookup stores no type (null).
+- **`NoTimeOffEarningDistributionRuleConfig` reports the wrong rule class**: Java sets
+  `RuleClass.NO_TOE` (the time-off-*earning* class), not `NO_TOED`. Reproduced, with a
+  test pinning it.
+- **Neither spreading rule checks the request's status or clears earlier
+  distributions**: running one twice duplicates every row.
+
+### Deliberate divergences (continued)
+
+142. **The employee is passed to `execute` alongside the request**, where Java reads it
+     off the request (`getEmployee()`); the Rust `EmployeeTimeOff` carries no employee.
+
+## `postpunch` — slice 1: the protocol
+
+`RuleType::PostPunch` (`PP`), module `rules/algorithm/postpunch/` (Java: 25 `taps` files,
+about 3,850 lines with the configs, so this is a multi-slice family). Slice 1 is the
+framework every rule hangs off, plus the trivial rule:
+
+- **The protocol.** `PostPunchRule` has the three methods of `PostPunchRuleImpl`:
+  `run_post_punch` (zero or more questions for a punch), `handle_response` (the earning
+  the chosen answer generates, if any) and `offline_post_punch_rule_items`.
+  `PostPunchResponse` (the seven answers, code = constant name), `PostPunchResponseDto`
+  (label + code, with the `PostPunchResponseDTOCreator` behaviour as `from_response`),
+  `RequestForPostPunchResponse`, `OfflinePostPunchRuleItem` and `TimekeepingEarning`.
+- **`shift_matcher`** — `PostPunchShiftMatcher`'s three flavours.
+- **`NoOpPostPunch`** and its config.
+- On `PunchLog`: the employee id and the job punched into (`emp_id`, `assignment_id`,
+  both defaulting to empty/zero) and `set_punch_type`.
+
+13 new tests, 5 of them transcribed (`PostPunchResponseTest` 2, `PostPunchResponseDTOCreatorTest`
+1, `PostPunchShiftMatcherTest` 2, covering its 9 and 10 table rows) and the rest written from the Java.
+
+**Not yet ported:** `PostPunchResponseHandler` (the base the earning-generating rules share)
+and its spec, which constructs a `ShortBreakPostPunchRuleResponseHandler`; both arrive with the
+short-break rule in slice 2 (done). `PostPunchRuleRunner` is ported in slice 9.
+
+### Open question — the DTOs are not in `taps`
+
+`RequestForPostPunchResponseDTO`, `PostPunchResponseDTO`, `OfflinePostPunchRuleItemDTO` and
+`PunchLogDTO` belong to `com.unifocus.watson.timeclock.common`, which is **not in the `taps`
+checkout** (nor was it found under `unifocus/`). Their Rust shapes are reconstructed from every
+use in the rules and specs: the constructor argument orders
+(`RequestForPostPunchResponseDTO(punchLog, ruleItemID, responses, message)`,
+`PostPunchResponseDTO(label, code)`, `OfflinePostPunchRuleItemDTO(ruleItemID, punchType,
+message, responsesJson)`), the getters the code calls, and the settable `selectedResponse`.
+They carry only what the rules read; the real classes will have more fields. Confirm against
+the real module before treating these as the wire shape.
+
+### Findings
+
+- **`PostPunchResponse.fromCode` is `valueOf`**, so the code is the constant's name and an
+  unknown code throws `IllegalArgumentException`; here it is `None` (divergence 143).
+- **The shift matcher compares the punch's recorded `punchTime`**, never the adjusted or
+  rounded time, after cutting the clock's time to the minute — so a punch whose time was
+  adjusted still matches on its original time. The first matching shift in card order wins.
+- **Three flavours differ only in shifts with errors**: skipped, accepted, or skipped only
+  when the caller's flag says so.
+- **The no-op rule's `offlinePostPunchRuleItems` returns `null`**, not an empty list; here
+  `None`. Callers that do not null-check would throw in Java.
+
+### Deliberate divergences (continued)
+
+143. **An unrecognised `PostPunchResponse` code is `None`** where Java's `valueOf` throws.
+     The matcher likewise matches nothing for a clock punch type with no server-side
+     counterpart, where `PunchType.fromCode` would throw (the two enums have the same
+     fifteen constants, so this cannot happen).
+
+## `postpunch` — slice 2: the response handler and `ShortBreak`
+
+**`PostPunchResponseHandler`** (`response_handler.rs`) — the base the earning-generating rules
+share for `handleResponse`. Java has it abstract with five getters; here a `ResponseHandlerSpec`
+supplies them (config, answers that generate earnings, earning and hours parameters, and the two
+optional rejected-punch parameters) and `PostPunchResponseHandler<S, R>` does the work.
+**`ShortBreakPostPunch`** (`short_break.rs`) with its handler spec and config (a
+`PriorityRuleConfig`: defaults plus `priority` 5; `RuleConfig::priority` answers).
+
+New surface: the `RawPunchLog` entity and `RawPunchLogPort` (just the one lookup, the latest
+**rejected** raw punch of a type within a time range); `PostPunchError`; and `handle_response`
+now takes the rule set's name and returns `Result<Option<TimekeepingEarning>, PostPunchError>`.
+24 new tests; **13 transcribed**: `ShortBreakPostPunchRuleImplTest` (all 8),
+`PostPunchResponseHandlerTest` (2), `ShortBreakPostPunchRuleResponseHandlerTest` (1, its four
+getters) and `ShortBreakPostPunchRuleConfigTest` (2 — name/class/defaults, and validation; its
+property-metadata test has no Rust equivalent). The rest are written from the Java.
+
+### Findings
+
+- **The break is found across the whole card, not one shift.** The clock's punch is matched to
+  the first punch anywhere on the card with the same recorded time to the minute (ignoring job and
+  shift errors, unlike `PostPunchShiftMatcher`), and its prior punch is the latest *other* punch
+  on the card by **rounded** time — so it can sit on a different shift.
+- **Equal rounded times mean a job change, so no request.** A change of job records an OUT and an
+  IN at the same instant.
+- **The gap is measured on adjusted times** when `actualPunchTime` is on, rounded times otherwise,
+  and the *prior* punch must be a BREAK or OUT; an IN/BACK prior never counts.
+- **`checkForOnlyOneEarning` blocks on any earning of the configured type dated the punch's
+  date, whoever wrote it** (it never looks at the rule item), and it is checked *before* the
+  handler, so a blocked NO answer also skips the answer check.
+- **The earning's date and job come from the shared handler.** An OUT punch takes the date of
+  the shift it closes; with no such shift, and when a rule has the rejected-punch check on (short
+  break does not), the date and job of the latest rejected IN within `maxHoursWorked` before the
+  punch. A punch with no job falls back to the home job on that date; none is an error.
+- **Missing parameters** are filled from the config's defaults by the handler (`fixMap`), but
+  `runPostPunch` reads the *raw* parameters and throws on a missing `minBreakTime` (here the
+  defaults fill it), and a rule item with no `message` asks with a null message in Java (an empty
+  string here), in both `runPostPunch` and the offline items.
+- **The `RuleUtils.getRuleDescription` note** is `Rule: <rule set> - <config name>`; the rule
+  set name is passed in because the Rust `RuleItem` does not carry it (as for `postcalc`).
+
+### Deliberate divergences (continued)
+
+144. **`handle_response` returns an error where Java throws**: no answer selected (null
+     dereference), an unknown answer code (`valueOf`), or no job determinable (the
+     `RuntimeException` from `assignmentIdFromHomeJob`).
+
+145. **A missing `maxHoursWorked` parameter reads as zero** in the rejected-punch look-back where
+     `Double.parseDouble(null)` throws.
+
+## `postpunch` — slice 3: `UnderReportedTipsOnOut`
+
+**`UnderReportedTipsOnOut`** and its config (a `PriorityRuleConfig`; defaults `defaultMessage` `""`
+and `resourceMessageMap` `{}` plus `priority` 5). When an employee clocks OUT having earned less
+in tips an hour than the job's tip rate, it asks ACCEPT / ADD MORE TIPS; the answer generates nothing.
+
+I had planned `CertificationExpiration` alongside it; it needs a certification entity and port that
+do not exist yet, so it moves to a later slice.
+
+New surface: `AssignmentPayRate::tip_rate` and `Assignment::effective_tip_rate` (found the same way as
+the hourly rate, up the parent chain); `DefaultLocalePort` (the server's default language); and
+`common/json_resource_map.rs` — a lenient parser for the `{"en":"Hello"}` language-to-message settings
+(Java's `org.json.JSONObject` accepts single quotes, unquoted keys and bare values, as the specs
+use) with `JsonResourceMapValidator.isValidResourceMap` and `LocaleUtil.getSupportedLanguages`
+(`en fr es zh ja de ru pt`). 12 new tests; **4 transcribed**: `UnderReportedTipsOnOutRuleImplTest` (one
+test over its 15-row table), `UnderReportedTipsOnOutRuleConfigTest` (2) and
+`JsonResourceMapValidatorTest` (one test over its 10 rows).
+
+### Findings
+
+- **The test is `tips ÷ hours < tip rate`, strictly**, so a shift that earns exactly the rate is
+  fine. Hours are the net hours of **every error-free shift on the same job and date** (not only the
+  matched shift), tips the total dollars of every earning on the same job and date whose type is
+  *included in tips* — so two shifts that day pool, and the Groovy "multiples" rows depend on it.
+- **The matched shift must itself be error-free** (it is found by `PostPunchShiftMatcher`'s default
+  flavour), but the pooled hours skip errored shifts independently.
+- **A job with no tip rate (zero) never prompts**; the rate is the effective one on the shift's date,
+  inherited from the parent assignment like the hourly rate.
+- **The message** is the `resourceMessageMap` entry for the server's *default language*, else
+  `defaultMessage`. Only the language code counts (`es_ES` reads the `es` key).
+- **Config validation messages carry no rule-name prefix**, unlike most configs: `Default Message must
+  not be empty.` and a fixed text for a bad map (every key a supported language, every value non-empty).
+- **`handleResponse` is a no-op and the offline method returns `null`**: the rule only prompts.
+
+### Deliberate divergences (continued)
+
+146. **An unparseable `resourceMessageMap` falls back to `defaultMessage`** where Java's
+     `new JSONObject(text)` throws out of `runPostPunch`.
+
+## `postpunch` — slice 4: `MissingMealBreak`
+
+**`MissingMealBreak`** and its config (a `PriorityRuleConfig`: the five break limits shared with
+`BreakPeriodPenalty`, `actualPunchTime`, four messages, priority). When an employee clocks OUT from
+a shift without a meal break in time, up to two requests ask ENTER BREAK / DID NOT TAKE BREAK; the
+answers drive the clock and generate no earning. `RequestForPostPunchResponse` gained its
+`extra_data` map (`ExtraDataValue`: text, a possibly-null time, a number), which this rule fills.
+
+I had planned `AssignmentSelection` with it; it needs the labor-level tree (`getAssignmentsAndSubAssignments`,
+`getFullNameFromJob`), `EmployeeAssignment` and an `ActualAssignmentLogger` port, none of which exist,
+so it moves to its own slice. 11 new tests; **6 transcribed**: `MissingMealBreakRuleImplTest` (its four
+`where:` groups) and `MissingMealBreakRuleConfigTest` (2).
+
+### Findings
+
+- **Two independent tests, sharing breaks.** The first break test finds a break (of at least
+  `minBreakLength`) starting less than `firstBreakLimit` hours after the first IN and **uses it up**;
+  the second test looks for one within `secBreakLimit` among those left, so one break cannot satisfy both.
+  Each missing one sends its own request, so an 11-hour shift with no breaks sends two.
+- **A request whose message is empty is not sent**, so an unconfigured message silently disables that
+  test (the config's validation requires all four to be non-empty).
+- **Each request carries four extras** for the clock to hand back with the answer: `inPunch` (the first
+  IN's time, null if none), `noBreakViolationMsg`, `breakTimeViolationMsg`, `minBreakLength`.
+- **The hours are `ShiftUtil.getNetHours`**: with `actualPunchTime`, the first-to-last adjusted-time span
+  less the breaks, plus `adjHours`; a shift whose *derived* errors are non-empty and whose type is `ACTUAL`
+  yields zero. The Groovy leaves `shiftType` null, so its shifts compute; the Rust tests use a non-ACTUAL type
+  for the same reason.
+- **`offlinePostPunchRuleItems` throws in Java.** It runs `initializeRule`, which reads the rule's `shift`
+  field — set only by an earlier `runPostPunch` on the same instance. The bean is prototype-scoped, so on a
+  fresh one `shift` is null and `ShiftUtil.getNetHours(null, ...)` throws. Its guard
+  (`!isEmpty() || != null`) is also always true. Not reproducible here: `None` (divergence 147).
+
+### Deliberate divergences (continued)
+
+147. **`MissingMealBreak.offline_post_punch_rule_items` returns `None`** where Java throws a null
+     dereference on a freshly built rule.
+
+## `postpunch` — slice 5: `PromptForFixedHoursEarning`
+
+**`PromptForFixedHoursEarning`** and its config (a `PriorityRuleConfig`, fifteen settings plus priority). After
+a punch, asks YES / NO (in the server's language) and a **NO** adds an earning of a fixed number of hours.
+It is the largest rule so far (315 Java lines) and the first to use the property-data defaults, the rejected
+raw punches and the pre-screen certifications together.
+
+New surface: `EmployeeCertification` (certification id and name, start and end) and `Employee::certifications`
+(also needed by the coming `CertificationExpiration`); `PostPunchError::NoRejectedPunchFound`; and a shared
+`localized_message` helper (the language-map-or-default message, now also used by `UnderReportedTipsOnOut`).
+20 new tests (18 for the rule, 2 for the config); **11 transcribed**: `PromptForFixedHoursEarningRuleImplTest`
+(9 — its 12-row prompt table, the two max-hours cases, the 8-row punch-type toggle, YES/NO handling, the
+rejected-punch handling and the three 7-row earning-date tables) and `PromptForFixedHoursEarningRuleConfigTest`
+(2). The property-metadata and display-name tests have no Rust equivalent.
+
+### Findings
+
+- **Five conditions, all required** (see the module docs): the punch type is switched on (default OUT only), a
+  job exists, employee and job are active that day, the hours qualify (`minHours <= hours < maxHoursWorked`), and
+  pre-shift screening is not already satisfied.
+- **Where the hours come from depends on the punch.** An OUT with `shiftHoursForOutPunch` uses the *matched
+  shift's* net hours; with no matching shift and `checkForRejectedPunches`, the time since the latest rejected IN
+  (less the time between a rejected BREAK and BACK if both exist) — or, if there is no rejected IN, exactly
+  `minHours`, so it always qualifies. Every other case sums the net hours of **all shifts dated the punch's date**.
+- **Pre-shift screening** suppresses the prompt for an employee holding the property's pre-screen certification
+  (property setting `preScreenSurveyCertificationID`) that **started today** or **ended yesterday**: they have just
+  answered the survey. Java asks the job's property for "today"; the Rust port reads the current property's clock.
+- **The shift is matched with `checkForShiftErrorsWhileMatching`**, a property setting whose default is **true**
+  (so errored shifts are skipped unless a site turns it off); `useShiftDate` then takes the shift's date only if that
+  date is still open for editing, else the punch's.
+- **`maxShiftTA` (default 15 hours) bounds the look-back for a rejected IN in `runPostPunch`**, but
+  `handleResponse` uses the rule's own `maxHoursWorked` for the same look-back.
+- **A NO with no job, no matching shift and `checkForRejectedPunches` on dereferences the rejected IN even when none
+  was found** (the home-job fallback assigns the job, then `rawPunchLogForIn.getPunchDateTime()` throws), so that
+  combination always throws in Java when there is no rejected IN.
+- **`checkForOnlyOneEarning` looks at the configured earning type on the punch's date, whoever wrote the earning.**
+- **Config messages carry no rule-name prefix**, as for the other post-punch prompts; `minHours` may be zero
+  (`>= 0`) but `valueOfEarningToBeAssigned` must be positive and `maxHoursWorked` at least 0.01.
+
+### Deliberate divergences (continued)
+
+148. **No home job where Java dereferences one** (the job fallback in `runPostPunch`) leaves the job unresolved,
+     so the rule does not prompt, where Java throws. `handleResponse`'s version is `PostPunchError`, as in 144.
+
+## `postpunch` — slice 6: `CertificationExpiration`
+
+**`CertificationExpiration`** and its config (a `PriorityRuleConfig`; the four `notifyOn…Punch`
+settings **default to true**, unlike `PromptForFixedHoursEarning`'s, plus `startDaysUntilExpiration` 0
+and `stopDaysUntilExpiration` 15). On a switched-on punch it shows one OK-only message listing the
+employee's certifications about to lapse. It also ports the one method it uses of
+`EmployeeCertificationValidator`, `hasJobStatusForCertificationOnDateInProperty`.
+
+New surface: `Assignment::certification_ids` (the certifications a job requires),
+`Employee::active_job_statuses_for_date` (every status in effect, not only the home one) and
+`CurrentPropertyIdPort` (the time clock's property id). 13 new tests (11 rule, 2 config); **7 transcribed**:
+`CertificationExpirationRuleImplTest` (its five cases, the first over IN and OUT) and
+`CertificationExpirationRuleConfigTest` (2).
+
+### Findings
+
+- **A certification is "expiring" only if all three hold**: its end date is in the window
+  `[punch date + start days, punch date + stop days]` (both inclusive); on the **window's last day** the employee
+  holds a job status, in the **time clock's property**, for a job that requires it; and no other holding of the
+  same certification covers the **day after** it ends (a renewal with no gap).
+- **The job-status test is on the window's last day, not the punch date**, so a status that ends before the window
+  closes does not count, however soon the certification lapses.
+- **The property compared is the time clock's, not the employee's**: a job in another property never counts.
+- **A renewal that starts any later than the day after the old one ends is a gap** and does not suppress the warning.
+- **The message is one string**: each expiring certification as `Your <name> will expire on MM/dd/yyyy. Please renew
+  it before that date to avoid interruption in your work eligibility.<br>`, concatenated in the order the employee
+  holds them. The response list is just OK.
+- **Java compares the job status's own `property` and certifications by object identity** (`getCertification() ==`);
+  here the job's property and certification ids stand in.
+
+### Deliberate divergences (continued)
+
+149. **A job status's property is its job's property** (`Assignment::property_id`): the Rust `EmployeeJobStatus`
+     carries no property of its own, where Java's `getPropertyId()` reads the status's. They are the same in
+     practice.
+
+## `postpunch` — slice 7: `MissingBreakPostPunch`
+
+**`MissingBreakPostPunch`** (`missing_break.rs`) with `MissingBreakRequirement`,
+`ShortOrLateBreakRequirement`, its response handler's spec and its config (a `PriorityRuleConfig`,
+eighteen settings plus priority). The largest rule in the family (621 Java lines, 25 spec cases): asks
+YES / NO about a meal break that was missing, short or late, and a NO adds an earning through the shared
+response handler. It judges a shift on OUT, and on BACK can send an "attestation" when no IN or BREAK
+is on record. See the module docs for the full algorithm.
+
+New surface: `RawPunchLogPort` gains the three other raw-punch lookups (`latest_of_type_within`,
+`first_of_type_within`, `first_non_rejected_of_type_within`, defaulting to none so existing implementors
+are unaffected); `PostPunchResponseLogPort` and the `PostPunchResponseLog` entity; on `EmployeeShift`,
+`breaks_from_shift` and `breaks_from_shift_with_identity` (`ShiftUtil.getBreaksFromShift`);
+`ExtraDataValue::Integer`. 32 new tests (30 rule, 2 config); **about 28 transcribed**:
+`MissingBreakPostPunchRuleImplTest` (every scenario but its duplicate of "BACK with the parameter off"),
+`MissingBreakRequirementTest`, `ShortOrLateBreakRequirementTest` (12 rows),
+`MissingBreakPostPunchRuleResponseHandlerTest` (the getters) and `MissingBreakPostPunchRuleConfigTest` (2).
+
+### Findings
+
+- **The attestation messages are the parameter *names*.** `addMissingBreakMessage` passes
+  `"firstMissingBreakMessage"` / `"secondMissingBreakMessage"` (the property key) as the request's message,
+  never the configured text, so a site's wording never reaches the clock on a BACK attestation. Reproduced and
+  pinned by a test (the Groovy cases only pass because their configured text equals the key).
+- **`checkMissingBreaks` changes what "a break" is.** On, breaks are paired **BREAK immediately followed by
+  BACK** (`getBreaksFromShift`) and only those at least `minBreakLength` long count; off, they are paired by
+  position (`getBreaks`), a short one is its own failure, and **a shift with no break at all asks nothing**.
+- **The first break may start late and still be "found"**: the search first takes a break up to the limit
+  after the IN, and failing that the first one *after* the limit that lies inside the shift. Found-but-after-the-limit
+  is "late", found-nowhere is "missing", and a break is never used for both requirements.
+- **A break that is both short and late sends two requests** (the missing/short message and the late one).
+- **Requests are ordered first break then second break**; each carries `inPunch`, `minBreakLength` and
+  `breakOrder`, which the clock hands back with the answer.
+- **The upper hours bound is inclusive**: a shift is judged if `minShiftLength <= hours <= maxHoursWorked`
+  (the prompt rules use `< max`).
+- **Reconstructing a shift from raw punches** uses `getLatestRawPunchLogOfTypeWithinTimeRange`, which the
+  DAO implements with **strict** `gt`/`lt` bounds and without the rejected filter, unlike its three siblings
+  (inclusive `between`). A raw break or back with no partner counts as `minBreakLength`; a non-positive total
+  becomes `minShiftLength`.
+- **The temporary shift can hold the same punch twice** (an employee's only BREAK is both the "first" and the
+  "latest"), and `getBreaksFromShift` finds "the punch after" with `indexOf(punch) + 1`, the *first* copy, so such
+  a shift pairs no break at all. Reproduced through `breaks_from_shift_with_identity`.
+- **`handleResponse`'s once-per-day check needs both** a logged NO answer for this rule item today and an
+  existing earning of the configured type; a logged YES, or no log, never blocks.
+- **`offlinePostPunchRuleItems` returns two items that both carry the *first* missing-break message** (a
+  copy-paste), regardless of punch type.
+
+### Deliberate divergences (continued)
+
+150. **Where Java dereferences null** — no home job when finding the job, a shift with no IN punch when judging
+     it, and a BREAK that is the last punch in `getBreaksFromShift` (an `IndexOutOfBoundsException`) — the rule
+     returns no requests (or pairs nothing) instead of throwing.
+
+## `postpunch` — slice 8: `ScheduleValidationAttestation`
+
+**`ScheduleValidationAttestation`** (`schedule_validation_attestation.rs`) with its config and its
+response handler's spec; the Java's four helpers (`ScheduleValidationAttestationUtils`,
+`InPunchResponseHandler`, `OutPunchResponseHandler`, `ShortBreakChecker`) are private functions in the
+module. It compares a punch with the employee's **schedule** and, if it strays, asks YES / NO with a custom
+prompt; nothing is generated from the answer. The config is the only post-punch config that is **not** a
+`PriorityRuleConfig` (25 settings, no `priority`).
+
+`ResponseHandlerSpec::earning_prop` and `earning_hours_prop` now return `Option<&str>` (this rule's handler
+has no earning parameters; Java returns `null` for both, and for the two rejected-punch getters).
+19 new tests (17 rule, 2 config); **about 13 transcribed**: `ScheduleValidationAttestationPostPunchRuleImplTest`
+(all ten of its cases, over their `where:` tables), `ScheduleValidationAttestationPostPunchRuleResponseHandlerTest`
+and `ScheduleValidationAttestationPostPunchRuleConfigTest` (defaults and validation).
+
+### Findings
+
+- **The punch's own type, not the clock's, selects the checks.** The clock's punch is matched to a punch anywhere
+  on the card (by recorded time to the minute, the latest recorded time winning), and *that* punch's type decides
+  what runs; an OUT from the clock matched to a BREAK punch would run no OUT checks.
+- **A BREAK punch can only prompt through `notScheduledEnabled`.** Every other check needs IN, BACK or OUT.
+- **The matching schedule is found with a widened window** (`prePunchLimit` before its start, `postPunchLimit`
+  after its end, both inclusive, hours cast to whole minutes) against the clock's *unrounded* punch time. Several
+  may match: an IN picks the nearest start, an OUT the nearest end, any other type the first one found.
+- **Late/early out is measured against the schedule's end, long/short shift against the schedule's net hours**,
+  both only when the OUT also matches an error-free shift (`PostPunchShiftMatcher`).
+- **The IN checks include a short-break check**, so an IN after an OUT (a job change or a break entered as
+  OUT/IN) can prompt as a short break, as the Groovy's second table shows.
+- **"Missed break" is weaker than `MissingBreak`'s**: it asks only whether the first/second break is *absent*
+  (the search has no "late" fallback, so a late break counts as absent only if it starts after its limit), and the
+  breaks are paired by position with **no minimum length** — despite the Java names saying "meeting min break length".
+- **Config validation**: all fourteen thresholds, limits and lengths must be `>= 0`, `minShiftLength` must
+  also be `>= 0.01`, and the custom prompt must not be empty (so the defaults fail on the prompt alone).
+
+### Deliberate divergences (continued)
+
+151. **Where Java dereferences null** — an OUT with a matching schedule but no matching error-free shift (`Optional.get()`
+     on empty) and a shift with no IN punch in the missed-break check — the rule asks nothing instead of throwing.
+
+## `postpunch` — slice 9: `PostPunchRuleRunner` and the registry
+
+**`PostPunchRuleRunner`** (`rules/runner/post_punch.rs`, 88 Java lines) and **`PostPunchRegistry`**
+(dispatch for the eight ported rule classes; `missing()` lists `AssignmentSelectionPpr`). Also
+`AssignmentSelectionRuleConfig` (a `PriorityRuleConfig` with no settings of its own) so the runner can rank
+`AssignmentSelection` items even though the rule is not ported. 9 new tests (7 runner, 1 registry, 1 config);
+**2 transcribed** from `PostPunchRuleRunnerTest`.
+
+For each punch in the batch, the runner finds the job (the punch's own, else the home job that day), resolves the
+`POST_PUNCH` rule set as of the punch's date, **sorts its items by priority** (lowest first, ties in rule-set
+order) and concatenates each rule's `run_post_punch` requests. Only the *asking* half is driven here; answers come
+back later through `handle_response`, from the time-clock service.
+
+### Findings
+
+- **The runner sorts by priority, using each rule's config.** `ScheduleValidationAttestation` and `NoOp` are not
+  priority configs, so they rank at the default (5) whatever `priority` their rule item carries; the other seven
+  families' configs are priority configs, with default 5 as well.
+- **A job that does not exist is treated as no job**: the punch's `assignmentID` is looked up, and `0` (the clock's
+  "none") or an unknown id falls through to the employee's home job on the date; with neither, the punch yields no
+  questions and the rule set is never asked for.
+- **Requests keep punch order then priority order**, so the clock shows one punch's questions in rule-set priority
+  order before the next punch's.
+
+### Deliberate divergences (continued)
+
+152. **A rule class the registry cannot dispatch is skipped** (none at present: all nine dispatch) where
+     `RuleImplFactory.createRuleImpl` would throw; the rest of the rule set still runs.
+
+### State of the family
+
+Eight of nine rules were ported by this point; `AssignmentSelection` followed in slice 10.
+
+## `postpunch` — slice 10: `AssignmentSelection`, completing the family
+
+**`AssignmentSelection`** (`assignment_selection.rs`) and its registry entry; `PostPunchRegistry` now dispatches
+all nine classes (`missing()` is empty). On an IN or BACK into a job that has sub-assignments the employee may
+work, it asks "Please choose the assignment to log with your punch", the answers being each such assignment
+(shown as its name path from the job, `job\ass6\sub`) plus **None**, which stands for the job itself. The chosen
+assignment is logged as the one actually worked, effective at the punch time; nothing is generated.
+
+New surface: on `Assignment`, the abbreviation, the job level flag, child ids, `assignments_and_sub_assignments`
+and `full_name_from_job`; the `EmployeeAssignment` entity and `Employee::assignments_employee_has_access_to`;
+`ActualAssignmentLogPort`; two `PostPunchError` variants. The Rust entity graph is one-way, so the tree is walked
+through `AssignmentPort` lookups of child and parent ids. 9 new tests (the rule's, the tree's and an extra config
+test); **5 transcribed** — all five cases of `AssignmentSelectionRuleImplTest`.
+
+### Findings
+
+- **The answers are the job's assignments at any depth that the employee holds an *active* `EmployeeAssignment`
+  for**, listed children first and then, child by child, each child's descendants (`getAssignmentsAndSubAssignments`),
+  so a sub-assignment follows its parent's siblings, not its parent.
+- **Names stop at the job level**: `getFullNameFromJob` uses each assignment's *abbreviation* when it has one and
+  walks up only until a job-level assignment, so the department above the job never appears.
+- **"None" carries the job's own id**, so choosing it logs the job itself as the actual assignment.
+- **The job is looked up before the punch type is checked**, and a punch naming no known job throws in Java
+  (`assignmentsEmployeeHasAccessTo(null)`); here it asks nothing.
+- **`handleResponse` logs and returns no earning**; the answer's code is the assignment id (a non-numeric code throws
+  `NumberFormatException` in Java, an error here).
+
+### Deliberate divergences (continued)
+
+153. **A punch naming an unknown job asks nothing** (and a response whose punch names one is
+     `PostPunchError::UnknownAssignment`) where Java dereferences null.
+
+### State of the family
+
+`RuleType::PostPunch` is **complete**: nine rules, the registry and `PostPunchRuleRunner`. The one open question
+that remained — the `timeclock.common` DTOs' shapes — is now resolved against the time clock's source;
+see "The DTOs against the time clock" below.
+
+## `postpunch` — The DTOs against the time clock
+
+Slice 1 recorded as an open question that the `timeclock.common` DTOs were not in `taps` and were inferred from
+how the rules use them. They live in the time clock's module, `~/workspace/unifocus/uftc/ui-swing/src/main/java/com/unifocus/watson/timeclock/common/`
+(two identical copies, `ui-swing` and `uftc-java6/ui-swing`), and have now been compared with the Rust.
+
+**What the inference got right:** `RequestForPostPunchResponseDTO(punchLog, ruleItemID, responses, message)` with the
+`extraData` map and settable `selectedResponse`; `PostPunchResponseDTO(response, code)`; the `PunchLogDTO` getters the
+rules call; `UFTCPunchType` (the same fifteen constants and codes, `isTimePunchType`).
+
+**What was wrong or missing, now fixed:**
+- **`PostPunchResponseDTO.equals`/`hashCode` use the code alone.** The Groovy specs compare lists of these DTOs, so
+  an answer with the same code and a different label (another language) is equal. `PostPunchResponseDto` now
+  implements `PartialEq`/`Eq`/`Hash` on the code only; it had compared both fields.
+- **`RequestForPostPunchResponseDTO` has an `employeeId`** (get/set, default 0) — added (`employee_id`, `with_employee_id`).
+- **`PunchLogDTO` has eight more fields** — `extraData`, `offline`, `offlineSent`, `otherInfo`, `autoPunchMode`,
+  `latitude`, `longitude`, `accuracy` — all added to `PunchLog` (which, holding a `f64`, no longer derives `Eq`).
+  No rule reads them.
+- **`OfflinePostPunchRuleItemDTO` has five constructor arguments** — `(ruleItemId, punchType, message, extraData,
+  postPunchResponses)` — and `extraData` is a **string**, where the Rust took four. `OfflinePostPunchRuleItem` gains an
+  optional `extra_data`.
+
+**A version-skew finding:** every rule in `taps` calls the **four**-argument constructor
+(`new OfflinePostPunchRuleItemDTO(id, punchType, message, gson.toJson(responses))`), which does not exist in the time
+clock source above. So `taps` builds against an **older** `timeclock.common` than the checked-out one (or the clock
+moved on after `taps` was last built). The Rust keeps the four-argument form the rules use and treats `extra_data` as
+optional. Confirming which version `taps` pins would settle it; `taps/build.gradle` does not name it.
+
+## `holidayeligibility` — slice 1: scoping and the pure helpers
+
+Next family after `postpunch`/`timeoffdistribution`, taken from the "likely minimum" list (`HolidayEligibility`
+was the only T&A payroll-calculation type left). Java: 15 `*.java` in `holidayeligibility/` plus 16 under
+`holidaycalculationperiod/` and `util/`, about 2,100 lines; configs are 13 files in
+`watson/common/labor/rules/algorithm/holidayeligibility/`. The abstract base `HolidayEligibilityRuleImpl` is
+driven as `execute(EmployeeHolidayEligibility, TimeCard, Holiday, PayGroup, params)`; no runner exists in
+`calcshift/rules` (the `?` in the checklist is now answered: **none there**, the holiday-pay process calls it).
+
+**Ported this slice** (`rules/algorithm/holidayeligibility/`, 11 tests, none transcribed — no Groovy spec was read):
+`HolidayEligibilityHours` and `HolidayEligibilityDatesToTotalsMapper` (`hours.rs`); `AvgDayCalculator`
+(`avg_day_calculator.rs`); the parameter-only predicates of `HolidayEligibilityUtil` — `validBasedOnWorked`,
+`betweenMinAndMaxAvgHours`, `validBasedOnWorkedEligibilityAndAvgHours`, `getHoursBetweenMinAndMaxPaid`,
+`getAverageDayCalc` — plus the shared parameter-key constants (`util.rs`).
+
+**Surface that is missing and blocks the rules (slice 2 onward):**
+- `EmployeeHolidayEligibility` entity (it lives in `rms/timekeeping/domain/holidaypay/`, not `watson/server`).
+- `PayGroup` and `getPayPeriodContainingDate` — `Employee` carries only `pay_group_id`; needed by four of the five
+  calculation-period calculators (`AnniversaryYear`, `Prior2Quarters`, `PriorPayPeriod`, start-from `PriorPayPeriod`).
+- `Property::getWorkWeekForDate` (`LastXWeeksWorked`, start-from `PriorWorkWeek`).
+- `Employee::collectPropertyIdsFromEmployeeJobStatuses`, `getMinWage(job, date)`, `getHireDate` as non-optional.
+- `HolidayDataPort::load_holiday_eligibility_hours` (the port has only the two queries `AvgDayXWeeksRate` needs) and
+  `EarningTypePort` access for `isIncludeInBenefitCalcs` on a time card's earnings.
+- `EmployeeShift::reg_hours`.
+- The 13 rule configs (none ported).
+
+**Suggested remaining slices:** 2 — entity, `PayGroup`/work-week surface, the calculation-period and start-from
+calculators, the time-card helpers of `HolidayEligibilityUtil`; 3 — base class, configs, `NoHoliday`, `AvgHrs`,
+`HolidayFixedHours`, `HolidayHrsFactorHoliday`; 4 — `AvgWeeklyHours`, `AvgHrsWithBeforeAndAfter` +
+`BeforeAndAfterWorkedChecker`, `HolidayNetMinMaxHrsWorked`, `HolidayAvgHrsMinMaxHrsWorked`; 5 — `MinDays`,
+`MinDaysPaid`, `MinMonthlyHrs`, `PercentOfPay`, registry.
+
+### Deliberate divergences (continued)
+
+154. **`mapDatesToTotals` treats a null figure as zero**; Java's `summingDouble` unboxes it and throws.
+     `AvgDayCalculator` does the same for a null net/regular hours figure.
+
+## `holidayeligibility` — slice 2: calendar, period calculators, time-card helpers, entity
+
+**Ported** (10 new tests, 21 in the family; none transcribed — the family's Groovy specs have not been read):
+- `EmployeeHolidayEligibility` (`entity/employee_holiday_eligibility.rs`): public fields, `NullableDouble` columns as `f64`
+  with a zero default, `earning_type_id` / `rule_item_id` optional.
+- `period.rs`: all five `HolidayEligibilityCalculationPeriodCalculator`s (`AnniversaryYear`, `Prior2Quarters`,
+  `PriorPayPeriod`, `LastXDays`, `LastXWeeksWorked`) behind `calculation_period`, which also does the base class's hire-date
+  clip; and the four `StartFromCalculator`s behind `start_from_date`.
+- `util.rs`: `getHolidayWorkedHours`, `getOtherWorkedHours`, `OtherHolidayHoursCalculator`, `getRate` / `getRateGivenFactor`.
+- `HolidayDataPort::load_holiday_eligibility_hours`; `EmployeeShift::reg_hours` / `with_reg_hours` (the stored column; nothing
+  in Rust derives it).
+
+**`PayGroup` is not ported as an entity.** The only thing the rules ask of it is `getPayPeriodContainingDate`, and of
+`Property` only `getWorkWeekForDate`. Both are `currentPeriod().getDateRangeContainingDate(date)`, so `HolidayCalendar`
+holds the pay group's current pay period and the property's current week and answers both. The later rules take it as
+a parameter; whoever builds it supplies the two current ranges.
+
+**`collectPropertyIdsFromEmployeeJobStatuses` is not ported** — `EmployeeJobStatus` carries a job id, not a property, so
+the property ids reach `load_holiday_eligibility_hours` as a parameter. (The method was not found in `taps`; it is
+presumably in `tbx.core`.) `Employee.getMinWage` comes through the existing `MinWagePort`.
+
+### Findings
+
+- **`AnniversaryYear` ends exactly one year after it starts, inclusive** (`ArbitraryDateRange.of(start, start.plusYears(1))`):
+  a 366-day window.
+- **`Prior2Quarters` is anchored on the holiday's *pay period start*, not the holiday date**, so a holiday in the first days of
+  a quarter whose pay period began in the previous quarter averages the quarters before *that* one.
+- **`LastXWeeksWorked` ends on the prior week's end when the start-from day is mid-week**, and on the start-from day itself only
+  when it is the last day of a week.
+- **`getRateGivenFactor` takes the `minRate` floor before the minimum-wage floor**, then multiplies; the factor is applied
+  last, so a factor under 1 can pay less than the minimum wage.
+
+### Deliberate divergences (continued)
+
+155. **An employee with no hire date has no calculation period** (`calculation_period` answers `None`) where Java's hire-date
+     comparison dereferences null; and **an earning whose type cannot be found counts as not benefit-eligible** where Java
+     dereferences null.
+
+Next: slice 3 — the base class, the configs, `NoHoliday`, `AvgHrs`, `HolidayFixedHours`, `HolidayHrsFactorHoliday`.

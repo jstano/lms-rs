@@ -464,6 +464,21 @@ pub trait HolidayDataPort {
     /// querying); a window with no matching shifts still queries and comes
     /// back `Some` with every field `None`.
     fn eligible_hours(&self, employee_id: i32, period: &DateRange) -> Option<EligibleHours>;
+
+    /// The employee's per-day hours and dollars across a window, for the
+    /// properties given. `loadHolidayEligibilityHours(employeeId, DateRange,
+    /// Set<Integer> propertyIds)`.
+    ///
+    /// The caller passes the property ids because Java derives them from
+    /// `Employee.collectPropertyIdsFromEmployeeJobStatuses()`, which walks each
+    /// job status to its job's property — an entity-graph step the Rust
+    /// `EmployeeJobStatus` (which carries only a job id) cannot take.
+    fn load_holiday_eligibility_hours(
+        &self,
+        employee_id: i32,
+        period: &DateRange,
+        property_ids: &[i32],
+    ) -> Vec<crate::rules::algorithm::holidayeligibility::hours::HolidayEligibilityHours>;
 }
 
 /// Saving and clearing schedule labels. `EmployeeScheduleLabelDAO`.
@@ -516,6 +531,109 @@ pub trait CurrentDateTimePort {
     fn current_date_time_for_current_property(&self) -> joda_rs::LocalDateTime;
 }
 
+/// The language the server is running in. `ResourceMgr.getDefaultLocale().getLanguage()`.
+pub trait DefaultLocalePort {
+    /// The default locale's ISO language code, e.g. `"en"`.
+    fn default_language(&self) -> String;
+}
+
+/// Raw punches the clock has reported. `RawPunchLogDAO`.
+///
+/// Only the one lookup the post-punch response handlers use.
+pub trait RawPunchLogPort {
+    /// `getLatestRejectedRawPunchLogOfTypeWithinTimeRange(property, employee,
+    /// punchType, earliestStartTime, currentTime)`: the **latest rejected** punch of
+    /// that type for the employee, with a punch time between the two bounds
+    /// inclusive, if any.
+    fn latest_rejected_of_type_within(
+        &self,
+        property_id: i32,
+        employee_id: i32,
+        punch_type: crate::common::enums::punch_type::PunchType,
+        earliest_start_time: joda_rs::LocalDateTime,
+        current_time: joda_rs::LocalDateTime,
+    ) -> Option<crate::entity::raw_punch_log::RawPunchLog>;
+
+    /// `getLatestRawPunchLogOfTypeWithinTimeRange`: the **latest** raw punch of the
+    /// type, rejected or not, strictly between the two times (the SQL uses `gt`/`lt`,
+    /// unlike its siblings). Defaults to none.
+    fn latest_of_type_within(
+        &self,
+        _property_id: i32,
+        _employee_id: i32,
+        _punch_type: crate::common::enums::punch_type::PunchType,
+        _earliest_start_time: joda_rs::LocalDateTime,
+        _current_time: joda_rs::LocalDateTime,
+    ) -> Option<crate::entity::raw_punch_log::RawPunchLog> {
+        None
+    }
+
+    /// `getFirstRawPunchLogOfTypeWithinTimeRange`: the **first** raw punch of the
+    /// type, rejected or not, between the two times inclusive. Defaults to none.
+    fn first_of_type_within(
+        &self,
+        _property_id: i32,
+        _employee_id: i32,
+        _punch_type: crate::common::enums::punch_type::PunchType,
+        _earliest_start_time: joda_rs::LocalDateTime,
+        _current_time: joda_rs::LocalDateTime,
+    ) -> Option<crate::entity::raw_punch_log::RawPunchLog> {
+        None
+    }
+
+    /// `getFirstNonRejectedRawPunchLogOfTypeWithinTimeRange`: as
+    /// [`first_of_type_within`](Self::first_of_type_within) but only accepted punches.
+    /// Defaults to none.
+    fn first_non_rejected_of_type_within(
+        &self,
+        _property_id: i32,
+        _employee_id: i32,
+        _punch_type: crate::common::enums::punch_type::PunchType,
+        _earliest_start_time: joda_rs::LocalDateTime,
+        _current_time: joda_rs::LocalDateTime,
+    ) -> Option<crate::entity::raw_punch_log::RawPunchLog> {
+        None
+    }
+}
+
+/// The record of post-punch answers. `PostPunchResponseLogDAO`.
+pub trait PostPunchResponseLogPort {
+    /// `getPostPunchResponseLogForDate(employeeID, ruleItemID, date)`: the employee's
+    /// answer to this rule item's question on that day, if they gave one.
+    fn post_punch_response_log_for_date(
+        &self,
+        employee_id: i32,
+        rule_item_id: i32,
+        date: joda_rs::LocalDate,
+    ) -> Option<crate::entity::post_punch_response_log::PostPunchResponseLog>;
+}
+
+/// The record of which assignment an employee actually worked from a time on.
+/// `ActualAssignmentLogger.logActualAssignment(empId, assignmentId, user, effectiveOnDateTime, property)`.
+pub trait ActualAssignmentLogPort {
+    /// Log that `emp_id` (the clock's employee id) is working `assignment_id` from
+    /// `effective_on`, recorded by `user_id` at the property.
+    fn log_actual_assignment(
+        &self,
+        emp_id: &str,
+        assignment_id: i32,
+        user_id: i32,
+        effective_on: joda_rs::LocalDateTime,
+        property_id: i32,
+    );
+}
+
+/// The signed-in user and the clock in their time zone.
+/// `CurrentUser.getWatsonUser()` and
+/// `ServerDTUtils.getClientLocalDateTime(CurrentTimeZone.getTimeZoneOffset())`,
+/// which `ApproveByScheduleRuleImpl` reads together to stamp an approval.
+pub trait CurrentUserPort {
+    /// The id of the signed-in `WatsonUser`.
+    fn watson_user_id(&self) -> i32;
+    /// "Now" in the user's own (client) time zone.
+    fn client_local_date_time(&self) -> joda_rs::LocalDateTime;
+}
+
 /// Whether the user may overwrite scheduling penalties. `ActionSecurityProvider`
 /// asked for `SCHEDULING_FAIR_WORK_WEEK_CHANGES`.
 pub trait SchedulingPermissionPort {
@@ -550,6 +668,12 @@ pub trait OnClockPort {
 pub trait SalaryDistPort {
     /// `findByID(int)`.
     fn find_by_id(&self, id: i32) -> Option<crate::entity::salary_dist::SalaryDist>;
+}
+
+/// The id of the property the user is working in. `CurrentProperty.getProperty().getID()`.
+pub trait CurrentPropertyIdPort {
+    /// The property's id.
+    fn property_id(&self) -> i32;
 }
 
 /// The property the user is working in (not the employee's). `CurrentProperty`.

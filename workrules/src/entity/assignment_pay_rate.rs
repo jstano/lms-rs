@@ -5,8 +5,8 @@
 //! One dated rate on a job: `Assignment.getEffectiveHourlyPayRate` picks the
 //! latest of these on or before a date, walking up the parent-assignment chain
 //! when the job itself has none. The Java entity also carries a tip rate and a
-//! minimum wage, effective the same way — neither is read by any ported rule
-//! yet, so only the hourly rate comes across.
+//! minimum wage, effective the same way; the tip rate comes across (the
+//! under-reported-tips rule reads it), the minimum wage does not.
 
 use joda_rs::LocalDate;
 
@@ -15,6 +15,7 @@ use joda_rs::LocalDate;
 pub struct AssignmentPayRate {
     effective_date: LocalDate,
     hourly_rate: f64,
+    tip_rate: f64,
 }
 
 impl AssignmentPayRate {
@@ -23,7 +24,20 @@ impl AssignmentPayRate {
         Self {
             effective_date,
             hourly_rate,
+            tip_rate: 0.0,
         }
+    }
+
+    /// Set the tip rate. `setTipRate()`.
+    #[must_use]
+    pub fn with_tip_rate(mut self, tip_rate: f64) -> Self {
+        self.tip_rate = tip_rate;
+        self
+    }
+
+    /// `getTipRate()`.
+    pub fn tip_rate(&self) -> f64 {
+        self.tip_rate
     }
 
     /// `getEffectiveDate()`.
