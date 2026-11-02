@@ -65,7 +65,7 @@ see "Test backing" below for why.
 | 4 | `postcalc` — 8 of 8 rules + registry + runner (slices 1-6) | **done** — see "`postcalc` — slice 1" to "slice 6" |
 | 4 | `timeoffdistribution` — 3 of 3 rules + registry | **done** (no runner: the time-off subsystem drives them) |
 | 4 | `postpunch` — 9 of 9 rules + registry + runner (slices 1-10) | **done** — see "`postpunch` — slice 1" to "slice 10" |
-| 4 | `holidayeligibility` — 0 of 12 rules; slice 1 (pure helpers) | **in progress** — see "`holidayeligibility` — slice 1" |
+| 4 | `holidayeligibility` — 4 of 12 rules (slices 1-3) | **in progress** — see "`holidayeligibility` — slice 1" to "slice 3" |
 | 1+ | the other 6 rule types | not started — itemized in "Unstarted scope inventory" below |
 
 32 `RuleType`s in all; 25 ported, 7 not started.
@@ -106,7 +106,7 @@ ported, ⬜ not ported (the rules are driven by nothing yet), — none exists in
 | 22 | `ClosePayPeriod` (CP) | `closepayperiod` | 2/2 | ✅ (`closepayperiod/runner.rs`) | done |
 | 23 | `PostCalc` (PC) | `postcalc` | 8/8 | ✅ (`runner/post_calc.rs`) | done |
 | 24 | `PostPunch` (PP) | `postpunch` | 9/9 | ✅ (`runner/post_punch.rs`) | done |
-| 25 | `HolidayEligibility` (HE) | `holidayeligibility` | 0/12 | ? | **in progress** — slices 1-2 (shared helpers, period calculators, entity) done; no rule yet |
+| 25 | `HolidayEligibility` (HE) | `holidayeligibility` | 4/12 | — | **in progress** — slices 1-3 done (helpers, period calculators, entity, base, 4 rules); 8 to go |
 | 26 | `EmployeeAlert` (EA) | — | 0/7 | ? | **not started** — plus `ActualsAlertRuleImpl`, `ScheduleAlertRuleImpl` |
 | 27 | `EmployeeEvent` (EE) | — | 0/3 | ? | **not started** |
 | 28 | `TimeOffDistribution` (TD) | `timeoffdistribution` | 3/3 | — | done |
@@ -114,7 +114,7 @@ ported, ⬜ not ported (the rules are driven by nothing yet), — none exists in
 | 30 | `EmployeePoints` (EP) | — | 0/18 | ? | **not started** — benefits/points, scope undecided |
 | 31 | `BenefitAccrual` (BA) | — | 0/15 | ? | **not started** — benefits/points, scope undecided |
 | 32 | `BenefitExpiration` (BE) | — | 0/7 | ? | **not started** — benefits/points, scope undecided |
-| | **Total** | | **158/225** | | 23 done · 2 done with a deferred rule · 7 not started |
+| | **Total** | | **162/225** | | 23 done · 2 done with a deferred rule · 7 not started |
 
 How to read the totals: 25 of 32 types have every catalogue rule ported except the
 two deferred (so 158 of 225 rules, 70%). "Runner ⬜" on a done family means the
@@ -125,7 +125,7 @@ family's own section; the running totals are under "Where the work stands".
 
 ## Where the work stands
 
-**2,414 tests** (the transcribed-assertion count, 905 at 2,127 tests, has not been re-derived since `postcalc`). Clippy clean,
+**2,431 tests** (the transcribed-assertion count, 905 at 2,127 tests, has not been re-derived since `postcalc`). Clippy clean,
 `cargo fmt` clean.
 
 Waves 0 and 1 are complete: the support layer, the catalogue, the parameter and
@@ -5473,3 +5473,41 @@ presumably in `tbx.core`.) `Employee.getMinWage` comes through the existing `Min
      dereferences null.
 
 Next: slice 3 — the base class, the configs, `NoHoliday`, `AvgHrs`, `HolidayFixedHours`, `HolidayHrsFactorHoliday`.
+
+## `holidayeligibility` — slice 3: base, configs, `NoHoliday`, `AvgHrs`, `HolidayFixedHours`, `HolidayHrsFactorHoliday`
+
+**Ported** (17 new tests, 38 in the family; none transcribed — no Groovy spec read): `config.rs` (the base
+`HolidayEligibilityRuleConfig` defaults and checks plus the four configs, with English messages from
+`WatsonResources.properties`); `before_and_after.rs` (`BeforeAndAfterWorkedChecker`); the four rules; and the base class
+as `HolidayEligibilityRule` + `HolidayEligibilityServices` (a bundle of port references passed to `execute`, standing for
+the base class's `@Autowired` fields). `CallInAbsencePort` is new.
+
+### Findings
+
+- **`HrsFactorHoliday` clamps the *hours worked*, `AvgHrs` clamps the *average day*.** Both gate on the same
+  worked/average-band test, so `HrsFactor` pays the hours actually worked (within `minHrsPaid`..`maxHrsPaid`) while the
+  average only decides eligibility. The name "Net Holiday Hours Factor" hides that; the factor is only the rate's.
+- **`FixedHours` and `HrsFactor` run the before/after check; `AvgHrs` and `NoHoliday` do not**, even though `AvgHrs` has
+  the same worked-flags. `AvgHrs` config has no `workPriorSchedule`/`workFollowingSchedule`.
+- **`HolidayFixedHours`'s config has no `minHrsPaid`/`maxHrsPaid`**: it pays `fixedHours` exactly.
+- **`HolidayFixedHours` is the only rule that applies the earning type's `payAtLeastMinWage`** to the rate; the others
+  always floor at the minimum wage.
+- **`notEligibleIfCallInAbsent` cancels pay already earned**: it only asks the call-in repository when the hours are
+  already positive. It matches on the planned shift's date being the holiday, status approved, and reason `ABSENCE`.
+- **`BeforeAndAfterWorkedChecker.hasWorkedPrior` passes when nothing was scheduled and nothing worked**, and passes when
+  something was worked but nothing scheduled; it fails only when a schedule exists that the latest worked shift
+  predates (or no shift worked at all). `hasWorkedFollowing` considers only days up to *yesterday at the property*, so a
+  holiday that is yesterday or later always passes.
+- **`findClosestShift` ignores errored actual shifts** (schedules are always eligible), and resolves ties to the first.
+- **`NoHoliday` records the unscaled home-job rate** (no factor, no minimum rate, no minimum wage) and clears the earning
+  type and both flags.
+
+### Deliberate divergences (continued)
+
+156. **`HolidayFixedHours` with an earning type it cannot find uses `payAtLeastMinWage = false`** where Java dereferences null.
+157. **The call-in lookup is one question, not a repository.** `EmployeeShiftRequestRepository` and `EmployeeShiftRequest`
+     are not ported; `CallInAbsencePort` answers the single question the rule asks of the repository's result.
+158. **No averaging window means no query**: when `calculation_period` is `None` the average is 0 and
+     `load_holiday_eligibility_hours` is not called, where Java passes the null range to the DAO.
+
+Next: slice 4 — `AvgWeeklyHours`, `AvgHrsWithBeforeAndAfter`, `HolidayNetMinMaxHrsWorked`, `HolidayAvgHrsMinMaxHrsWorked`.

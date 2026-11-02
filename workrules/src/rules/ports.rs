@@ -524,6 +524,18 @@ pub trait AccrualBalancePort {
     ) -> Option<AccrualEndingBalance>;
 }
 
+/// Approved absence call-ins for an employee's shifts.
+/// `EmployeeShiftRequestRepository.getCallInRequestsForEmployeeShiftsEndingAfterDate`.
+///
+/// Not a DAO port in the usual sense: `HolidayFixedHoursRuleImpl` is the only
+/// reader and filters the repository's result down to one question — is there
+/// an **approved**, **absence**-typed call-in request for a planned shift on
+/// this date — so that is the question the port answers.
+pub trait CallInAbsencePort {
+    /// Whether an approved absence call-in covers a planned shift dated `date`.
+    fn has_approved_absence_call_in(&self, employee_id: i32, date: LocalDate) -> bool;
+}
+
 /// The current moment at the property the user is working in.
 /// `PropertyDateTimeProvider.currentDateTimeForCurrentProperty()`.
 pub trait CurrentDateTimePort {
