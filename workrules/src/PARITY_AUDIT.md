@@ -65,10 +65,10 @@ see "Test backing" below for why.
 | 4 | `postcalc` — 8 of 8 rules + registry + runner (slices 1-6) | **done** — see "`postcalc` — slice 1" to "slice 6" |
 | 4 | `timeoffdistribution` — 3 of 3 rules + registry | **done** (no runner: the time-off subsystem drives them) |
 | 4 | `postpunch` — 9 of 9 rules + registry + runner (slices 1-10) | **done** — see "`postpunch` — slice 1" to "slice 10" |
-| 4 | `holidayeligibility` — 4 of 12 rules (slices 1-3) | **in progress** — see "`holidayeligibility` — slice 1" to "slice 3" |
+| 4 | `holidayeligibility` — 12 of 12 rules + registry (slices 1-5) | **done** (no runner: the holiday-pay process drives them) — see "`holidayeligibility` — slice 1" to "slice 5" |
 | 1+ | the other 6 rule types | not started — itemized in "Unstarted scope inventory" below |
 
-32 `RuleType`s in all; 25 ported, 7 not started.
+32 `RuleType`s in all; 26 ported, 6 not started.
 (An earlier revision of this row said "16": a miscount, 32 − 11 − 4 = 17.)
 
 ### Master checklist — every `RuleType`
@@ -106,7 +106,7 @@ ported, ⬜ not ported (the rules are driven by nothing yet), — none exists in
 | 22 | `ClosePayPeriod` (CP) | `closepayperiod` | 2/2 | ✅ (`closepayperiod/runner.rs`) | done |
 | 23 | `PostCalc` (PC) | `postcalc` | 8/8 | ✅ (`runner/post_calc.rs`) | done |
 | 24 | `PostPunch` (PP) | `postpunch` | 9/9 | ✅ (`runner/post_punch.rs`) | done |
-| 25 | `HolidayEligibility` (HE) | `holidayeligibility` | 4/12 | — | **in progress** — slices 1-3 done (helpers, period calculators, entity, base, 4 rules); 8 to go |
+| 25 | `HolidayEligibility` (HE) | `holidayeligibility` | 12/12 | — | done |
 | 26 | `EmployeeAlert` (EA) | — | 0/7 | ? | **not started** — plus `ActualsAlertRuleImpl`, `ScheduleAlertRuleImpl` |
 | 27 | `EmployeeEvent` (EE) | — | 0/3 | ? | **not started** |
 | 28 | `TimeOffDistribution` (TD) | `timeoffdistribution` | 3/3 | — | done |
@@ -114,9 +114,9 @@ ported, ⬜ not ported (the rules are driven by nothing yet), — none exists in
 | 30 | `EmployeePoints` (EP) | — | 0/18 | ? | **not started** — benefits/points, scope undecided |
 | 31 | `BenefitAccrual` (BA) | — | 0/15 | ? | **not started** — benefits/points, scope undecided |
 | 32 | `BenefitExpiration` (BE) | — | 0/7 | ? | **not started** — benefits/points, scope undecided |
-| | **Total** | | **162/225** | | 23 done · 2 done with a deferred rule · 7 not started |
+| | **Total** | | **170/225** | | 24 done · 2 done with a deferred rule · 6 not started |
 
-How to read the totals: 25 of 32 types have every catalogue rule ported except the
+How to read the totals: 26 of 32 types have every catalogue rule ported except the
 two deferred (so 158 of 225 rules, 70%). "Runner ⬜" on a done family means the
 rules are individually tested but nothing drives them in Java's order (seven
 families — see "Runner inventory"); "?" means the driver for a not-started family
@@ -125,7 +125,7 @@ family's own section; the running totals are under "Where the work stands".
 
 ## Where the work stands
 
-**2,431 tests** (the transcribed-assertion count, 905 at 2,127 tests, has not been re-derived since `postcalc`). Clippy clean,
+**2,465 tests** (the transcribed-assertion count, 905 at 2,127 tests, has not been re-derived since `postcalc`). Clippy clean,
 `cargo fmt` clean.
 
 Waves 0 and 1 are complete: the support layer, the catalogue, the parameter and
@@ -193,7 +193,7 @@ lesson, read the Java before estimating any of these.
 
 **The prioritized types are all done** (`ShiftCorrection`, `DailyDifferential`, `WeeklyDifferential`, `ShiftDifferential`). *(The table that was here listed `ShiftDifferential` — `shiftearning` — as next; it is ported.)*
 
-**Not started, unprioritized** (7 rule types; every other `RuleType` is ported):
+**Not started, unprioritized** (6 rule types; every other `RuleType` is ported):
 
 | RuleType (code) | Catalogue | Java impls | Java directory / notes |
 |---|---:|---:|---|
@@ -202,7 +202,6 @@ lesson, read the Java before estimating any of these.
 | `EmployeeAlert` (EA) | 7 | 8 | `employeealerts`; plus top-level `ActualsAlertRuleImpl` and `ScheduleAlertRuleImpl` |
 | `EmployeeEvent` (EE) | 3 | 4 | `employeeevent` |
 | `EmployeePoints` (EP) | 18 | 21 | `employeepoints` |
-| `HolidayEligibility` (HE) | 12 | 13 | `holidayeligibility`; `HolidayMatcher` at the algorithm root |
 | `TimeOffEarning` (TE) | 3 | 3 | `timeoffearning` |
 
 **Naming traps.** The Java directory names `dailyearning`, `weeklyearning` and
@@ -213,7 +212,7 @@ lesson, read the Java before estimating any of these.
 **Shared algorithm-root helpers.** Ported: `ShiftTimeInPeriodCalculator` and
 `HolidayMatcher` (in `shiftearning/utility/`, slice 4). **Not yet ported:**
 `ShiftMatchingUtil` and `MinimumHoursWorkedRuleHelper`. `HolidayEligibility` also
-lists `HolidayMatcher` among its dependencies; it now exists.
+lists `HolidayMatcher` among its dependencies; it now exists, and `HolidayEligibility` is done.
 
 ### Remaining work by product module
 
@@ -246,8 +245,8 @@ families and their runners are ported.
 
 - Prioritized types: all done (`ShiftDifferential`, `ShiftCorrection`,
   `DailyDifferential`, `WeeklyDifferential`).
-- Other T&A, still to do, ~20 rules: `HolidayEligibility` 12, `EmployeeEvent` 3,
-  `TimeOffEarning` 3 (plus `EmployeeAlert` above). `MealPunch`, `ReconcileEmployee`
+- Other T&A, still to do, ~6 rules: `EmployeeEvent` 3, `TimeOffEarning` 3
+  (plus `EmployeeAlert` above). `HolidayEligibility` is done. `MealPunch`, `ReconcileEmployee`
   and `ClosePayPeriod` are done.
 - Benefits and points, ~40 rules: `BenefitAccrual` 15, `BenefitExpiration` 7,
   `EmployeePoints` 18. The metadata files these under T&A, but `Module` also
@@ -261,10 +260,10 @@ points, alerts and time-off can be deferred):
    (`ScheduleLabel`, `ScheduleLabelAddendum`, `ScheduleChangeValidation` and
    `ShiftDiffOt` are ported).
 2. ~~The prioritized differential types~~ — all done.
-3. The payroll-calculation and punch-lifecycle types: `HolidayEligibility`
-   still to do (`PostCalc`, `PostPunch`, `MealPunch`, `ReconcileEmployee` and
-   `ClosePayPeriod` are done).
-4. The runner layer (see below), unported for seven of the 25 finished families.
+3. ~~The payroll-calculation and punch-lifecycle types~~ — all done
+   (`HolidayEligibility`, `PostCalc`, `PostPunch`, `MealPunch`, `ReconcileEmployee`
+   and `ClosePayPeriod`).
+4. The runner layer (see below), unported for seven of the 26 finished families.
 
 ### Runner inventory
 
@@ -293,7 +292,7 @@ Java runners live in `taps/.../server/labor/calcshift/rules/`. Rust has
 | `ScheduleLabelAddendumRunner`, `ScheduleLabelAddendumExtraDataRunner` | **ported** (`rules/runner/schedule_label_addendum.rs`) |
 | `EarningSorter`, `RuleItemPriorityComparator`, `AbstractRunner` | support classes; only the priority comparator is ported (`rules/priority.rs`, post-punch only) |
 
-So for seven of the 25 ported families (`hoursdistribution`, the four rate
+So for seven of the 26 ported families (`hoursdistribution`, the four rate
 families, `shiftadjustment`, `schedulelunch`) the rules exist and are tested
 individually but nothing yet drives them in Java's order; the runner layer
 (and the end-to-end calculation order across families) is a separate piece of
@@ -5511,3 +5510,96 @@ the base class's `@Autowired` fields). `CallInAbsencePort` is new.
      `load_holiday_eligibility_hours` is not called, where Java passes the null range to the DAO.
 
 Next: slice 4 — `AvgWeeklyHours`, `AvgHrsWithBeforeAndAfter`, `HolidayNetMinMaxHrsWorked`, `HolidayAvgHrsMinMaxHrsWorked`.
+
+## `holidayeligibility` — slice 4: `AvgWeeklyHours`, `AvgHrsWithBeforeAndAfter`, `HolidayNetMinMaxHrsWorked`, `HolidayAvgHrsMinMaxHrsWorked`
+
+**Ported** (16 new tests, 54 in the family; none transcribed): the four rules and their four configs, plus
+`HolidayDataPort::load_holiday_eligibility_hours_with_other_earnings` (the separate Java overload
+`AvgHrsWithBeforeAndAfter` calls). `mod.rs` gained `average_day_with_hours`, `total_hours` and `last_x_days_period`.
+
+### Findings
+
+- **`NetMinMaxHrsWorked` shares state between its steps through the rule instance.** `getAverageDay` stores the hours it
+  loaded in `holidayEligibilityHoursList`, and `getHoursWorkedInPeriod` later sums that same list — so the "hours in the
+  period" test uses the *average-day window* (`lastXDaysValue`, default 365), unfiltered by date. The Rust returns the list
+  from `average_day_with_hours` instead. The rule is also not safe to share between threads or employees in Java:
+  the field is per-instance, and the beans are `prototype`-scoped to cover that.
+- **`HolidayAvgHrsMinMaxHrsWorked` loads its range afresh** over `minHrsWorkedRange` days (default 365), separately from
+  the average-day window, also unfiltered by date.
+- **Neither min/max rule resets what it does not set.** When any gate fails, `eligibleHours` and `rate` keep whatever the
+  `EmployeeHolidayEligibility` held on entry; only the earning, flags, average, hours worked and other hours are written.
+  (`AvgHrs`, `FixedHours` and the like always write both.)
+- **`NetMinMaxHrsWorked` overrides the item's worked flags**: it sets `eligibleWorked = true`, `eligibleNotWorked = false`
+  in the parameter map before testing, so it can never pay a day not worked; its config does not default them.
+- **`NetMinMaxHrsWorked`'s blended rate rounds with `roundHours`**, not `roundCurrency` (`TDouble.roundHours(rate *
+  primaryFactor)`) — two places, where the plain rate on the other branch is rounded as currency (four) — so the two branches round differently. The blend itself is the day's shifts'
+  regular dollars over net hours, floored at the home job's minimum wage *before* the factor; `payAtRateWorked` off uses the
+  ordinary `getRateGivenFactor`, which floors after raising to `minRate`.
+- **The clamps differ across rules.** `AvgHrs`, `HrsFactor` and `AvgHrsWithBeforeAndAfter` test the minimum first
+  (`hours_between_min_and_max_paid`); the two min/max rules use `max(min)` then `min(max)`. They agree unless the bounds are
+  crossed — then the first family pays the *minimum*, the second the *maximum*.
+- **`AvgWeeklyHours` rounds twice** (`roundHours(roundHours(x))`), no-ops here but copied; its average-day output is
+  `weekly / daysInWorkWeek`, and its pay comes from a JSON range table (`paymentBasis`) keyed on the *weekly* average, with the
+  band bounds both inclusive and the first match winning.
+- **`AvgWeeklyHours`'s config skips the base validation** (it lists only its own checks) and defaults both worked flags to
+  true; it also reports `weeksBack <= 0` with the message "must be greater than or equal to 0".
+- **`AvgHrsWithBeforeAndAfter`'s config messages carry no rule-name prefix** ("Factor must be greater than 0"), unlike every
+  other holiday config; its factor must be strictly positive, the others' non-negative.
+- **`AvgHrsWithBeforeAndAfter` takes `workPriorSchedule`/`workFollowingSchedule` defaults of true**, as do both min/max rules;
+  `FixedHours` and `HrsFactor` default them to false.
+
+### Deliberate divergences (continued)
+
+159. **`otherEarnings` is read leniently** (`ids_for_key`: malformed means an empty list) where `getIdsFromJSON` throws.
+160. **`AvgWeeklyHours`, `AvgHrsWithBeforeAndAfter`, `HolidayAvgHrsMinMaxHrsWorked` with no averaging window query nothing** and
+     treat the hours as an empty list, as in divergence 158.
+
+Next: slice 5 — `MinDays`, `MinDaysPaid`, `MinMonthlyHrs`, `PercentOfPay`, the registry and the family close-out.
+
+## `holidayeligibility` — slice 5: `MinDays`, `MinDaysPaid`, `MinMonthlyHrs`, `PercentOfPay`, registry — family complete
+
+**Ported** (18 new tests, 72 in the family; none transcribed — no Groovy spec read): the four rules and configs;
+`HolidayDataPort::number_dates_of_holiday_eligibility`; and `HolidayEligibilityRegistry`, which dispatches all twelve classes
+(`missing()` is empty). `RuleType::HolidayEligibility` is **complete**: twelve rules, their shared helpers and the registry.
+There is no runner in `calcshift/rules`; the holiday-pay process drives the rules.
+
+### Findings
+
+- **`MinDays` clamps even an ineligible day.** When the before/after check passes, `getEligibleHours` returns
+  `getHoursBetweenMinAndMaxPaid(eligibleHours)` after setting `eligibleHours` to 0 for a failing day, so a non-zero
+  `minHrsPaid` pays that minimum to an employee who did not qualify. It is the only holiday rule where the clamp is outside the gate.
+- **`MinDaysPaid` pays `max(hoursWorked, minHrsPaid)` with no maximum**, and only when hours were worked on the holiday. Its blended
+  rate prices the first `secondaryFactorThreshold` hours at the primary factor and the rest at the secondary one, then divides by
+  all the hours — and **rounds that result with `roundHours` (two places)** where the single-tier branch is rounded as currency (four).
+- **`MinMonthlyHrs` builds its config from scratch** rather than from the base: no averaging period, no `startCalculationFrom`,
+  no `daysInWorkWeek`. Its window is the `lastXMonths` *whole calendar months* before the holiday's month (first of the month
+  N back through the last day of the month before), and it ignores the before/after check entirely. Months are indexed by
+  `monthsBetween(windowStart, date)`; the average is total hours over distinct dates with hours, not weeks.
+- **`PercentOfPay`'s "average day" is hours per distinct date**, not `AvgDayCalculator`'s weekly bucketing, and it is not
+  restricted to the window's dates. The cost-versus-hours split is the earning type's unit of measure: a cost-based earning gets
+  `fixedCosts` and zero hours; an hours-based one gets `eligibleHours = avgDay` (when costs are positive) and an implied rate
+  `fixedCosts / avgDay`.
+- **`PercentOfPay`'s implied rate is not rounded.** `TDouble.safeDivide(fixedCosts, avgDay, CURRENCY_ROUND_PRECISION, 0.0)`
+  uses the precision only as the divisor's minimum magnitude (`10^-4`), so the quotient is returned as is.
+- **`PercentOfPay` sums a `HashMap`'s values.** Java adds the per-date totals in hash order, so the last bit of a floating-point
+  sum can depend on the dates' hashes. The Rust sums in date order (deterministic); the figures are two- and four-place totals, so the
+  difference can show only after a rounding tie.
+- **`MinDaysPaid` and `PercentOfPay` count distinct dates with pay**, from `mapDatesToTotalCosts`, which includes dates whose
+  dollars are zero.
+- **Not every holiday config inherits the base defaults**: `MinMonthlyHrs` builds its own and `AvgHrsWithBeforeAndAfter` omits
+  `minAvgHrs`/`maxAvgHrs`/`rateFactor`/`minRate`. A rule reading a key its config does not default sees `0`/`false` here; Java's
+  `Double.parseDouble(null)` would throw. Neither rule that omits them reads those keys, so nothing observable changes.
+
+### Deliberate divergences (continued)
+
+161. **`PercentOfPay` with an earning type it cannot find is treated as hours-based** where Java dereferences null.
+162. **`MinDays` with no averaging window finds no paid days** (the count query is not made) where Java passes the null range
+     to `getNumberDatesOfHolidayEligibility`.
+
+### State of the family
+
+`RuleType::HolidayEligibility` is **complete**: 12 rules in `rules/algorithm/holidayeligibility/`, `HolidayEligibilityServices` and
+`HolidayEligibilityRegistry`. Left open: no Groovy spec was read for any of the twelve (all 72 tests are written from the Java);
+`Employee::collectPropertyIdsFromEmployeeJobStatuses`, `PayGroup` and `Property.getWorkWeekForDate` remain stood in for by the
+`property_ids` parameter and `HolidayCalendar`; `AvgDayCalculator` and the hours queries assume the DAO returns what
+`loadHolidayEligibilityHours` does — the SQL behind both overloads was not read.

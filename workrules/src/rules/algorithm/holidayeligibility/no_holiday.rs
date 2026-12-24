@@ -70,8 +70,12 @@ pub(super) mod test_support {
     pub struct Fakes {
         pub calendar: HolidayCalendar,
         pub hours: Vec<HolidayEligibilityHours>,
+        /// Hours the other-earnings overload adds: (earning type id, hours).
+        pub other_hours: Vec<(i32, HolidayEligibilityHours)>,
         pub earning_type: Option<EarningType>,
         pub min_wage: f64,
+        /// What `numberDatesOfHolidayEligibility` answers.
+        pub eligible_dates: i32,
         pub call_in: bool,
         pub today: LocalDate,
     }
@@ -85,8 +89,10 @@ pub(super) mod test_support {
                     WeeklyDateRange::with_end_date(LocalDate::of(2024, 3, 17)),
                 ),
                 hours: Vec::new(),
+                other_hours: Vec::new(),
                 earning_type: None,
                 min_wage: 0.0,
+                eligible_dates: 0,
                 call_in: false,
                 today: LocalDate::of(2024, 6, 1),
             }
@@ -123,6 +129,25 @@ pub(super) mod test_support {
             _: &[i32],
         ) -> Vec<HolidayEligibilityHours> {
             self.hours.clone()
+        }
+        fn number_dates_of_holiday_eligibility(&self, _: i32, _: &DateRange) -> i32 {
+            self.eligible_dates
+        }
+        fn load_holiday_eligibility_hours_with_other_earnings(
+            &self,
+            _: i32,
+            _: &DateRange,
+            o: &[i32],
+            _: &[i32],
+        ) -> Vec<HolidayEligibilityHours> {
+            let mut all = self.hours.clone();
+            all.extend(
+                self.other_hours
+                    .iter()
+                    .filter(|(id, _)| o.contains(id))
+                    .map(|(_, h)| *h),
+            );
+            all
         }
     }
     impl EarningTypePort for Fakes {

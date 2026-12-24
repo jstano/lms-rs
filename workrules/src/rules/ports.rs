@@ -479,6 +479,24 @@ pub trait HolidayDataPort {
         period: &DateRange,
         property_ids: &[i32],
     ) -> Vec<crate::rules::algorithm::holidayeligibility::hours::HolidayEligibilityHours>;
+
+    /// How many distinct dates in the window carry holiday-eligible pay.
+    /// `getNumberDatesOfHolidayEligibility(employeeId, DateRange)`. Used only by
+    /// `MinDaysRuleImpl`.
+    fn number_dates_of_holiday_eligibility(&self, employee_id: i32, period: &DateRange) -> i32;
+
+    /// As [`load_holiday_eligibility_hours`](Self::load_holiday_eligibility_hours),
+    /// also counting the hours of the listed earning types.
+    /// `loadHolidayEligibilityHours(employeeId, DateRange, List<Integer>
+    /// otherEarnings, Set<Integer> propertyIds)` — a separate Java overload, used
+    /// only by `AvgHrsWithBeforeAndAfterRuleImpl`.
+    fn load_holiday_eligibility_hours_with_other_earnings(
+        &self,
+        employee_id: i32,
+        period: &DateRange,
+        other_earnings: &[i32],
+        property_ids: &[i32],
+    ) -> Vec<crate::rules::algorithm::holidayeligibility::hours::HolidayEligibilityHours>;
 }
 
 /// Saving and clearing schedule labels. `EmployeeScheduleLabelDAO`.

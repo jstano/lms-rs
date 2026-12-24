@@ -193,6 +193,18 @@ mod tests {
         ) -> Vec<super::super::hours::HolidayEligibilityHours> {
             Vec::new()
         }
+        fn number_dates_of_holiday_eligibility(&self, _: i32, _: &DateRange) -> i32 {
+            0
+        }
+        fn load_holiday_eligibility_hours_with_other_earnings(
+            &self,
+            _: i32,
+            _: &DateRange,
+            _: &[i32],
+            _: &[i32],
+        ) -> Vec<super::super::hours::HolidayEligibilityHours> {
+            Vec::new()
+        }
     }
 
     /// Weeks Mon-Sun; pay periods are the biweekly pair ending 2024-03-17.
