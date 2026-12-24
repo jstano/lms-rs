@@ -91,69 +91,71 @@ that references them when copying tables.
 
 ## Phase 1: Fix names in `schema.xml`
 
-- [ ] Drop table `job` and `labor_structure.job_class_id`
-- [ ] Drop `labor_structure.level_id`; add `labor_structure.is_job` (boolean, required)
-- [ ] Change every ID and foreign key column to `type="uuid"` (including `sequence` keys)
-- [ ] Check every `job_id` column references `labor_structure` and means the job level
-- [ ] Check every `labor_structure_id` column against the convention
-- [ ] Add a legacy-to-new table and column name map (needed for data migration)
+- [x] Drop table `job` and `labor_structure.job_class_id`
+- [x] Drop `labor_structure.level_id`; add `labor_structure.is_job` (boolean, required)
+- [x] Change every ID and foreign key column to `type="uuid"` (including `sequence` keys)
+- [x] Check every `job_id` column references `labor_structure` and means the job level
+- [x] Check every `labor_structure_id` column against the convention
 
 ## Phase 2: Complete `schema.xml`
 
 Copy columns, keys and relations from `taps-schema.xml`, converted to the new names and UUID IDs.
+
+Add a table or column only when the Rust code needs it; otherwise drop the column that refers to
+it. The lists below are candidates to check against that rule, not a list to copy in full.
 
 ### 2a. Enum definitions
 - [ ] Add a definition for every `enumType` referenced in `schema.xml` (it defines none today)
 - [ ] Check Rust enum variants and codes against those definitions
 
 ### 2b. Required foreign key targets
-- [ ] `pay_group`
-- [ ] `holiday_type`
-- [ ] `flow_pattern`
-- [ ] `standard_set`
-- [ ] `labor_structure_shift` (legacy `AssignmentShift`)
-- [ ] `employee_work_class`
-- [ ] `revenue_center_period_standard_set`
+- [x] `pay_group`
+- [x] `holiday_type`
+- [x] `flow_pattern`
+- [x] `standard_set`
+- [x] `labor_structure_shift` (legacy `AssignmentShift`)
+- [x] `employee_work_class`
+- [x] `revenue_center_period_standard_set`
 
 ### 2c. Rules
-- [ ] `rule_item_param` (`RuleItem.params` has nowhere to be stored)
-- [ ] `property_rule`
-- [ ] `employee_rule`
-- [ ] `employee_set_rule`
+- [x] `rule_item_param` (`RuleItem.params` has nowhere to be stored)
+- [x] `property_rule`
+- [x] `employee_rule`
+- [x] `employee_set_rule`
 
 ### 2d. Employee and settings
-- [ ] `property_data`
-- [ ] `employee_labor_structure` (legacy `EmployeeAssignment`)
-- [ ] `certification`
-- [ ] `employee_certification`
-- [ ] `labor_structure_certification` (legacy `AssignmentCertification`)
-- [ ] `salary_dist`
+- [x] `property_data`
+- [x] `employee_labor_structure` (legacy `EmployeeAssignment`)
+- [x] `certification`
+- [x] `employee_certification`
+- [x] `labor_structure_certification` (legacy `AssignmentCertification`)
+- [x] `salary_dist`
 
 ### 2e. Logs and outputs
-- [ ] `employee_schedule_label`
-- [ ] `post_punch_response_log`
-- [ ] `actual_labor_structure_log` (legacy `ActualAssignmentLog`)
-- [ ] `employee_alert`
-- [ ] `scheduling_shift_audit`
-- [ ] `planned_shift_audit`
-- [ ] `report_library`
+- [x] `employee_schedule_label`
+- [x] `post_punch_response_log`
+- [x] `actual_labor_structure_log` (legacy `ActualAssignmentLog`)
+- [x] `employee_alert`
+- [x] `scheduling_shift_audit`
+- [x] `planned_shift_audit`
+- [x] `report_library`
 
 ### 2f. Forecasting
-- [ ] `calendar_plan`
-- [ ] `calendar_plan_date`
-- [ ] `business_driver_stat_override` (legacy `KBIStatOverride`)
+- [x] `calendar_plan`
+- [x] `calendar_plan_date`
+- [x] `business_driver_stat_override` (legacy `KBIStatOverride`)
 
 ### 2g. Further dependencies of the tables above
-- [ ] `employee_set` (needed by `employee_set_rule`); check whether it needs member tables
-- [ ] `master_business_driver_code` (referenced by `business_driver`)
+- [x] `employee_set` (needed by `employee_set_rule`); check whether it needs member tables
+- [x] `master_business_driver_code` (referenced by `business_driver`)
 - [ ] Repeat the foreign key check until no required reference points to a missing table
 
 ### 2h. Optional ID columns with no target table
-For each, add the table or drop the column.
+Drop the column unless the Rust code needs the table.
 
 - [ ] `watson_user` (created/approved/changed-by columns)
 - [ ] `task_standard`, `setup_task_standard`, `tear_down_task_standard`
-- [ ] `unit`, `resource`, `work_content_log`, `planned_event`
+- [ ] `unit`, `work_content_log`, `planned_event`
 - [ ] `manual_check`, `employee_shift_adjustment`, `tip_sub_pool`
 - [ ] `state`, `region`, `brand`, `portfolio`, `client`
 - [ ] `employee_class`, `earning_category`, `pay_rate_reason`, `reconcile_code`
@@ -174,7 +176,7 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 
 - [ ] `forecaster`: `Kbi*` to `BusinessDriver*` (types, traits, fields, modules)
 - [ ] `planner`: remove remaining "KBI" mentions outside Java references
-- [ ] `planner`: `Job` to `LaborStructure`; check each `job_id` / `assignment_id` against the convention
+- [ ] `planner`: keep `Job` (it is the job level); check each `job_id` / `assignment_id` against the convention
 - [ ] `scheduler`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
 - [ ] `scheduler`: `job_parent_assignment_id` to a name that follows the convention
 - [ ] `scheduler`: `PreScheduleJobclass` to `PreScheduleJob`; its job-level fields to `job_id`
@@ -190,7 +192,6 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 - [ ] `scheduler`: `i32` IDs to `Uuid`
 - [ ] `workrules`: `i32` IDs to `Uuid`
 - [ ] Check for logic that relies on integer IDs: ordering, tie-breaks, `0` or `-1` sentinels
-- [ ] Record for data migration: an old-`int`-to-UUID map per table, also applied to IDs stored inside JSON rule parameters
 
 ## Phase 5: Match Rust types to the schema
 
@@ -215,12 +216,58 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 - [ ] Validate `schema.xml`: every relation target and enum type exists
 - [ ] Map every port trait method to the tables it reads or writes
 - [ ] Find where `time_clock_result.rs` belongs, or mark it as not persisted
-- [ ] Correct `PERSISTENCE_ENTITIES.md` (it says `Assignment` was renamed to `labor_structure` in the code)
+- [ ] Correct `PERSISTENCE_ENTITIES.md` (it says `Assignment` was renamed to `labor_structure` in the code; it maps `planner`'s `job.rs` to `MasterJob`, but `Job` is the job-level `labor_structure` node; it says `MasterJob` became table `job`, now removed)
 - [ ] `cargo test --workspace` passes
 
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-23: missing tables added (2b to 2g)
+
+- Added 40 tables from `taps`, chosen from the Rust entities and port traits, and 31 relations
+  from existing columns to them. `schema.xml` now has 107 tables and validates against its XSD.
+- Beyond the lists in this plan: `labor_structure_shift_detail`, `season`, `season_period`,
+  `taes_calculation_log`, `dynamic_spread_standard`, `dynamic_spread_value`,
+  `accrual_projection`, `accrual_applied_audit`, `employee_shift_error`,
+  `employee_shift_request` and `employee_shift_request_detail`.
+- `employee_set` needs no member tables: membership is its `criteria` text.
+- Columns were copied whole, not checked one by one against the Rust code (Phase 5).
+- Left open: `created_by_user_id` / `changed_by_user_id` are required and point to
+  `watson_user`, which is not in the schema (2h). Enum definitions (2a). 2i.
+
+### 2026-12-23: unused tables removed
+
+- Removed `schedule_group`, `tk_code`, `work_content_detail`, `market_group`, `time_clock`,
+  `time_clock_labor_structure_restriction` and `employee_time_clock_restriction`, with
+  `market_segment.market_group_id` (and its unique key) and the two `time_clock_id` columns.
+  `schema.xml` now has 67 tables. Don't add them back in Phase 2.
+- 2a no longer needs `ClockType`, `ConnectionType`, `GPSValidationModeType` or
+  `WorkContentDetailType`.
+- Kept although no Rust code uses them yet: `employee_points`, `employee_event`,
+  `employee_event_document_template` and `employee_status_reason`.
+
+### 2026-12-23: Phase 1 done
+
+- `level_id` replaced by `labor_structure.is_job`. All ID columns are `uuid`; the seeded
+  `hours_distribution_type` rows have fixed v7 IDs.
+- Decided: `lms-rs` has never been deployed and no data will be imported from `taps`. No name
+  map and no old-to-new ID map. Nothing needs to stay compatible.
+- Decided: Phase 2 adds only what the Rust code needs.
+- Removed `employee.portal_user_id`. `import_id` is now the `import_source_code` enum
+  (`GUI`, `SINGLE_PROPERTY`; define `EarningImportSource` in 2a). `time_clock.reader_id` and
+  `property.weather_location_id` are strings.
+- Deferred: reporting, including division and department levels and level names. Nodes above
+  the job stay as unlabelled parents (`scheduler` uses a job's parent as its department).
+- Open: whether to revisit the Phase 0 decision to keep stored strings unchanged.
+- Left: Phase 2 onward.
+
+### 2026-12-23: Phase 1, `job` table
+
+- Dropped table `job`, `labor_structure.job_class_id` and its relation. `schema.xml` now has 74 tables.
+- `ProductivityUnitType` was used only by `job`, so 2a does not need to define it.
+- `planner`'s `Job` is the job level, so it keeps its name (Phase 3 line changed).
+- Left: the rest of Phase 1.
 
 ### 2026-12-23: Phase 0 done
 
