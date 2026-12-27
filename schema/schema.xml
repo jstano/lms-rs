@@ -1120,6 +1120,7 @@
       <relations>
          <relation src="employee_id" table="employee" column="id" type="cascade"/>
          <relation src="job_id" table="labor_structure" column="id" type="cascade"/>
+         <relation src="shift_category_id" table="shift_category" column="id" type="enforce"/>
          <relation src="labor_structure_id" table="labor_structure" column="id" type="setnull"/>
       </relations>
    </table>

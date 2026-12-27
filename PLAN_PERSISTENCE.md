@@ -148,12 +148,12 @@ it. The lists below are candidates to check against that rule, not a list to cop
 ### 2g. Further dependencies of the tables above
 - [x] `employee_set` (needed by `employee_set_rule`); check whether it needs member tables
 - [x] `master_business_driver_code` (referenced by `business_driver`)
-- [ ] Repeat the foreign key check until no required reference points to a missing table
+- [x] Repeat the foreign key check until no required reference points to a missing table
 
 ### 2h. Optional ID columns with no target table
 Drop the column unless the Rust code needs the table.
 
-- [ ] `watson_user` (created/approved/changed-by columns)
+- [x] `watson_user` (created/approved/changed-by columns): users are external; keep the columns, no table
 - [ ] `task_standard`, `setup_task_standard`, `tear_down_task_standard`
 - [ ] `unit`, `work_content_log`, `planned_event`
 - [ ] `manual_check`, `employee_shift_adjustment`, `tip_sub_pool`
@@ -161,6 +161,7 @@ Drop the column unless the Rust code needs the table.
 - [ ] `employee_class`, `earning_category`, `pay_rate_reason`, `reconcile_code`
 - [ ] `job_category`
 - [ ] `employee_points_excused_reason`, `employee_event_excused_reason`
+- [ ] `shift_change_reason` (`employee_shift_request` change reason columns)
 
 ### 2i. `planner` concepts with no legacy table
 For each, design a table or mark it as not persisted.
@@ -222,6 +223,19 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: foreign key check (2g)
+
+- No required column refers to a missing table, and every relation target exists.
+- Decided: users are external to this schema. User ID columns (`*_by_user_id`, `*_by`,
+  `watson_user_id`) stay as plain `uuid` with no `watson_user` table, because `workrules` needs the
+  IDs but not the table.
+- Added the missing `pre_schedule.shift_category_id` relation (`enforce`; legacy has none).
+- Audit and log references (`scheduling_shift_audit` job and labor structure,
+  `planned_shift_audit.planned_shift_id`, `taes_calculation_log.business_driver_id`) stay without
+  relations, as in legacy, so history survives deletes.
+- Added `shift_change_reason` to 2h.
+- Left: the rest of 2h, then 2i.
 
 ### 2026-12-27: enum definitions (2a)
 
