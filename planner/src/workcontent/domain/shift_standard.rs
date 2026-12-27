@@ -1,7 +1,7 @@
 use crate::id_type;
 use crate::workcontent::domain::business_driver::BusinessDriverId;
 use crate::workcontent::domain::distribution_method::DistributionMethod;
-use crate::workcontent::domain::distribution_schedule::DistributionScheduleId;
+use crate::workcontent::domain::flow_plan::FlowPlanId;
 use crate::workcontent::domain::environment::EnvironmentId;
 use crate::workcontent::domain::job::JobId;
 use crate::workcontent::domain::job_shift::JobShiftId;
@@ -42,7 +42,7 @@ pub struct ShiftStandard {
     /// falling back to the planner settings' own default when unset.
     non_flowed_distribution_method: Option<NonFlowedDistributionMethod>,
     /// The intraday curve to follow when `distribution_method` is `Flowed`.
-    distribution_schedule_id: Option<DistributionScheduleId>,
+    flow_plan_id: Option<FlowPlanId>,
     /// Whether to skip the retention smear when distributing this standard.
     ignore_retention: bool,
     /// Bounds on when opening/closing work may be placed; unset means the
@@ -74,7 +74,7 @@ impl ShiftStandard {
             ranges,
             distribution_method: DistributionMethod::NonFlowed,
             non_flowed_distribution_method: None,
-            distribution_schedule_id: None,
+            flow_plan_id: None,
             ignore_retention: false,
             earliest_work_start_time: None,
             latest_work_end_time: None,
@@ -99,13 +99,13 @@ impl ShiftStandard {
         self
     }
 
-    /// Follow `distribution_schedule_id`'s curve when flowed.
+    /// Follow `flow_plan_id`'s curve when flowed.
     #[must_use]
-    pub fn with_distribution_schedule(
+    pub fn with_flow_plan(
         mut self,
-        distribution_schedule_id: DistributionScheduleId,
+        flow_plan_id: FlowPlanId,
     ) -> Self {
-        self.distribution_schedule_id = Some(distribution_schedule_id);
+        self.flow_plan_id = Some(flow_plan_id);
         self
     }
 
@@ -172,8 +172,8 @@ impl ShiftStandard {
         self.non_flowed_distribution_method
     }
 
-    pub fn distribution_schedule_id(&self) -> Option<DistributionScheduleId> {
-        self.distribution_schedule_id
+    pub fn flow_plan_id(&self) -> Option<FlowPlanId> {
+        self.flow_plan_id
     }
 
     pub fn ignore_retention(&self) -> bool {
@@ -463,7 +463,7 @@ mod tests {
 
         assert_eq!(standard.distribution_method(), DistributionMethod::NonFlowed);
         assert_eq!(standard.non_flowed_distribution_method(), None);
-        assert_eq!(standard.distribution_schedule_id(), None);
+        assert_eq!(standard.flow_plan_id(), None);
         assert!(!standard.ignore_retention());
         assert_eq!(standard.earliest_work_start_time(), None);
         assert_eq!(standard.latest_work_end_time(), None);
@@ -471,11 +471,11 @@ mod tests {
 
     #[test]
     fn the_distribution_settings_can_be_built_up() {
-        let schedule_id = DistributionScheduleId::new();
+        let flow_plan_id = FlowPlanId::new();
         let standard = standard(Vec::new())
             .distributed_by(DistributionMethod::Flowed)
             .with_non_flowed_distribution_method(NonFlowedDistributionMethod::BEGINNING)
-            .with_distribution_schedule(schedule_id)
+            .with_flow_plan(flow_plan_id)
             .ignoring_retention()
             .within_work_window(Some(LocalTime::new(7, 0, 0)), Some(LocalTime::new(17, 0, 0)));
 
@@ -484,7 +484,7 @@ mod tests {
             standard.non_flowed_distribution_method(),
             Some(NonFlowedDistributionMethod::BEGINNING)
         );
-        assert_eq!(standard.distribution_schedule_id(), Some(schedule_id));
+        assert_eq!(standard.flow_plan_id(), Some(flow_plan_id));
         assert!(standard.ignore_retention());
         assert_eq!(
             standard.earliest_work_start_time(),

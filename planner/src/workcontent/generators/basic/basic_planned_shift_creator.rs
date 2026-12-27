@@ -36,7 +36,6 @@ fn create_planned_shift(work_content: &WorkContent) -> PlannedShift {
     let mut planned_shift = PlannedShift::new();
 
     planned_shift.set_job_id(Some(work_content.job_id()));
-    planned_shift.set_assignment_id(Some(work_content.job_id()));
     planned_shift.set_property_id(Some(work_content.property_id()));
     planned_shift.set_shift_type(Some(work_content.shift_type()));
     planned_shift.set_shift_date(Some(work_content.shift_date()));
@@ -53,7 +52,7 @@ fn create_planned_shift(work_content: &WorkContent) -> PlannedShift {
 mod tests {
     use super::*;
     use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::plan_type::PlanType;
     use date_range_rs::DateTimeRange;
     use joda_rs::{LocalDate, LocalTime};
@@ -62,7 +61,7 @@ mod tests {
         LocalDate::new(2025, 10, 6)
     }
 
-    fn work_content(job_id: JobId, property_id: LocationId) -> WorkContent {
+    fn work_content(job_id: JobId, property_id: PropertyId) -> WorkContent {
         WorkContent::fixed(
             job_id,
             property_id,
@@ -78,7 +77,7 @@ mod tests {
     #[test]
     fn a_planned_shift_mirrors_its_work_content() {
         let job_id = JobId::new();
-        let property_id = LocationId::new();
+        let property_id = PropertyId::new();
         let work_content = work_content(job_id, property_id);
 
         let planned_shifts = BasicPlannedShiftCreatorImpl::new()
@@ -87,7 +86,7 @@ mod tests {
         assert_eq!(planned_shifts.len(), 1);
         let planned_shift = &planned_shifts[0];
         assert_eq!(planned_shift.job_id(), Some(job_id));
-        assert_eq!(planned_shift.assignment_id(), Some(job_id));
+        assert_eq!(planned_shift.labor_structure_id(), None);
         assert_eq!(planned_shift.property_id(), Some(property_id));
         assert_eq!(planned_shift.shift_type(), Some(PlanType::Forecast));
         assert_eq!(planned_shift.shift_date(), Some(date()));
@@ -108,7 +107,7 @@ mod tests {
         let planned_shifts = BasicPlannedShiftCreatorImpl::new()
             .create_planned_shifts_from_work_contents(&[work_content(
                 JobId::new(),
-                LocationId::new(),
+                PropertyId::new(),
             )]);
 
         assert_eq!(planned_shifts[0].source(), Some(ShiftSource::Auto));
@@ -117,7 +116,7 @@ mod tests {
     #[test]
     fn one_shift_is_created_per_work_content() {
         let job_id = JobId::new();
-        let property_id = LocationId::new();
+        let property_id = PropertyId::new();
 
         let planned_shifts = BasicPlannedShiftCreatorImpl::new()
             .create_planned_shifts_from_work_contents(&[
@@ -147,7 +146,7 @@ mod tests {
 mod java_parity_tests {
     use super::*;
     use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::plan_type::PlanType;
     use date_range_rs::DateTimeRange;
     use joda_rs::{LocalDate, LocalTime};
@@ -175,14 +174,14 @@ mod java_parity_tests {
 
         let work_content_one = WorkContent::fixed(
             job_one,
-            LocationId::new(),
+            PropertyId::new(),
             PlanType::Forecast,
             date_one,
             &DateTimeRange::of(at(date_one, 8, 0), at(date_one, 16, 0)),
         );
         let work_content_two = WorkContent::fixed(
             job_two,
-            LocationId::new(),
+            PropertyId::new(),
             PlanType::Original,
             date_two,
             &DateTimeRange::of(at(date_one, 7, 0), at(date_one, 17, 0)),
@@ -219,9 +218,9 @@ mod java_parity_tests {
                 Some(work_content.calculated_end_date_time())
             );
             assert_eq!(shift.duration(), work_content.calculated_hours());
-            // Java compares the assignment; this port has no separate
-            // assignment tree, so the job stands in for it on both sides.
-            assert_eq!(shift.assignment_id(), Some(work_content.job_id()));
+            // Java copies the work content's assignment; this port has only
+            // job-level work content, so there is no node below the job.
+            assert_eq!(shift.labor_structure_id(), None);
         }
     }
 }

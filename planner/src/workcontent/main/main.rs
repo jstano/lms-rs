@@ -25,7 +25,7 @@ pub fn generate_work_content(
 mod tests {
     use super::*;
     use crate::workcontent::domain::job::Job;
-    use crate::workcontent::domain::location::{Location, LocationId};
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::standard_set::{StandardSet, StandardSetId};
     use date_range_rs::DateRange;
@@ -34,13 +34,13 @@ mod tests {
 
     fn planner_model(jobs: Vec<Job>) -> PlannerModel {
         let dates = DateRange::new(LocalDate::new(2025, 10, 1), LocalDate::new(2025, 10, 31));
-        let location = Location::new(LocationId::new());
+        let property_id = PropertyId::new();
         let standard_set = StandardSet::new(StandardSetId::new());
 
         PlannerModel::new(
             dates,
             PlannerMode::Standard,
-            location.id(),
+            property_id,
             standard_set.id(),
             jobs,
             vec![],
@@ -120,7 +120,7 @@ mod tests {
             let shift_id = shift.id();
 
             Job::new(
-                LocationId::new(),
+                PropertyId::new(),
                 settings(StandardType::BASIC),
                 vec![shift],
                 Vec::new(),
@@ -143,7 +143,7 @@ mod tests {
             let shift_id = shift.id();
 
             Job::new(
-                LocationId::new(),
+                PropertyId::new(),
                 settings(StandardType::SALARIED),
                 vec![shift],
                 vec![SalariedStandard::new(
@@ -167,7 +167,7 @@ mod tests {
             PlannerModel::new(
                 DateRange::new(monday(), LocalDate::new(2025, 10, 12)),
                 PlannerMode::Standard,
-                LocationId::new(),
+                PropertyId::new(),
                 standard_set_id,
                 jobs,
                 Vec::new(),

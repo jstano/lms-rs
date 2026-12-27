@@ -1,18 +1,18 @@
 use crate::id_type;
-use crate::workcontent::domain::location::LocationId;
+use crate::workcontent::domain::property::PropertyId;
 
 id_type!(BusinessDriverId, uuid_v4);
 
 pub struct BusinessDriver {
     id: BusinessDriverId,
-    location_id: LocationId,
+    property_id: PropertyId,
 }
 
 impl BusinessDriver {
-    pub fn new(id: BusinessDriverId, location_id: LocationId) -> Self {
+    pub fn new(id: BusinessDriverId, property_id: PropertyId) -> Self {
         Self {
             id,
-            location_id
+            property_id
         }
     }
 
@@ -20,7 +20,7 @@ impl BusinessDriver {
         self.id
     }
 
-    pub fn location_id(&self) -> LocationId {
-        self.location_id
+    pub fn property_id(&self) -> PropertyId {
+        self.property_id
     }
 }

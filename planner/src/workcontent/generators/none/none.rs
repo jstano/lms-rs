@@ -34,7 +34,7 @@ impl WorkGenerator for NoneWorkGenerator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::standard_set::StandardSetId;
     use date_range_rs::DateRange;
@@ -46,7 +46,7 @@ mod tests {
         let planner_model = PlannerModel::new(
             DateRange::new(LocalDate::new(2025, 10, 1), LocalDate::new(2025, 10, 31)),
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             StandardSetId::new(),
             Vec::new(),
             Vec::new(),

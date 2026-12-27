@@ -68,7 +68,7 @@ mod tests {
     use crate::workcontent::domain::environment::EnvironmentId;
     use crate::workcontent::domain::job::{Job, JobId};
     use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition};
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::non_flowed_distribution_method::NonFlowedDistributionMethod;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_model::PlannerModel;
@@ -195,7 +195,7 @@ mod tests {
             planner_model: PlannerModel::new(
                 DateRange::new(date(), date()),
                 PlannerMode::Standard,
-                LocationId::new(),
+                PropertyId::new(),
                 standard_set_id,
                 Vec::new(),
                 Vec::new(),
@@ -208,7 +208,7 @@ mod tests {
                 )]),
             ),
             job: Job::new(
-                LocationId::new(),
+                PropertyId::new(),
                 PlannerSettings::default(),
                 Vec::new(),
                 Vec::new(),

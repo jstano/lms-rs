@@ -64,7 +64,7 @@ mod java_parity_tests {
 
         WorkContent::fixed(
             crate::workcontent::domain::job::JobId::new(),
-            crate::workcontent::domain::location::LocationId::new(),
+            crate::workcontent::domain::property::PropertyId::new(),
             PlanType::Forecast,
             date,
             &DateTimeRange::of(

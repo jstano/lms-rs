@@ -111,7 +111,7 @@ pub trait RetentionCapacityProvider {
 /// the pattern for that day, and converts it to the planner's granularity. All
 /// of that is behind this one call; `None` means no curve is configured, and
 /// the flowed distributor then plans nothing.
-pub trait DistributionPatternProvider {
+pub trait FlowPatternProvider {
     fn pattern_data(
         &self,
         standard: &ShiftStandard,
@@ -128,7 +128,7 @@ pub struct Providers<'a> {
     pub dynamic_spread: &'a dyn DynamicSpreadProvider,
     pub share_with: &'a dyn ShareWithScheduleProvider,
     pub retention_capacity: &'a dyn RetentionCapacityProvider,
-    pub patterns: &'a dyn DistributionPatternProvider,
+    pub patterns: &'a dyn FlowPatternProvider,
 }
 
 impl<'a> Providers<'a> {
@@ -200,7 +200,7 @@ impl RetentionCapacityProvider for NoProviders {
     }
 }
 
-impl DistributionPatternProvider for NoProviders {
+impl FlowPatternProvider for NoProviders {
     fn pattern_data(
         &self,
         _standard: &ShiftStandard,

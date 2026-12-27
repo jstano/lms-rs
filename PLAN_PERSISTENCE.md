@@ -177,10 +177,10 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 
 - [x] `forecaster`: `Kbi*` to `BusinessDriver*` (types, traits, fields, modules). `StatKbiType` becomes `BusinessDriverStatType`; `KbiStatType` is a different concept and needs another name
 - [x] `forecaster`: remove the unused `unit_id` field and `UnitId` (the column is gone)
-- [ ] `planner`: remove remaining "KBI" mentions outside Java references
-- [ ] `planner`: replace `Location` and `LocationId` with `PropertyId`
-- [ ] `planner`: `DistributionPattern` to `FlowPattern` and `DistributionSchedule` to `FlowPlan`, with their ID types and fields
-- [ ] `planner`: keep `Job` (it is the job level); check each `job_id` / `assignment_id` against the convention
+- [x] `planner`: remove remaining "KBI" mentions outside Java references
+- [x] `planner`: replace `Location` and `LocationId` with `PropertyId`
+- [x] `planner`: `DistributionPattern` to `FlowPattern` and `DistributionSchedule` to `FlowPlan`, with their ID types and fields
+- [x] `planner`: keep `Job` (it is the job level); check each `job_id` / `assignment_id` against the convention
 - [ ] `scheduler`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
 - [ ] `scheduler`: `job_parent_assignment_id` to a name that follows the convention
 - [ ] `scheduler`: `PreScheduleJobclass` to `PreScheduleJob`; its job-level fields to `job_id`
@@ -229,6 +229,15 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 3, `planner`
+
+- `kbi_related_results` is now `advanced_results`. `Location` / `LocationId` are now `PropertyId`
+  (`domain/property.rs`). `Distribution{Pattern,Schedule}` are now `FlowPattern` / `FlowPlan`.
+- Decided: `PlannedShift.assignment_id` is now `labor_structure_id: Option<Uuid>`, and neither
+  shift creator sets it, because `planner` only plans job-level work. They used to set the job ID.
+- For Phase 5: `work_content.labor_structure_id` has no field in `planner` `WorkContent`.
+- Left: `scheduler` onward.
 
 ### 2026-12-27: Phase 3, `forecaster`
 

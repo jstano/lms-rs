@@ -1,6 +1,7 @@
+use uuid::Uuid;
 use crate::id_type;
 use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::location::LocationId;
+use crate::workcontent::domain::property::PropertyId;
 use crate::workcontent::domain::plan_type::PlanType;
 use crate::workcontent::domain::shift_source::ShiftSource;
 use joda_rs::{LocalDate, LocalDateTime};
@@ -13,7 +14,7 @@ id_type!(PlannedShiftId, uuid_v4);
 pub struct PlannedShift {
     id: PlannedShiftId,
     job_id: Option<JobId>,
-    property_id: Option<LocationId>,
+    property_id: Option<PropertyId>,
     shift_type: Option<PlanType>,
     shift_date: Option<LocalDate>,
     date_shift_generated_from: Option<LocalDate>,
@@ -21,7 +22,8 @@ pub struct PlannedShift {
     end_date_time: Option<LocalDateTime>,
     duration: f64,
     source: Option<ShiftSource>,
-    assignment_id: Option<JobId>,
+    /// The node below the job this shift is for; `None` for job-level work.
+    labor_structure_id: Option<Uuid>,
 }
 
 impl Default for PlannedShift {
@@ -37,7 +39,7 @@ impl Default for PlannedShift {
             end_date_time: None,
             duration: 0.0,
             source: None,
-            assignment_id: None,
+            labor_structure_id: None,
         }
     }
 }
@@ -58,10 +60,10 @@ impl PlannedShift {
         self.job_id = job_id;
     }
 
-    pub fn property_id(&self) -> Option<LocationId> {
+    pub fn property_id(&self) -> Option<PropertyId> {
         self.property_id
     }
-    pub fn set_property_id(&mut self, property_id: Option<LocationId>) {
+    pub fn set_property_id(&mut self, property_id: Option<PropertyId>) {
         self.property_id = property_id;
     }
 
@@ -114,11 +116,11 @@ impl PlannedShift {
         self.source = source;
     }
 
-    pub fn assignment_id(&self) -> Option<JobId> {
-        self.assignment_id
+    pub fn labor_structure_id(&self) -> Option<Uuid> {
+        self.labor_structure_id
     }
-    pub fn set_assignment_id(&mut self, assignment_id: Option<JobId>) {
-        self.assignment_id = assignment_id;
+    pub fn set_labor_structure_id(&mut self, labor_structure_id: Option<Uuid>) {
+        self.labor_structure_id = labor_structure_id;
     }
 }
 
@@ -131,7 +133,7 @@ mod tests {
     fn planned_shift_setters_and_getters_work() {
         let mut ps = PlannedShift::new();
         let job_id = JobId::new();
-        let property_id = LocationId::new();
+        let property_id = PropertyId::new();
         ps.set_job_id(Some(job_id));
         ps.set_property_id(Some(property_id));
         ps.set_shift_type(Some(PlanType::Forecast));

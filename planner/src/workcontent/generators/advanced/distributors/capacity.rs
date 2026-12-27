@@ -107,7 +107,7 @@ fn apply_capacity_to_item(
 mod tests {
     use super::*;
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_model::PlannerModel;
     use crate::workcontent::domain::standard_set::StandardSetId;
@@ -150,7 +150,7 @@ mod tests {
         context.planner_model = PlannerModel::new(
             DateRange::new(date(), date()),
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             StandardSetId::new(),
             Vec::new(),
             Vec::new(),

@@ -7,7 +7,7 @@
 
 use crate::workcontent::common::date_time_range_with_period_length::DateTimeRangeWithPeriodLength;
 use crate::workcontent::common::numbers;
-use crate::workcontent::domain::distribution_pattern::DistributionPattern;
+use crate::workcontent::domain::flow_pattern::FlowPattern;
 use crate::workcontent::generators::advanced::distribution_item::DistributionItem;
 use crate::workcontent::generators::advanced::distribution_item_list_creator::{
     DistributionItemListCreator, DistributionItemListCreatorImpl,
@@ -20,7 +20,7 @@ const DEFAULT_PATTERN_PERIOD_LENGTH: i32 = 5;
 pub trait PatternToDistributionConverter {
     fn convert(
         &self,
-        pattern: &DistributionPattern,
+        pattern: &FlowPattern,
         range: &DateTimeRangeWithPeriodLength,
     ) -> Result<Vec<DistributionItem>, GenerationError>;
 }
@@ -40,7 +40,7 @@ impl PatternToDistributionConverterImpl {
 impl PatternToDistributionConverter for PatternToDistributionConverterImpl {
     fn convert(
         &self,
-        pattern: &DistributionPattern,
+        pattern: &FlowPattern,
         range: &DateTimeRangeWithPeriodLength,
     ) -> Result<Vec<DistributionItem>, GenerationError> {
         let mut items = self.list_creator.create_array(range);
@@ -157,38 +157,38 @@ pub fn calculate_least_common_denominator(a: i32, b: i32) -> Result<i32, Generat
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::distribution_pattern::DistributionPatternPeriod;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::flow_pattern::FlowPatternPeriod;
+    use crate::workcontent::domain::property::PropertyId;
     use date_range_rs::DateTimeRange;
     use joda_rs::LocalDateTime;
     use rstest::rstest;
 
     /// A pattern whose only work sits between 05:00 and 11:00, padded with
     /// empty periods either side to fill the day.
-    fn pattern(leading_empty: usize, work: &[f64], trailing_empty: usize) -> DistributionPattern {
+    fn pattern(leading_empty: usize, work: &[f64], trailing_empty: usize) -> FlowPattern {
         let values = std::iter::repeat_n(0.0, leading_empty)
             .chain(work.iter().copied())
             .chain(std::iter::repeat_n(0.0, trailing_empty));
 
-        DistributionPattern::new(
-            LocationId::new(),
+        FlowPattern::new(
+            PropertyId::new(),
             "Test".to_string(),
             100.0,
             1000,
             values
                 .enumerate()
-                .map(|(index, value)| DistributionPatternPeriod::new(index as i32, value, None))
+                .map(|(index, value)| FlowPatternPeriod::new(index as i32, value, None))
                 .collect(),
         )
     }
 
     /// Hourly: 24 periods, work from 05:00 to 11:00.
-    fn hourly_pattern() -> DistributionPattern {
+    fn hourly_pattern() -> FlowPattern {
         pattern(5, &[13.0, 25.0, 35.0, 37.0, 29.0, 10.0], 13)
     }
 
     /// Half-hourly: 48 periods, the same window at twice the resolution.
-    fn half_hourly_pattern() -> DistributionPattern {
+    fn half_hourly_pattern() -> FlowPattern {
         pattern(
             10,
             &[
@@ -209,7 +209,7 @@ mod tests {
     }
 
     fn convert(
-        pattern: &DistributionPattern,
+        pattern: &FlowPattern,
         period_length: i32,
     ) -> Vec<DistributionItem> {
         PatternToDistributionConverterImpl::new()

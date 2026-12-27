@@ -2,7 +2,7 @@ use crate::id_type;
 use crate::workcontent::domain::environment::EnvironmentId;
 use crate::workcontent::domain::job_min_max_coverage::JobMinMaxCoverage;
 use crate::workcontent::domain::job_shift::{JobShift, JobShiftId};
-use crate::workcontent::domain::location::LocationId;
+use crate::workcontent::domain::property::PropertyId;
 use crate::workcontent::domain::planner_settings::PlannerSettings;
 use crate::workcontent::domain::recurring_task_standard::RecurringTaskStandard;
 use crate::workcontent::domain::salaried_standard::SalariedStandard;
@@ -16,7 +16,7 @@ id_type!(JobId, uuid_v4);
 
 pub struct Job {
     id: JobId,
-    property_id: LocationId,
+    property_id: PropertyId,
     planner_settings: PlannerSettings,
     shifts: Vec<JobShift>,
     salaried_standards: Vec<SalariedStandard>,
@@ -30,7 +30,7 @@ pub struct Job {
 
 impl Job {
     pub fn new(
-        property_id: LocationId,
+        property_id: PropertyId,
         planner_settings: PlannerSettings,
         shifts: Vec<JobShift>,
         salaried_standards: Vec<SalariedStandard>,
@@ -70,7 +70,7 @@ impl Job {
         self.id
     }
 
-    pub fn property_id(&self) -> LocationId {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -207,7 +207,7 @@ impl Job {
     #[cfg(test)]
     pub fn test() -> Self {
         Self::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             Vec::new(),
             Vec::new(),
@@ -247,7 +247,7 @@ mod tests {
         settings.min_shift_length = 3.0;
 
         let job = Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             settings,
             Vec::new(),
             Vec::new(),
@@ -263,7 +263,7 @@ mod tests {
         let standard_set_id = StandardSetId::new();
         let other_standard_set_id = StandardSetId::new();
         let job = Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             vec![shift(standard_set_id), shift(other_standard_set_id)],
             Vec::new(),
@@ -291,7 +291,7 @@ mod tests {
             None,
         );
         let job = Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             Vec::new(),
             vec![standard],
@@ -331,7 +331,7 @@ mod tests {
         };
 
         let job = Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             Vec::new(),
             Vec::new(),
@@ -505,7 +505,7 @@ mod tests {
         };
 
         let job = Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             Vec::new(),
             Vec::new(),
@@ -527,7 +527,7 @@ mod tests {
     fn standards_for_another_shift_are_excluded() {
         let standard_set_id = StandardSetId::new();
         let job = Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             Vec::new(),
             Vec::new(),

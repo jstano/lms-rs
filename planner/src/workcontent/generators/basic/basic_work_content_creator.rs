@@ -97,7 +97,7 @@ fn fixed_work_content(
 mod tests {
     use super::*;
     use crate::workcontent::domain::job_shift::JobShiftId;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::standard_set::StandardSetId;
@@ -133,7 +133,7 @@ mod tests {
 
     fn job() -> Job {
         Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             settings(),
             Vec::new(),
             Vec::new(),
@@ -145,7 +145,7 @@ mod tests {
         PlannerModel::new(
             DateRange::new(date(), date()),
             planner_mode,
-            LocationId::new(),
+            PropertyId::new(),
             StandardSetId::new(),
             Vec::new(),
             Vec::new(),
@@ -340,7 +340,7 @@ mod tests {
 mod java_parity_tests {
     use super::*;
     use crate::workcontent::domain::job_shift::JobShiftId;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::standard_set::StandardSetId;
@@ -362,7 +362,7 @@ mod java_parity_tests {
         settings.period_length = 15;
 
         Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             settings,
             Vec::new(),
             Vec::new(),
@@ -374,7 +374,7 @@ mod java_parity_tests {
         PlannerModel::new(
             DateRange::new(shift_date(), shift_date()),
             PlannerMode::Projected,
-            LocationId::new(),
+            PropertyId::new(),
             StandardSetId::new(),
             Vec::new(),
             Vec::new(),

@@ -124,7 +124,7 @@ mod tests {
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
     use crate::workcontent::domain::job::JobId;
     use crate::workcontent::domain::job_shift::{JobShiftDefinition, JobShiftId};
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::shift_standard::ShiftStandardRange;
@@ -241,7 +241,7 @@ mod tests {
         PlannerModel::new(
             DateRange::new(date(), date()),
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             standard_set_id,
             Vec::new(),
             Vec::new(),
@@ -257,7 +257,7 @@ mod tests {
 
     fn job(shift_standards: Vec<ShiftStandard>) -> Job {
         Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             Vec::new(),
             Vec::new(),
@@ -478,7 +478,7 @@ mod java_parity_tests {
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
     use crate::workcontent::domain::job::JobId;
     use crate::workcontent::domain::job_shift::{JobShiftDefinition, JobShiftId};
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::shift_standard::ShiftStandardRange;
@@ -519,7 +519,7 @@ mod java_parity_tests {
         PlannerModel::new(
             DateRange::new(date(), date()),
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             standard_set_id,
             Vec::new(),
             Vec::new(),
@@ -535,7 +535,7 @@ mod java_parity_tests {
 
     fn job(shift_standards: Vec<ShiftStandard>) -> Job {
         Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             Vec::new(),
             Vec::new(),

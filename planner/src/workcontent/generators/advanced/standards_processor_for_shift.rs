@@ -26,7 +26,7 @@ use crate::workcontent::generators::advanced::distribution_aggregator::{
 use crate::workcontent::generators::advanced::distribution_item::DistributionItem;
 use crate::workcontent::generators::advanced::existing_planned_shift_matcher::ExistingPlannedShiftMatcher;
 use crate::workcontent::generators::advanced::generator_parameters::GeneratorParameters;
-use crate::workcontent::generators::advanced::kbi_related_results::AdvancedResults;
+use crate::workcontent::generators::advanced::advanced_results::AdvancedResults;
 use crate::workcontent::generators::advanced::min_max_adjuster::{
     MinMaxAdjuster, MinMaxAdjusterImpl,
 };
@@ -178,7 +178,7 @@ mod tests {
     use crate::workcontent::domain::environment::EnvironmentId;
     use crate::workcontent::domain::job::{Job, JobId};
     use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition};
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::meal_break::MealBreak;
     use crate::workcontent::domain::non_flowed_distribution_method::NonFlowedDistributionMethod;
     use crate::workcontent::domain::non_meal_break::NonMealBreak;
@@ -289,7 +289,7 @@ mod tests {
             planner_model: PlannerModel::new(
                 DateRange::new(date(), date()),
                 PlannerMode::Standard,
-                LocationId::new(),
+                PropertyId::new(),
                 standard_set_id,
                 Vec::new(),
                 Vec::new(),
@@ -302,7 +302,7 @@ mod tests {
                 )]),
             ),
             job: Job::new(
-                LocationId::new(),
+                PropertyId::new(),
                 PlannerSettings::default(),
                 Vec::new(),
                 Vec::new(),

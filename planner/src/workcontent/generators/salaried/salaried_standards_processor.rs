@@ -113,7 +113,7 @@ mod tests {
     use super::*;
     use crate::workcontent::domain::job::JobId;
     use crate::workcontent::domain::job_shift::{JobShiftDefinition, JobShiftId};
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::salaried_standard::SalariedStandard;
@@ -190,7 +190,7 @@ mod tests {
             // 2025-10-06 is a Monday; a full week.
             DateRange::new(LocalDate::new(2025, 10, 6), LocalDate::new(2025, 10, 12)),
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             standard_set_id,
             Vec::new(),
             Vec::new(),
@@ -200,7 +200,7 @@ mod tests {
 
     fn job(shifts: Vec<JobShift>, salaried_standards: Vec<SalariedStandard>) -> Job {
         Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             PlannerSettings::default(),
             shifts,
             salaried_standards,

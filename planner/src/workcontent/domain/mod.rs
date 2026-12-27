@@ -1,14 +1,14 @@
 pub mod business_driver;
 pub mod business_driver_values;
 pub mod distribution_method;
-pub mod distribution_pattern;
-pub mod distribution_schedule;
+pub mod flow_pattern;
+pub mod flow_plan;
 pub mod environment;
 pub mod job;
 pub mod job_min_max_coverage;
 pub mod job_shift;
 pub mod labor_data;
-pub mod location;
+pub mod property;
 pub mod meal_break;
 pub mod non_flowed_distribution_method;
 pub mod non_meal_break;

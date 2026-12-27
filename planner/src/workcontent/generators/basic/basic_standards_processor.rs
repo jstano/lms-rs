@@ -149,7 +149,7 @@ mod tests {
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
     use crate::workcontent::domain::job::JobId;
     use crate::workcontent::domain::job_shift::JobShiftDefinition;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::shift_standard::{ShiftStandard, ShiftStandardRange};
@@ -220,7 +220,7 @@ mod tests {
         PlannerModel::new(
             DateRange::new(monday(), LocalDate::new(2025, 10, 8)),
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             standard_set_id,
             Vec::new(),
             Vec::new(),
@@ -233,7 +233,7 @@ mod tests {
 
     fn job(shifts: Vec<JobShift>, shift_standards: Vec<ShiftStandard>) -> Job {
         Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             settings(),
             shifts,
             Vec::new(),

@@ -1,10 +1,10 @@
 use crate::id_type;
-use crate::workcontent::domain::distribution_pattern::DistributionPatternId;
-use crate::workcontent::domain::location::LocationId;
+use crate::workcontent::domain::flow_pattern::FlowPatternId;
+use crate::workcontent::domain::property::PropertyId;
 use joda_rs::{DayOfWeek, LocalDate};
 use std::collections::HashMap;
 
-id_type!(DistributionScheduleId, uuid_v4);
+id_type!(FlowPlanId, uuid_v4);
 
 /// Which intraday curve applies on which day of the week.
 ///
@@ -12,23 +12,23 @@ id_type!(DistributionScheduleId, uuid_v4);
 /// keyed by day of week says the same thing without the positional bookkeeping.
 /// A day with no entry has no curve, and the flowed distributor plans nothing
 /// for it rather than falling back to another day's shape.
-pub struct DistributionSchedule {
-    id: DistributionScheduleId,
-    property_id: LocationId,
+pub struct FlowPlan {
+    id: FlowPlanId,
+    property_id: PropertyId,
     name: String,
     code: String,
-    pattern_by_day: HashMap<DayOfWeek, DistributionPatternId>,
+    pattern_by_day: HashMap<DayOfWeek, FlowPatternId>,
 }
 
-impl DistributionSchedule {
+impl FlowPlan {
     pub fn new(
-        property_id: LocationId,
+        property_id: PropertyId,
         name: String,
         code: String,
-        pattern_by_day: HashMap<DayOfWeek, DistributionPatternId>,
+        pattern_by_day: HashMap<DayOfWeek, FlowPatternId>,
     ) -> Self {
         Self {
-            id: DistributionScheduleId::new(),
+            id: FlowPlanId::new(),
             property_id,
             name,
             code,
@@ -36,11 +36,11 @@ impl DistributionSchedule {
         }
     }
 
-    pub fn id(&self) -> DistributionScheduleId {
+    pub fn id(&self) -> FlowPlanId {
         self.id
     }
 
-    pub fn property_id(&self) -> LocationId {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -52,12 +52,12 @@ impl DistributionSchedule {
         &self.code
     }
 
-    /// The curve to use on `date`, if this schedule covers that day of week.
-    pub fn pattern_for_date(&self, date: LocalDate) -> Option<DistributionPatternId> {
+    /// The curve to use on `date`, if this plan covers that day of week.
+    pub fn pattern_for_date(&self, date: LocalDate) -> Option<FlowPatternId> {
         self.pattern_for_day(date.day_of_week())
     }
 
-    pub fn pattern_for_day(&self, day_of_week: DayOfWeek) -> Option<DistributionPatternId> {
+    pub fn pattern_for_day(&self, day_of_week: DayOfWeek) -> Option<FlowPatternId> {
         self.pattern_by_day.get(&day_of_week).copied()
     }
 }
@@ -66,9 +66,9 @@ impl DistributionSchedule {
 mod tests {
     use super::*;
 
-    fn schedule_with(entries: Vec<(DayOfWeek, DistributionPatternId)>) -> DistributionSchedule {
-        DistributionSchedule::new(
-            LocationId::new(),
+    fn flow_plan_with(entries: Vec<(DayOfWeek, FlowPatternId)>) -> FlowPlan {
+        FlowPlan::new(
+            PropertyId::new(),
             "Standard".to_string(),
             "STD".to_string(),
             entries.into_iter().collect(),
@@ -77,29 +77,29 @@ mod tests {
 
     #[test]
     fn a_date_resolves_to_the_pattern_for_its_day_of_week() {
-        let weekday_pattern = DistributionPatternId::new();
-        let weekend_pattern = DistributionPatternId::new();
-        let schedule = schedule_with(vec![
+        let weekday_pattern = FlowPatternId::new();
+        let weekend_pattern = FlowPatternId::new();
+        let flow_plan = flow_plan_with(vec![
             (DayOfWeek::Thursday, weekday_pattern),
             (DayOfWeek::Saturday, weekend_pattern),
         ]);
 
         // 2013-07-25 is a Thursday, 2013-07-27 a Saturday.
         assert_eq!(
-            schedule.pattern_for_date(LocalDate::new(2013, 7, 25)),
+            flow_plan.pattern_for_date(LocalDate::new(2013, 7, 25)),
             Some(weekday_pattern)
         );
         assert_eq!(
-            schedule.pattern_for_date(LocalDate::new(2013, 7, 27)),
+            flow_plan.pattern_for_date(LocalDate::new(2013, 7, 27)),
             Some(weekend_pattern)
         );
     }
 
     #[test]
-    fn a_day_the_schedule_does_not_cover_has_no_pattern() {
-        let schedule = schedule_with(vec![(DayOfWeek::Thursday, DistributionPatternId::new())]);
+    fn a_day_the_flow_plan_does_not_cover_has_no_pattern() {
+        let flow_plan = flow_plan_with(vec![(DayOfWeek::Thursday, FlowPatternId::new())]);
 
         // 2013-07-26 is a Friday.
-        assert_eq!(schedule.pattern_for_date(LocalDate::new(2013, 7, 26)), None);
+        assert_eq!(flow_plan.pattern_for_date(LocalDate::new(2013, 7, 26)), None);
     }
 }

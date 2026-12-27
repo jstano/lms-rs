@@ -87,7 +87,7 @@ fn with_year(date: LocalDate, year: i32) -> LocalDate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::standard_set::StandardSetId;
     use rstest::rstest;
@@ -97,7 +97,7 @@ mod tests {
         PlannerModel::new(
             dates,
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             StandardSetId::new(),
             Vec::new(),
             Vec::new(),

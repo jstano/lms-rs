@@ -2,7 +2,7 @@ use crate::workcontent::common::dates;
 use crate::workcontent::domain::business_driver::{BusinessDriver, BusinessDriverId};
 use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
 use crate::workcontent::domain::job::Job;
-use crate::workcontent::domain::location::LocationId;
+use crate::workcontent::domain::property::PropertyId;
 use crate::workcontent::domain::plan_type::PlanType;
 use crate::workcontent::domain::planner_mode::PlannerMode;
 use crate::workcontent::domain::standard_set::StandardSetId;
@@ -13,7 +13,7 @@ use std::collections::HashMap;
 pub struct PlannerModel {
     dates: DateRange,
     planner_mode: PlannerMode,
-    location_id: LocationId,
+    property_id: PropertyId,
     standard_set_id: StandardSetId,
     jobs: Vec<Job>,
     business_drivers: Vec<BusinessDriver>,
@@ -33,7 +33,7 @@ impl PlannerModel {
     pub fn new(
         dates: DateRange,
         planner_mode: PlannerMode,
-        location_id: LocationId,
+        property_id: PropertyId,
         standard_set_id: StandardSetId,
         jobs: Vec<Job>,
         business_drivers: Vec<BusinessDriver>,
@@ -42,7 +42,7 @@ impl PlannerModel {
         Self {
             dates,
             planner_mode,
-            location_id,
+            property_id,
             standard_set_id,
             jobs,
             business_drivers,
@@ -99,8 +99,8 @@ impl PlannerModel {
         self.planner_mode
     }
 
-    pub fn location_id(&self) -> LocationId {
-        self.location_id
+    pub fn property_id(&self) -> PropertyId {
+        self.property_id
     }
 
     pub fn standard_set_id(&self) -> StandardSetId {
@@ -184,7 +184,7 @@ mod tests {
         PlannerModel::new(
             DateRange::new(LocalDate::new(2025, 10, 1), LocalDate::new(2025, 10, 31)),
             planner_mode,
-            LocationId::new(),
+            PropertyId::new(),
             StandardSetId::new(),
             Vec::new(),
             Vec::new(),
@@ -224,7 +224,7 @@ mod tests {
         let planner_model = PlannerModel::new(
             DateRange::new(LocalDate::new(2025, 10, 1), LocalDate::new(2025, 10, 31)),
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             StandardSetId::new(),
             Vec::new(),
             Vec::new(),
@@ -271,7 +271,7 @@ mod tests {
         let planner_model = PlannerModel::new(
             DateRange::new(LocalDate::new(2025, 10, 1), LocalDate::new(2025, 10, 31)),
             PlannerMode::Standard,
-            LocationId::new(),
+            PropertyId::new(),
             StandardSetId::new(),
             Vec::new(),
             Vec::new(),

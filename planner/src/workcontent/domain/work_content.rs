@@ -1,6 +1,6 @@
 use crate::id_type;
 use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::location::LocationId;
+use crate::workcontent::domain::property::PropertyId;
 use crate::workcontent::domain::plan_type::PlanType;
 use date_range_rs::DateTimeRange;
 use joda_rs::{LocalDate, LocalDateTime};
@@ -16,7 +16,7 @@ id_type!(WorkContentId, uuid_v4);
 pub struct WorkContent {
     id: WorkContentId,
     job_id: JobId,
-    property_id: LocationId,
+    property_id: PropertyId,
     shift_type: PlanType,
     shift_date: LocalDate,
     earliest_start_date_time: LocalDateTime,
@@ -36,7 +36,7 @@ pub struct WorkContent {
 impl WorkContent {
     pub fn new(
         job_id: JobId,
-        property_id: LocationId,
+        property_id: PropertyId,
         shift_type: PlanType,
         shift_date: LocalDate,
         earliest_start_date_time: LocalDateTime,
@@ -77,7 +77,7 @@ impl WorkContent {
     /// end time is the same, and the hours match the range exactly.
     pub fn fixed(
         job_id: JobId,
-        property_id: LocationId,
+        property_id: PropertyId,
         shift_type: PlanType,
         shift_date: LocalDate,
         range: &DateTimeRange,
@@ -110,7 +110,7 @@ impl WorkContent {
     pub fn job_id(&self) -> JobId {
         self.job_id
     }
-    pub fn property_id(&self) -> LocationId {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
     pub fn shift_type(&self) -> PlanType {
@@ -178,7 +178,7 @@ mod tests {
         let range = range();
         let work_content = WorkContent::fixed(
             JobId::new(),
-            LocationId::new(),
+            PropertyId::new(),
             PlanType::Forecast,
             date(),
             &range,
@@ -195,7 +195,7 @@ mod tests {
     fn fixed_work_takes_its_hours_from_the_range() {
         let work_content = WorkContent::fixed(
             JobId::new(),
-            LocationId::new(),
+            PropertyId::new(),
             PlanType::Forecast,
             date(),
             &range(),
@@ -209,7 +209,7 @@ mod tests {
     fn fixed_work_starts_undistributed_and_unlocked() {
         let work_content = WorkContent::fixed(
             JobId::new(),
-            LocationId::new(),
+            PropertyId::new(),
             PlanType::Forecast,
             date(),
             &range(),
@@ -224,7 +224,7 @@ mod tests {
         let work_content = || {
             WorkContent::fixed(
                 JobId::new(),
-                LocationId::new(),
+                PropertyId::new(),
                 PlanType::Forecast,
                 date(),
                 &range(),

@@ -138,7 +138,7 @@ mod tests {
     use crate::workcontent::domain::work_type::WorkType;
     use crate::workcontent::generators::advanced::generator_parameters::fixtures::Context;
     use crate::workcontent::generators::advanced::providers::{
-        DistributionPatternProvider, RetentionCapacityProvider, RetentionCapacityUtilization,
+        FlowPatternProvider, RetentionCapacityProvider, RetentionCapacityUtilization,
     };
     use joda_rs::{LocalDate, LocalDateTime, LocalTime};
 
@@ -159,7 +159,7 @@ mod tests {
     /// A curve putting a fixed percentage in each of the shift's periods.
     struct FlatCurve(f64);
 
-    impl DistributionPatternProvider for FlatCurve {
+    impl FlowPatternProvider for FlatCurve {
         fn pattern_data(
             &self,
             _standard: &ShiftStandard,
@@ -187,7 +187,7 @@ mod tests {
     /// No curve configured at all.
     struct NoCurve;
 
-    impl DistributionPatternProvider for NoCurve {
+    impl FlowPatternProvider for NoCurve {
         fn pattern_data(
             &self,
             _standard: &ShiftStandard,

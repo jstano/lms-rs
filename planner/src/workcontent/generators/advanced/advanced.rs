@@ -8,7 +8,7 @@ use crate::workcontent::generators::error::GenerationError;
 use crate::workcontent::generators::work_generators::{WorkGenerator, WorkResults};
 use std::any::Any;
 
-/// The generator for flowed (KBI-distributed) standards: work is spread across
+/// The generator for flowed (business-driver-distributed) standards: work is spread across
 /// the shift following a curve, rather than laid down in whole blocks.
 pub struct AdvancedWorkGenerator {
     providers: Providers<'static>,

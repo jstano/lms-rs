@@ -15,7 +15,7 @@ use crate::workcontent::domain::job_shift::JobShift;
 use crate::workcontent::domain::planner_model::PlannerModel;
 use crate::workcontent::generators::advanced::existing_planned_shift_matcher::ExistingPlannedShiftMatcher;
 use crate::workcontent::generators::advanced::generator_parameters::GeneratorParameters;
-use crate::workcontent::generators::advanced::kbi_related_results::AdvancedResults;
+use crate::workcontent::generators::advanced::advanced_results::AdvancedResults;
 use crate::workcontent::generators::advanced::providers::Providers;
 use crate::workcontent::generators::advanced::standards_processor_for_shift;
 use crate::workcontent::generators::error::GenerationError;

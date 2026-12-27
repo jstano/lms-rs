@@ -55,10 +55,8 @@ pub fn create_planned_shift_records(
 /// Java also stamps the property's default shift category onto each shift;
 /// shift categories are not modelled in this port, as in BASIC.
 ///
-/// Java additionally leaves `assignment` unset for a job-level assignment and
-/// sets it otherwise. That distinction lives on the labor level, which is not
-/// modelled either, so the id is set unconditionally — the same choice the
-/// shipped BASIC creator makes, and consistent with what the matcher compares.
+/// Java sets `assignment` only for a node below the job. This port plans for
+/// jobs alone, so `labor_structure_id` is left unset.
 fn create_new_planned_shift(
     bean: &WorkContentTrackerBean,
     params: &GeneratorParameters,
@@ -68,7 +66,6 @@ fn create_new_planned_shift(
     let mut planned_shift = PlannedShift::new();
 
     planned_shift.set_job_id(Some(params.job().id()));
-    planned_shift.set_assignment_id(Some(params.job().id()));
     planned_shift.set_property_id(Some(params.job().property_id()));
     planned_shift.set_shift_type(Some(plan_type));
     planned_shift.set_shift_date(Some(bean.start_date_time().to_local_date()));

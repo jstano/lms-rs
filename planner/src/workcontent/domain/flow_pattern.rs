@@ -1,7 +1,7 @@
 use crate::id_type;
-use crate::workcontent::domain::location::LocationId;
+use crate::workcontent::domain::property::PropertyId;
 
-id_type!(DistributionPatternId, uuid_v4);
+id_type!(FlowPatternId, uuid_v4);
 
 /// The intraday curve a day's volume is spread along.
 ///
@@ -9,25 +9,25 @@ id_type!(DistributionPatternId, uuid_v4);
 /// hourly periods, 96 quarter-hourly, and so on — which need not match the
 /// planner's period length. Converting between the two is the job of the
 /// pattern conversion stage.
-pub struct DistributionPattern {
-    id: DistributionPatternId,
-    property_id: LocationId,
+pub struct FlowPattern {
+    id: FlowPatternId,
+    property_id: PropertyId,
     name: String,
     total_percent: f64,
     total_units: i32,
-    periods: Vec<DistributionPatternPeriod>,
+    periods: Vec<FlowPatternPeriod>,
 }
 
-impl DistributionPattern {
+impl FlowPattern {
     pub fn new(
-        property_id: LocationId,
+        property_id: PropertyId,
         name: String,
         total_percent: f64,
         total_units: i32,
-        periods: Vec<DistributionPatternPeriod>,
+        periods: Vec<FlowPatternPeriod>,
     ) -> Self {
         Self {
-            id: DistributionPatternId::new(),
+            id: FlowPatternId::new(),
             property_id,
             name,
             total_percent,
@@ -36,11 +36,11 @@ impl DistributionPattern {
         }
     }
 
-    pub fn id(&self) -> DistributionPatternId {
+    pub fn id(&self) -> FlowPatternId {
         self.id
     }
 
-    pub fn property_id(&self) -> LocationId {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -56,7 +56,7 @@ impl DistributionPattern {
         self.total_units
     }
 
-    pub fn periods(&self) -> &[DistributionPatternPeriod] {
+    pub fn periods(&self) -> &[FlowPatternPeriod] {
         &self.periods
     }
 
@@ -77,9 +77,9 @@ impl DistributionPattern {
     }
 }
 
-/// One period of a [`DistributionPattern`].
+/// One period of a [`FlowPattern`].
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct DistributionPatternPeriod {
+pub struct FlowPatternPeriod {
     /// The share of the day's volume falling in this period, as a percentage.
     pattern_value: f64,
     /// An observed count for this period, when one has been recorded.
@@ -87,7 +87,7 @@ pub struct DistributionPatternPeriod {
     period_no: i32,
 }
 
-impl DistributionPatternPeriod {
+impl FlowPatternPeriod {
     pub fn new(period_no: i32, pattern_value: f64, actual_value: Option<i32>) -> Self {
         Self {
             pattern_value,
@@ -114,14 +114,14 @@ mod tests {
     use super::*;
     use rstest::rstest;
 
-    fn pattern_with(period_count: usize) -> DistributionPattern {
-        DistributionPattern::new(
-            LocationId::new(),
+    fn pattern_with(period_count: usize) -> FlowPattern {
+        FlowPattern::new(
+            PropertyId::new(),
             "Weekday".to_string(),
             100.0,
             1000,
             (0..period_count)
-                .map(|period_no| DistributionPatternPeriod::new(period_no as i32, 1.0, None))
+                .map(|period_no| FlowPatternPeriod::new(period_no as i32, 1.0, None))
                 .collect(),
         )
     }

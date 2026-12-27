@@ -122,7 +122,7 @@ impl<'a> GeneratorParameters<'a> {
 #[cfg(test)]
 pub(crate) mod fixtures {
     use super::*;
-    use crate::workcontent::domain::location::LocationId;
+    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::standard_set::StandardSetId;
     use date_range_rs::DateRange;
@@ -159,7 +159,7 @@ pub(crate) mod fixtures {
                 planner_model: PlannerModel::new(
                     DateRange::new(shift_date, shift_date),
                     PlannerMode::Standard,
-                    LocationId::new(),
+                    PropertyId::new(),
                     StandardSetId::new(),
                     Vec::new(),
                     Vec::new(),

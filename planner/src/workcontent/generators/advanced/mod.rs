@@ -11,7 +11,7 @@ pub mod existing_planned_shift_matcher;
 #[cfg(test)]
 pub mod fixtures;
 pub mod generator_parameters;
-pub mod kbi_related_results;
+pub mod advanced_results;
 pub mod min_max_adjuster;
 pub mod min_max_coverage;
 pub mod minutes_to_bodies;

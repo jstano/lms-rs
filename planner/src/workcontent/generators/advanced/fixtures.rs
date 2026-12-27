@@ -14,7 +14,7 @@ use crate::workcontent::domain::distribution_method::DistributionMethod;
 use crate::workcontent::domain::environment::EnvironmentId;
 use crate::workcontent::domain::job::{Job, JobId};
 use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition};
-use crate::workcontent::domain::location::LocationId;
+use crate::workcontent::domain::property::PropertyId;
 use crate::workcontent::domain::meal_break::MealBreak;
 use crate::workcontent::domain::non_flowed_distribution_method::NonFlowedDistributionMethod;
 use crate::workcontent::domain::non_meal_break::NonMealBreak;
@@ -99,7 +99,7 @@ impl JobFixture {
             // Replaced by the first rebuild; built once so the fields exist.
             planner_model: empty_planner_model(standard_set_id),
             job: Job::new(
-                LocationId::new(),
+                PropertyId::new(),
                 planner_settings(DateRange::new(date, date)),
                 Vec::new(),
                 Vec::new(),
@@ -253,7 +253,7 @@ impl JobFixture {
         self.planner_model = PlannerModel::new(
             self.dates,
             self.planner_mode,
-            LocationId::new(),
+            PropertyId::new(),
             self.standard_set_id,
             Vec::new(),
             Vec::new(),
@@ -264,7 +264,7 @@ impl JobFixture {
         );
 
         self.job = Job::new(
-            LocationId::new(),
+            PropertyId::new(),
             planner_settings(self.effective_dates),
             shifts,
             Vec::new(),
@@ -297,7 +297,7 @@ fn empty_planner_model(standard_set_id: StandardSetId) -> PlannerModel {
     PlannerModel::new(
         DateRange::new(date, date),
         PlannerMode::Standard,
-        LocationId::new(),
+        PropertyId::new(),
         standard_set_id,
         Vec::new(),
         Vec::new(),
