@@ -138,12 +138,12 @@ mod tests {
     use super::*;
     use crate::engine::model::employee_list::EmployeeList;
     use crate::engine::model::job_list::JobList;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_type::EmployeeType;
-    use crate::entity::jc_sort_order_type::JcSortOrderType;
+    use crate::entity::job_sort_order_type::JobSortOrderType;
     use crate::entity::property::Property;
     use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
     use crate::entity::work_class::WorkClass;
@@ -157,8 +157,8 @@ mod tests {
         }
     }
 
-    fn job(id: i32, sort_order: Vec<AssignmentSortOrder>) -> Assignment {
-        Assignment::new(
+    fn job(id: i32, sort_order: Vec<LaborStructureSortOrder>) -> LaborStructure {
+        LaborStructure::new(
             id,
             format!("Job {id}"),
             false,
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn sorts_matches_by_the_jobs_seniority_chain() {
-        let sort_order = vec![AssignmentSortOrder::new(JcSortOrderType::HireDate)];
+        let sort_order = vec![LaborStructureSortOrder::new(JobSortOrderType::HireDate)];
         let model = model_with(
             vec![
                 employee(1, LocalDate::of(2022, 1, 1), vec![job_status(1)]),

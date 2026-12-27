@@ -7,7 +7,7 @@
 //! this one, and lands with that wave per `PLAN_SCHEDULER.md`'s "one wave per step" structure
 //! (same deferral shape as finding 20).
 //!
-//! `getWorkableAssignment` reuses `EmployeeAssignmentChecker::can_employee_work_assignment`
+//! `getWorkableAssignment` reuses `EmployeeLaborStructureChecker::can_employee_work_labor_structure`
 //! (already ported in Phase 1) rather than duplicating its null/active check.
 //!
 //! `createPlannedShift(RegularSchedule, LocalDate)` takes `job_id` explicitly rather than
@@ -22,7 +22,7 @@
 //! regardless of what the created `PlannedShift` itself carries).
 
 use crate::engine::model::regular_schedule::RegularSchedule;
-use crate::engine::process::checkers::employee_assignment_checker::EmployeeAssignmentChecker;
+use crate::engine::process::checkers::employee_labor_structure_checker::EmployeeLaborStructureChecker;
 use crate::entity::employee::Employee;
 use crate::entity::planned_shift::PlannedShift;
 use crate::entity::pre_schedule::PreSchedule;
@@ -41,7 +41,7 @@ impl PlannedShiftCreator {
         employee: &Employee,
     ) -> PlannedShift {
         let date_time_range = pre_schedule.to_date_time_range();
-        let assignment_id = Self::workable_assignment(employee, pre_schedule.assignment_id());
+        let labor_structure_id = Self::workable_labor_structure(employee, pre_schedule.labor_structure_id());
 
         PlannedShift::new(
             0,
@@ -52,7 +52,7 @@ impl PlannedShiftCreator {
             None,
         )
         .with_end_date_time(date_time_range.end())
-        .with_assignment_id(assignment_id)
+        .with_labor_structure_id(labor_structure_id)
         .with_shift_category_id(pre_schedule.shift_category_id())
     }
 
@@ -66,7 +66,7 @@ impl PlannedShiftCreator {
         shift_date: LocalDate,
     ) -> PlannedShift {
         let date_time_range = regular_schedule.date_time_range(shift_date);
-        let assignment_id = Self::workable_assignment(employee, regular_schedule.assignment_id());
+        let labor_structure_id = Self::workable_labor_structure(employee, regular_schedule.labor_structure_id());
 
         PlannedShift::new(
             0,
@@ -77,13 +77,13 @@ impl PlannedShiftCreator {
             None,
         )
         .with_end_date_time(date_time_range.end())
-        .with_assignment_id(assignment_id)
+        .with_labor_structure_id(labor_structure_id)
     }
 
     /// `getWorkableAssignment(Employee, Assignment)`.
-    fn workable_assignment(employee: &Employee, assignment_id: Option<i32>) -> Option<i32> {
-        if EmployeeAssignmentChecker::can_employee_work_assignment(employee, assignment_id) {
-            assignment_id
+    fn workable_labor_structure(employee: &Employee, labor_structure_id: Option<i32>) -> Option<i32> {
+        if EmployeeLaborStructureChecker::can_employee_work_labor_structure(employee, labor_structure_id) {
+            labor_structure_id
         } else {
             None
         }

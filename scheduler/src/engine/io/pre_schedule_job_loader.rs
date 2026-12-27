@@ -3,38 +3,38 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/io/
 //! PreScheduleJobLoader.java`.
 
-use crate::engine::io::ports::PreScheduleJobclassPort;
+use crate::engine::io::ports::PreScheduleJobPort;
 use crate::engine::model::pre_schedule_parameters::PreScheduleParameters;
 use crate::engine::model::schedule_model::ScheduleModel;
 
 /// `PreScheduleJobLoader`.
 pub struct PreScheduleJobLoader<'a> {
-    pre_schedule_jobclasses: &'a dyn PreScheduleJobclassPort,
+    pre_schedule_jobs: &'a dyn PreScheduleJobPort,
 }
 
 impl<'a> PreScheduleJobLoader<'a> {
-    pub fn new(pre_schedule_jobclasses: &'a dyn PreScheduleJobclassPort) -> Self {
+    pub fn new(pre_schedule_jobs: &'a dyn PreScheduleJobPort) -> Self {
         Self {
-            pre_schedule_jobclasses,
+            pre_schedule_jobs,
         }
     }
 
     /// `loadPreScheduledJobs(ScheduleModel)`.
     pub fn load_pre_scheduled_jobs(&self, schedule_model: &mut ScheduleModel) {
         let property_id = schedule_model.property().id();
-        let pre_schedule_jobclasses = self
-            .pre_schedule_jobclasses
+        let pre_schedule_jobs = self
+            .pre_schedule_jobs
             .find_all_for_property(property_id);
 
         let Some(job_list) = schedule_model.job_list_mut() else {
             return;
         };
 
-        for pre_schedule_jobclass in pre_schedule_jobclasses {
-            if let Some(job_data) = job_list.job_data_mut(pre_schedule_jobclass.job_id()) {
+        for pre_schedule_job in pre_schedule_jobs {
+            if let Some(job_data) = job_list.job_data_mut(pre_schedule_job.job_id()) {
                 job_data.set_pre_schedule_parameters(Some(PreScheduleParameters::new(
-                    pre_schedule_jobclass.order_no(),
-                    pre_schedule_jobclass.group_no(),
+                    pre_schedule_job.order_no(),
+                    pre_schedule_job.group_no(),
                 )));
             }
         }
@@ -46,25 +46,25 @@ mod tests {
     use super::*;
     use crate::engine::model::job_data::JobData;
     use crate::engine::model::job_list::JobList;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
-    use crate::entity::pre_schedule_jobclass::PreScheduleJobclass;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
+    use crate::entity::pre_schedule_job::PreScheduleJob;
     use crate::entity::property::Property;
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
 
-    struct FakePreScheduleJobclassPort {
-        rows: Vec<PreScheduleJobclass>,
+    struct FakePreScheduleJobPort {
+        rows: Vec<PreScheduleJob>,
     }
 
-    impl PreScheduleJobclassPort for FakePreScheduleJobclassPort {
-        fn find_all_for_property(&self, _property_id: i32) -> Vec<PreScheduleJobclass> {
+    impl PreScheduleJobPort for FakePreScheduleJobPort {
+        fn find_all_for_property(&self, _property_id: i32) -> Vec<PreScheduleJob> {
             self.rows.clone()
         }
     }
 
-    fn job(id: i32) -> Assignment {
-        Assignment::new(
+    fn job(id: i32) -> LaborStructure {
+        LaborStructure::new(
             id,
             format!("Job {id}"),
             false,
@@ -72,7 +72,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         )
@@ -80,10 +80,10 @@ mod tests {
 
     #[test]
     fn sets_pre_schedule_parameters_only_for_jobs_present_in_the_job_list() {
-        let port = FakePreScheduleJobclassPort {
+        let port = FakePreScheduleJobPort {
             rows: vec![
-                PreScheduleJobclass::new(1, 10, 20),
-                PreScheduleJobclass::new(99, 1, 2),
+                PreScheduleJob::new(1, 10, 20),
+                PreScheduleJob::new(99, 1, 2),
             ],
         };
         let loader = PreScheduleJobLoader::new(&port);

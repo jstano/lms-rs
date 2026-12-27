@@ -2,7 +2,7 @@
 //!
 //! Ground truth not read directly — only the one field `EmployeeSeniorityDateComparator` reads:
 //! the trade-to employee's seniority date. `Employee` itself isn't nested here for the same
-//! reason `EmployeeJobStatus.job` isn't a full `Assignment` — see `entity` module docs.
+//! reason `EmployeeJobStatus.job` isn't a full `LaborStructure` — see `entity` module docs.
 
 use joda_rs::LocalDate;
 

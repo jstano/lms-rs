@@ -12,7 +12,7 @@
 //! reinsert on every mutation" semantics without ever needing two `EmployeeData`s taken out at
 //! once.
 //!
-//! `job` (`plannedShift.getJob()` in Java, a live `Assignment` reference) is resolved once up
+//! `job` (`plannedShift.getJob()` in Java, a live `LaborStructure` reference) is resolved once up
 //! front via `.cloned()` — same idiom as `RegularScheduleCanWorkChecker` (finding 34): nothing in
 //! this loop mutates the job's sort order, only `ScheduleSaver` (downstream, after the winner is
 //! chosen) touches the job's scheduled hours.
@@ -233,7 +233,7 @@ mod tests {
     use crate::engine::process::ports::OvertimeForDateRangePort;
     use crate::engine::process::variable::filters::JobLevelEmployeeFilter;
     use crate::engine::process::variable::variable_can_work_checker_factory::VariableCanWorkCheckerFactory;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_type::EmployeeType;
@@ -326,16 +326,16 @@ mod tests {
         }
     }
 
-    struct NoAssignments;
+    struct NoLaborStructures;
 
-    impl crate::engine::process::ports::AssignmentPort for NoAssignments {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    impl crate::engine::process::ports::LaborStructurePort for NoLaborStructures {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }
 
-    fn job() -> Assignment {
-        Assignment::new(
+    fn job() -> LaborStructure {
+        LaborStructure::new(
             500,
             "Job",
             false,
@@ -421,12 +421,12 @@ mod tests {
         let calculate_data_set =
             CalculateDataSet::new(&time_card_calculator, &lunch_runner, &overtime);
 
-        let assignments = NoAssignments;
+        let labor_structures = NoLaborStructures;
         let contract_hours = AlwaysAvailableContractHours;
         let restrictions = AlwaysPassesRestrictions;
         let certifications = AlwaysCertified;
         let can_work_checker_factory = VariableCanWorkCheckerFactory::new(
-            &assignments,
+            &labor_structures,
             &contract_hours,
             &overtime,
             &restrictions,

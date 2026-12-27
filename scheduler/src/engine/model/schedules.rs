@@ -140,10 +140,10 @@ impl Schedules {
     }
 
     /// `hasShiftWithAssignmentOnDate(Assignment, LocalDate)`.
-    pub fn has_shift_with_assignment_on_date(&self, assignment_id: i32, date: LocalDate) -> bool {
+    pub fn has_shift_with_labor_structure_on_date(&self, labor_structure_id: i32, date: LocalDate) -> bool {
         self.employee_shifts
             .iter()
-            .any(|s| s.shift_date() == date && s.assignment_id() == Some(assignment_id))
+            .any(|s| s.shift_date() == date && s.labor_structure_id() == Some(labor_structure_id))
     }
 
     fn last_scheduled_date(

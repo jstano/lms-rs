@@ -35,7 +35,7 @@ mod tests {
     use crate::entity::employee_pay_type::EmployeePayType;
     use crate::entity::employee_status_type::EmployeeStatusType;
     use crate::entity::planned_shift_sorting_method::PlannedShiftSortingMethod;
-    use crate::entity::jc_sort_order_type::JcSortOrderType;
+    use crate::entity::job_sort_order_type::JobSortOrderType;
     use crate::entity::schedule_mode::ScheduleMode;
     use std::collections::BTreeSet;
 
@@ -68,7 +68,7 @@ mod tests {
         check!("EmployeePayType", EmployeePayType);
         check!("EmployeeStatusType", EmployeeStatusType);
         check!("PlannedShiftSortingMethod", PlannedShiftSortingMethod);
-        check!("JobSortOrderType", JcSortOrderType);
+        check!("JobSortOrderType", JobSortOrderType);
         check!("ScheduleModeType", ScheduleMode);
     }
 }

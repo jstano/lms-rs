@@ -9,19 +9,19 @@ use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::model::schedules::Schedules;
 use crate::engine::process::checkers::abstract_can_work_checker::set_notes_for_employee;
 use crate::engine::process::checkers::can_work_checker::CanWorkChecker;
-use crate::engine::process::ports::AssignmentPort;
+use crate::engine::process::ports::LaborStructurePort;
 use crate::entity::employee_shift::EmployeeShift;
 
 const DAYS_PER_WEEK: i32 = 7;
 
 /// `EmployeeMinDaysOffChecker`.
 pub struct EmployeeMinDaysOffChecker<'a> {
-    assignments: &'a dyn AssignmentPort,
+    labor_structures: &'a dyn LaborStructurePort,
 }
 
 impl<'a> EmployeeMinDaysOffChecker<'a> {
-    pub fn new(assignments: &'a dyn AssignmentPort) -> Self {
-        Self { assignments }
+    pub fn new(labor_structures: &'a dyn LaborStructurePort) -> Self {
+        Self { labor_structures }
     }
 
     fn min_days_off(
@@ -29,10 +29,10 @@ impl<'a> EmployeeMinDaysOffChecker<'a> {
         employee_data: &mut EmployeeData,
         employee_shift: &EmployeeShift,
     ) -> i32 {
-        let assignment_id = employee_shift
-            .assignment_id()
+        let labor_structure_id = employee_shift
+            .labor_structure_id()
             .unwrap_or(employee_shift.job_id());
-        let min_days_off = employee_data.min_days_off(assignment_id, self.assignments);
+        let min_days_off = employee_data.min_days_off(labor_structure_id, self.labor_structures);
 
         min_days_off.min(3)
     }

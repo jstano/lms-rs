@@ -9,10 +9,10 @@
 //! for them yet.
 //!
 //! `end_date_time`/`net_hours` are `with_*` builder fields defaulting to `start_date_time`/`0.0`
-//! — see `entity::assignment::Assignment`'s doc for why. `planned_shift` was added for
+//! — see `entity::labor_structure::LaborStructure`'s doc for why. `planned_shift` was added for
 //! `SchedulePreparationService` (Phase 2 step 5), its first read/write — carried as the full
 //! `PlannedShift` value (it's a small `Copy` type already held by value elsewhere, e.g.
-//! `JobData.planned_shifts`), not flattened to an id like `assignment_id`.
+//! `JobData.planned_shifts`), not flattened to an id like `labor_structure_id`.
 //!
 //! `employee_id`/`flags`/`shift_category_id` were added for `EmployeeShiftCreator` (Phase 2 step
 //! 6), its first writer — also `with_*` builder fields, defaulting to `0`/`0`/`None`.
@@ -45,7 +45,7 @@ pub struct EmployeeShift {
     start_date_time: LocalDateTime,
     end_date_time: LocalDateTime,
     job_id: i32,
-    assignment_id: Option<i32>,
+    labor_structure_id: Option<i32>,
     net_hours: f64,
     planned_shift: Option<PlannedShift>,
     employee_id: i32,
@@ -61,7 +61,7 @@ impl EmployeeShift {
         shift_date: LocalDate,
         start_date_time: LocalDateTime,
         job_id: i32,
-        assignment_id: Option<i32>,
+        labor_structure_id: Option<i32>,
     ) -> Self {
         Self {
             id,
@@ -69,7 +69,7 @@ impl EmployeeShift {
             start_date_time,
             end_date_time: start_date_time,
             job_id,
-            assignment_id,
+            labor_structure_id,
             net_hours: 0.0,
             planned_shift: None,
             employee_id: 0,
@@ -150,8 +150,8 @@ impl EmployeeShift {
     }
 
     /// `getAssignment().getID()` — `getAssignment()` may be `null` in Java.
-    pub fn assignment_id(&self) -> Option<i32> {
-        self.assignment_id
+    pub fn labor_structure_id(&self) -> Option<i32> {
+        self.labor_structure_id
     }
 
     /// `getEndDateTime()`.

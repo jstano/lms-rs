@@ -138,12 +138,12 @@ mod tests {
     use crate::engine::process::checkers::schedule_restriction_rule_checker::{
         ScheduleRestrictionCheckResult, ScheduleRestrictionRulePort,
     };
-    use crate::engine::process::ports::{AssignmentPort, OvertimeForDateRangePort};
+    use crate::engine::process::ports::{LaborStructurePort, OvertimeForDateRangePort};
     use crate::engine::process::regularschedules::regular_schedule_can_work_checker::RegularScheduleCanWorkChecker;
     use crate::engine::process::regularschedules::regular_schedule_can_work_checker_factory::RegularScheduleCanWorkCheckerFactory;
     use crate::engine::process::regularschedules::regular_schedule_employee_shift_creator::RegularScheduleEmployeeShiftCreator;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_regular_period::EmployeeRegularPeriod;
@@ -194,9 +194,9 @@ mod tests {
         }
     }
 
-    struct NoAssignmentsPort;
-    impl AssignmentPort for NoAssignmentsPort {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    struct NoLaborStructuresPort;
+    impl LaborStructurePort for NoLaborStructuresPort {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }
@@ -233,8 +233,8 @@ mod tests {
         }
     }
 
-    fn job(id: i32) -> Assignment {
-        Assignment::new(
+    fn job(id: i32) -> LaborStructure {
+        LaborStructure::new(
             id,
             format!("Job {id}"),
             false,
@@ -242,7 +242,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         )
@@ -294,7 +294,7 @@ mod tests {
         time_card_calculator: NoOpTimeCardCalculator,
         lunch_runner: DurationAsNetHoursLunchRunner,
         overtime: ZeroOvertimePort,
-        assignments: NoAssignmentsPort,
+        labor_structures: NoLaborStructuresPort,
         restrictions: NoRestrictionsPort,
         certifications: AlwaysCertifiedPort,
     }
@@ -305,7 +305,7 @@ mod tests {
                 time_card_calculator: NoOpTimeCardCalculator,
                 lunch_runner: DurationAsNetHoursLunchRunner,
                 overtime: ZeroOvertimePort,
-                assignments: NoAssignmentsPort,
+                labor_structures: NoLaborStructuresPort,
                 restrictions: NoRestrictionsPort,
                 certifications: AlwaysCertifiedPort,
             }
@@ -328,7 +328,7 @@ mod tests {
                 &planned_shift_helper,
             );
             let factory = RegularScheduleCanWorkCheckerFactory::new(
-                &self.assignments,
+                &self.labor_structures,
                 &self.restrictions,
                 &self.certifications,
             );

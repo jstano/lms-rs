@@ -41,7 +41,7 @@ impl EmployeeShiftCreator {
             planned_shift.shift_date(),
             date_time_range.start(),
             planned_shift.job_id(),
-            planned_shift.assignment_id(),
+            planned_shift.labor_structure_id(),
         )
         .with_end_date_time(date_time_range.end())
         .with_employee_id(employee.id())

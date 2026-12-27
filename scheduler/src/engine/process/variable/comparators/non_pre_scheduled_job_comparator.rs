@@ -23,10 +23,10 @@ impl NonPreScheduledJobComparator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
 
     fn job_data_with_name(id: i32, name: &str) -> JobData {
-        let assignment = Assignment::new(
+        let labor_structure = LaborStructure::new(
             id,
             name,
             false,
@@ -38,7 +38,7 @@ mod tests {
             vec![],
             None,
         );
-        JobData::new(assignment)
+        JobData::new(labor_structure)
     }
 
     #[test]
@@ -63,8 +63,8 @@ mod java_parity_tests {
     use rstest::rstest;
 
     fn job_data_with_name(id: i32, name: &str) -> JobData {
-        use crate::entity::assignment::Assignment;
-        let assignment = Assignment::new(
+        use crate::entity::labor_structure::LaborStructure;
+        let labor_structure = LaborStructure::new(
             id,
             name,
             false,
@@ -76,7 +76,7 @@ mod java_parity_tests {
             vec![],
             None,
         );
-        JobData::new(assignment)
+        JobData::new(labor_structure)
     }
 
     #[rstest]

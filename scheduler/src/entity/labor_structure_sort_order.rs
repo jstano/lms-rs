@@ -3,21 +3,21 @@
 //! Ground truth not read directly — inferred entirely from `EmployeeSeniorityComparator`'s usage
 //! (`assignmentSortOrder.getType()`), which is the only field the engine reads off it so far.
 
-use crate::entity::jc_sort_order_type::JcSortOrderType;
+use crate::entity::job_sort_order_type::JobSortOrderType;
 
 /// One entry in a job's ordered seniority tie-break chain. `AssignmentSortOrder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AssignmentSortOrder {
-    sort_type: JcSortOrderType,
+pub struct LaborStructureSortOrder {
+    sort_type: JobSortOrderType,
 }
 
-impl AssignmentSortOrder {
-    pub fn new(sort_type: JcSortOrderType) -> Self {
+impl LaborStructureSortOrder {
+    pub fn new(sort_type: JobSortOrderType) -> Self {
         Self { sort_type }
     }
 
     /// `getType()`.
-    pub fn sort_type(&self) -> JcSortOrderType {
+    pub fn sort_type(&self) -> JobSortOrderType {
         self.sort_type
     }
 }

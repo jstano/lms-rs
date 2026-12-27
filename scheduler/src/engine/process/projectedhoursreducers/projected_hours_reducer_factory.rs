@@ -55,8 +55,8 @@ mod java_parity_tests {
 
     use super::*;
     use crate::engine::model::schedule_model::ScheduleModel;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::property::Property;
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
@@ -73,8 +73,8 @@ mod java_parity_tests {
         }
     }
 
-    fn job(reduction_method: Option<ProjectedHoursReductionMethod>) -> Assignment {
-        let assignment = Assignment::new(
+    fn job(reduction_method: Option<ProjectedHoursReductionMethod>) -> LaborStructure {
+        let labor_structure = LaborStructure::new(
             1,
             "Job",
             false,
@@ -82,14 +82,14 @@ mod java_parity_tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         );
 
         match reduction_method {
-            Some(method) => assignment.with_projected_hours_reduction_method(method),
-            None => assignment,
+            Some(method) => labor_structure.with_projected_hours_reduction_method(method),
+            None => labor_structure,
         }
     }
 

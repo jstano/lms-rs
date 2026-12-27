@@ -2,19 +2,19 @@
 //!
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/hibernate/entity/
 //! PreScheduleJobclass.java`. Only the three fields `PreScheduleJobLoader` reads — `job` is
-//! flattened to the job's id rather than a nested `Assignment` (see `entity` module docs).
+//! flattened to the job's id rather than a nested `LaborStructure` (see `entity` module docs).
 //! `property` isn't carried: `findAllForProperty` uses it only as a query filter, never read off
 //! the returned rows.
 
 /// `PreScheduleJobclass`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PreScheduleJobclass {
+pub struct PreScheduleJob {
     job_id: i32,
     order_no: i32,
     group_no: i32,
 }
 
-impl PreScheduleJobclass {
+impl PreScheduleJob {
     pub fn new(job_id: i32, order_no: i32, group_no: i32) -> Self {
         Self {
             job_id,

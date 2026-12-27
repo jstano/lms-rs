@@ -301,13 +301,13 @@ mod tests {
     use crate::engine::process::projectedhoursreducers::default_projected_hours_reducer::DefaultProjectedHoursReducer;
     use crate::engine::process::projectedhoursreducers::flat_projected_hours_reducer::FlatProjectedHoursReducer;
     use crate::engine::process::projectedhoursreducers::percent_projected_hours_reducer::PercentProjectedHoursReducer;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::property::Property;
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
 
-    fn assignment(job_id: i32, is_balance_schedules: bool) -> Assignment {
-        Assignment::new(
+    fn labor_structure(job_id: i32, is_balance_schedules: bool) -> LaborStructure {
+        LaborStructure::new(
             job_id,
             "Job",
             is_balance_schedules,
@@ -336,7 +336,7 @@ mod tests {
     fn adjust_projected_hours_for_jobs_skips_non_weekly_mode() {
         let mut model = schedule_model(None);
         let mut job_list = JobList::new();
-        job_list.add_job_data(JobData::new(assignment(1, false)));
+        job_list.add_job_data(JobData::new(labor_structure(1, false)));
         model.set_job_list(job_list);
 
         let default_reducer = DefaultProjectedHoursReducer::new();
@@ -354,8 +354,8 @@ mod tests {
     fn adjust_projected_hours_for_jobs_round_trips_every_job_in_weekly_mode() {
         let mut model = schedule_model(Some(crate::entity::schedule_mode::ScheduleMode::Weekly));
         let mut job_list = JobList::new();
-        job_list.add_job_data(JobData::new(assignment(1, false)));
-        job_list.add_job_data(JobData::new(assignment(2, false)));
+        job_list.add_job_data(JobData::new(labor_structure(1, false)));
+        job_list.add_job_data(JobData::new(labor_structure(2, false)));
         model.set_job_list(job_list);
 
         let default_reducer = DefaultProjectedHoursReducer::new();
@@ -375,8 +375,8 @@ mod tests {
     fn compute_balance_factors_for_jobs_only_touches_balance_schedules_jobs() {
         let mut model = schedule_model(Some(crate::entity::schedule_mode::ScheduleMode::Weekly));
         let mut job_list = JobList::new();
-        job_list.add_job_data(JobData::new(assignment(1, true)));
-        job_list.add_job_data(JobData::new(assignment(2, false)));
+        job_list.add_job_data(JobData::new(labor_structure(1, true)));
+        job_list.add_job_data(JobData::new(labor_structure(2, false)));
         model.set_job_list(job_list);
 
         let balancer = EmployeeAvailableHoursBalancer::new(&EMPLOYEE_DATA_SERVICES);
@@ -463,7 +463,7 @@ mod tests {
             EmployeeAlertPort, EmployeePort, EmployeeRegularPeriodDAOPort, EmployeeShiftClonerPort,
             EmployeeShiftPort, JobLoaderPort, OriginalProjectedHoursResult, PlannedShiftAudit,
             PlannedShiftAuditPort, PlannedShiftPort, PlannedShiftQueryPort, PreScheduleDAOPort,
-            PreScheduleJobclassPort, PropertyDataKeyPort, PropertyPort, ReportLibrary,
+            PreScheduleJobPort, PropertyDataKeyPort, PropertyPort, ReportLibrary,
             ReportLibraryPort, SchedulesTimeCardPort, SchedulingShiftAudit, SchedulingShiftAuditPort,
         };
         use crate::engine::io::pre_schedule_job_loader::PreScheduleJobLoader;
@@ -493,7 +493,7 @@ mod tests {
             ScheduleRestrictionCheckResult, ScheduleRestrictionRulePort,
         };
         use crate::engine::process::pre_schedule_process::PreScheduleProcess;
-        use crate::engine::process::ports::{AssignmentPort, OvertimeForDateRangePort};
+        use crate::engine::process::ports::{LaborStructurePort, OvertimeForDateRangePort};
         use crate::engine::process::projectedhoursreducers::projected_hours_reducer::ProjectedHoursReducer;
         use crate::engine::process::regularschedules::regular_schedule_can_work_checker::RegularScheduleCanWorkChecker;
         use crate::engine::process::regularschedules::regular_schedule_can_work_checker_factory::RegularScheduleCanWorkCheckerFactory;
@@ -519,7 +519,7 @@ mod tests {
         use crate::entity::employee_type::EmployeeType;
         use crate::entity::planned_shift::PlannedShift;
         use crate::entity::pre_schedule::PreSchedule;
-        use crate::entity::pre_schedule_jobclass::PreScheduleJobclass;
+        use crate::entity::pre_schedule_job::PreScheduleJob;
         use crate::entity::property_data_key::PropertyDataKeyTag;
         use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
         use crate::entity::scheduling_method::SchedulingMethod;
@@ -540,8 +540,8 @@ mod tests {
         /// Every dead port a fake for this scenario should never actually reach, grouped onto one
         /// struct — see the enclosing module doc for why each path is dead here.
         struct DeadPort;
-        impl AssignmentPort for DeadPort {
-            fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+        impl LaborStructurePort for DeadPort {
+            fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
                 unreachable!("dead in this scenario")
             }
         }
@@ -632,7 +632,7 @@ mod tests {
                 property: property.clone(),
             };
 
-            let job = Assignment::new(
+            let job = LaborStructure::new(
                 1,
                 "Job",
                 true,
@@ -647,22 +647,22 @@ mod tests {
             .with_scheduling_method(SchedulingMethod::ByEmployeeSet);
 
             struct FakeJobLoaderPort {
-                jobs: Vec<Assignment>,
+                jobs: Vec<LaborStructure>,
             }
             impl JobLoaderPort for FakeJobLoaderPort {
-                fn load_jobs(&self, _params: &GenerateSchedulesParameters) -> Vec<Assignment> {
+                fn load_jobs(&self, _params: &GenerateSchedulesParameters) -> Vec<LaborStructure> {
                     self.jobs.clone()
                 }
             }
             let job_loader_port = FakeJobLoaderPort { jobs: vec![job] };
 
-            struct FakePreScheduleJobclassPort;
-            impl PreScheduleJobclassPort for FakePreScheduleJobclassPort {
-                fn find_all_for_property(&self, _property_id: i32) -> Vec<PreScheduleJobclass> {
+            struct FakePreScheduleJobPort;
+            impl PreScheduleJobPort for FakePreScheduleJobPort {
+                fn find_all_for_property(&self, _property_id: i32) -> Vec<PreScheduleJob> {
                     Vec::new()
                 }
             }
-            let pre_schedule_jobclass_port = FakePreScheduleJobclassPort;
+            let pre_schedule_job_port = FakePreScheduleJobPort;
 
             let employee = Employee::new(
                 1,
@@ -741,7 +741,7 @@ mod tests {
             let loader = ScheduleModelLoader::new(
                 ScheduleModelCreator::new(&property_port),
                 JobListLoader::new(&job_loader_port),
-                PreScheduleJobLoader::new(&pre_schedule_jobclass_port),
+                PreScheduleJobLoader::new(&pre_schedule_job_port),
                 EmployeeListLoader::new(&employee_port, &time_card_port),
                 PlannedShiftLoader::new(
                     ForecastPlannedShiftLoader::new(&planned_shift_query_port),

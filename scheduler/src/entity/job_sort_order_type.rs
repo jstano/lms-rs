@@ -2,9 +2,9 @@
 
 /// A job's seniority tie-break rule. `JCSortOrderType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JcSortOrderType {
-    AssignmentOrder,
-    AssignmentRank,
+pub enum JobSortOrderType {
+    LaborStructureOrder,
+    LaborStructureRank,
     Default,
     EmployeeType,
     Fulltime,
@@ -13,9 +13,9 @@ pub enum JcSortOrderType {
     SkillRank,
 }
 
-crate::coded::coded!(JcSortOrderType {
-    AssignmentOrder => "AO",
-    AssignmentRank => "AR",
+crate::coded::coded!(JobSortOrderType {
+    LaborStructureOrder => "AO",
+    LaborStructureRank => "AR",
     Default => "AL",
     EmployeeType => "ET",
     Fulltime => "FT",

@@ -41,10 +41,10 @@ impl PreScheduledJobComparator {
 mod tests {
     use super::*;
     use crate::engine::model::pre_schedule_parameters::PreScheduleParameters;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
 
     fn job_data_with(id: i32, name: &str, order_no: i32) -> JobData {
-        let assignment = Assignment::new(
+        let labor_structure = LaborStructure::new(
             id,
             name,
             false,
@@ -56,7 +56,7 @@ mod tests {
             vec![],
             None,
         );
-        let mut job_data = JobData::new(assignment);
+        let mut job_data = JobData::new(labor_structure);
         job_data.set_pre_schedule_parameters(Some(PreScheduleParameters::new(order_no, 0)));
         job_data
     }
@@ -91,11 +91,11 @@ mod tests {
 mod java_parity_tests {
     use super::*;
     use crate::engine::model::pre_schedule_parameters::PreScheduleParameters;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use rstest::rstest;
 
     fn job_data_with(id: i32, name: &str, order_no: i32) -> JobData {
-        let assignment = Assignment::new(
+        let labor_structure = LaborStructure::new(
             id,
             name,
             false,
@@ -107,7 +107,7 @@ mod java_parity_tests {
             vec![],
             None,
         );
-        let mut job_data = JobData::new(assignment);
+        let mut job_data = JobData::new(labor_structure);
         job_data.set_pre_schedule_parameters(Some(PreScheduleParameters::new(order_no, 0)));
         job_data
     }

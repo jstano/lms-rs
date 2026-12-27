@@ -9,7 +9,7 @@
 
 use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::process::comparators::seniority_comparator::SeniorityComparator;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::employee::Employee;
 use joda_rs::LocalDate;
 use std::cmp::Ordering;
@@ -20,8 +20,8 @@ pub struct JobRankComparator;
 impl SeniorityComparator for JobRankComparator {
     fn compare(
         &self,
-        job: &Assignment,
-        _assignment: Option<&Assignment>,
+        job: &LaborStructure,
+        _labor_structure: Option<&LaborStructure>,
         shift_date: LocalDate,
         employee_data1: &EmployeeData,
         employee_data2: &EmployeeData,
@@ -51,15 +51,15 @@ impl JobRankComparator {
     /// a top-level job.
     fn department_seniority_rank(
         employee: &Employee,
-        job: &Assignment,
+        job: &LaborStructure,
         shift_date: LocalDate,
     ) -> i32 {
-        let department_id = job.parent_assignment_id();
+        let department_id = job.parent_labor_structure_id();
 
         let mut best_rank = 0;
 
         for status in employee.active_employee_job_statuses_for_date(shift_date) {
-            if status.job_parent_assignment_id() == department_id
+            if status.job_parent_labor_structure_id() == department_id
                 && (best_rank == 0 || status.rank() < best_rank)
             {
                 best_rank = status.rank();
@@ -76,8 +76,8 @@ mod tests {
     use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
     use crate::entity::work_class::WorkClass;
 
-    fn department_job(id: i32, parent_id: Option<i32>) -> Assignment {
-        Assignment::new(
+    fn department_job(id: i32, parent_id: Option<i32>) -> LaborStructure {
+        LaborStructure::new(
             id,
             "job",
             false,
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn non_departmental_seniority_reads_the_job_specific_rank() {
-        let job = Assignment::new(
+        let job = LaborStructure::new(
             500,
             "job",
             false,

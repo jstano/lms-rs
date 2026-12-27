@@ -120,14 +120,14 @@ mod tests {
     use crate::engine::model::job_data::JobData;
     use crate::engine::model::job_list::JobList;
     use crate::engine::model::pre_schedule_parameters::PreScheduleParameters;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::planned_shift::PlannedShift;
     use crate::entity::property::Property;
     use date_range_rs::DateRange;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    fn job(id: i32) -> Assignment {
-        Assignment::new(
+    fn job(id: i32) -> LaborStructure {
+        LaborStructure::new(
             id,
             format!("Job {id}"),
             false,

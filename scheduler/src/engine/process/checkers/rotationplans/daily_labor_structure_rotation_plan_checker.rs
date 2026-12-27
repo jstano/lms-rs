@@ -14,11 +14,11 @@ use crate::entity::rotation_plan::RotationPlan;
 use joda_rs::LocalDate;
 
 /// `DailyAssignmentRotationPlanChecker`.
-pub struct DailyAssignmentRotationPlanChecker {
+pub struct DailyLaborStructureRotationPlanChecker {
     factory: DailyRotationPlanCheckerFactory,
 }
 
-impl DailyAssignmentRotationPlanChecker {
+impl DailyLaborStructureRotationPlanChecker {
     pub fn new() -> Self {
         Self {
             factory: DailyRotationPlanCheckerFactory,
@@ -26,13 +26,13 @@ impl DailyAssignmentRotationPlanChecker {
     }
 }
 
-impl Default for DailyAssignmentRotationPlanChecker {
+impl Default for DailyLaborStructureRotationPlanChecker {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RotationPlanChecker for DailyAssignmentRotationPlanChecker {
+impl RotationPlanChecker for DailyLaborStructureRotationPlanChecker {
     fn can_employee_work_shift(
         &self,
         employee_data: &EmployeeData,
@@ -47,11 +47,11 @@ impl RotationPlanChecker for DailyAssignmentRotationPlanChecker {
     }
 }
 
-impl DailyRotationPlanCheckerContext for DailyAssignmentRotationPlanChecker {
+impl DailyRotationPlanCheckerContext for DailyLaborStructureRotationPlanChecker {
     /// Java passes `employeeShift.getAssignment()` (possibly `null`) straight into
     /// `Schedules.hasShiftWithAssignmentOnDate`, which NPEs on `assignment.getID()` the moment it
-    /// finds a shift with a non-null assignment to compare against a null one. A shift with no
-    /// assignment can't "match" any assignment, so this short-circuits to `false` instead of
+    /// finds a shift with a non-null labor structure to compare against a null one. A shift with no
+    /// labor structure can't "match" any labor structure, so this short-circuits to `false` instead of
     /// reproducing the crash.
     fn has_matching_shift_on_date(
         &self,
@@ -59,8 +59,8 @@ impl DailyRotationPlanCheckerContext for DailyAssignmentRotationPlanChecker {
         employee_shift: &EmployeeShift,
         date: LocalDate,
     ) -> bool {
-        match employee_shift.assignment_id() {
-            Some(assignment_id) => schedules.has_shift_with_assignment_on_date(assignment_id, date),
+        match employee_shift.labor_structure_id() {
+            Some(labor_structure_id) => schedules.has_shift_with_labor_structure_on_date(labor_structure_id, date),
             None => false,
         }
     }
@@ -73,6 +73,6 @@ impl DailyRotationPlanCheckerContext for DailyAssignmentRotationPlanChecker {
     ) -> i32 {
         rotation_plan
             .rotate_interval()
-            .min(employee_data.employee().assignments().len() as i32)
+            .min(employee_data.employee().labor_structures().len() as i32)
     }
 }

@@ -5,7 +5,7 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/dao/{PropertyDAO,EmployeeDAO,
 //! SchedulesTimeCardDAO,PlannedShiftDAO,PreScheduleJobclassDAO}.java` and
 //! `watson/server/common/engine/JobLoader.java`. Same "narrow port trait per DAO method surface"
-//! treatment as `engine::process::ports::AssignmentPort` and `workrules::rules::ports` (see that
+//! treatment as `engine::process::ports::LaborStructurePort` and `workrules::rules::ports` (see that
 //! module's doc: "good repository traits by method surface... only the surface comes across").
 //!
 //! This crate has no persistence layer of its own — per `PLAN_SCHEDULER.md`'s Verification
@@ -16,14 +16,14 @@
 //! caller instead — see `engine::misc::ports`.
 
 use crate::engine::generate_schedules_parameters::GenerateSchedulesParameters;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::employee::Employee;
 use crate::entity::employee_regular_period::EmployeeRegularPeriod;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::employee_type::EmployeeType;
 use crate::entity::planned_shift::PlannedShift;
 use crate::entity::pre_schedule::PreSchedule;
-use crate::entity::pre_schedule_jobclass::PreScheduleJobclass;
+use crate::entity::pre_schedule_job::PreScheduleJob;
 use crate::entity::property::Property;
 use crate::entity::property_data_key::PropertyDataKeyTag;
 use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
@@ -287,14 +287,14 @@ pub trait PropertyPort {
 /// this crate doesn't model. `JobListLoader`'s dependency.
 pub trait JobLoaderPort {
     /// `loadJobs(GenerateSchedulesParameters)`.
-    fn load_jobs(&self, params: &GenerateSchedulesParameters) -> Vec<Assignment>;
+    fn load_jobs(&self, params: &GenerateSchedulesParameters) -> Vec<LaborStructure>;
 }
 
-/// Pre-schedule job-class configuration by property. `PreScheduleJobclassDAO`, narrowed to
+/// Pre-schedule job configuration by property. `PreScheduleJobclassDAO`, narrowed to
 /// `findAllForProperty`. `PreScheduleJobLoader`'s dependency.
-pub trait PreScheduleJobclassPort {
+pub trait PreScheduleJobPort {
     /// `findAllForProperty(Property)`.
-    fn find_all_for_property(&self, property_id: i32) -> Vec<PreScheduleJobclass>;
+    fn find_all_for_property(&self, property_id: i32) -> Vec<PreScheduleJob>;
 }
 
 /// Employees eligible for a scheduling run. `EmployeeDAO`, narrowed to
@@ -378,7 +378,7 @@ pub trait PlannedShiftQueryPort {
     ) -> Vec<OriginalProjectedHoursResult>;
 }
 
-/// Pre-scheduled employee assignments for a set of jobs/date range. `PreScheduleDAO`, narrowed to
+/// Pre-scheduled employee labor structures for a set of jobs/date range. `PreScheduleDAO`, narrowed to
 /// `loadPreSchedulesForJobsAndDateRange`. `PreScheduleLoader`'s dependency (Phase 2 step 6).
 pub trait PreScheduleDAOPort {
     /// `loadPreSchedulesForJobsAndDateRange(Collection<Integer>, DateRange)`.

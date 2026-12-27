@@ -84,14 +84,14 @@ mod tests {
     use crate::engine::io::original_projected_hours_loader::OriginalProjectedHoursLoader;
     use crate::engine::io::ports::{
         EmployeePort, JobLoaderPort, OriginalProjectedHoursResult, PlannedShiftQueryPort,
-        PreScheduleJobclassPort, PropertyPort, SchedulesTimeCardPort,
+        PreScheduleJobPort, PropertyPort, SchedulesTimeCardPort,
     };
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::employee::Employee;
     use crate::entity::employee_type::EmployeeType;
     use crate::entity::planned_shift::PlannedShift;
-    use crate::entity::pre_schedule_jobclass::PreScheduleJobclass;
+    use crate::entity::pre_schedule_job::PreScheduleJob;
     use crate::entity::property::Property;
     use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
     use crate::entity::work_class::WorkClass;
@@ -110,19 +110,19 @@ mod tests {
     }
 
     struct FakeJobLoaderPort {
-        jobs: Vec<Assignment>,
+        jobs: Vec<LaborStructure>,
     }
 
     impl JobLoaderPort for FakeJobLoaderPort {
-        fn load_jobs(&self, _params: &GenerateSchedulesParameters) -> Vec<Assignment> {
+        fn load_jobs(&self, _params: &GenerateSchedulesParameters) -> Vec<LaborStructure> {
             self.jobs.clone()
         }
     }
 
-    struct FakePreScheduleJobclassPort;
+    struct FakePreScheduleJobPort;
 
-    impl PreScheduleJobclassPort for FakePreScheduleJobclassPort {
-        fn find_all_for_property(&self, _property_id: i32) -> Vec<PreScheduleJobclass> {
+    impl PreScheduleJobPort for FakePreScheduleJobPort {
+        fn find_all_for_property(&self, _property_id: i32) -> Vec<PreScheduleJob> {
             Vec::new()
         }
     }
@@ -183,8 +183,8 @@ mod tests {
         }
     }
 
-    fn job(id: i32) -> Assignment {
-        Assignment::new(
+    fn job(id: i32) -> LaborStructure {
+        LaborStructure::new(
             id,
             format!("Job {id}"),
             false,
@@ -192,7 +192,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         )
@@ -222,7 +222,7 @@ mod tests {
             property: Property::new(1, range),
         };
         let job_loader_port = FakeJobLoaderPort { jobs: vec![job(1)] };
-        let pre_schedule_port = FakePreScheduleJobclassPort;
+        let pre_schedule_port = FakePreScheduleJobPort;
 
         let mut data_set = ScheduleCalcDataSet::default();
         data_set.set_employee(employee(1));
@@ -277,7 +277,7 @@ mod tests {
 
         let property_port = MissingPropertyPort;
         let job_loader_port = FakeJobLoaderPort { jobs: Vec::new() };
-        let pre_schedule_port = FakePreScheduleJobclassPort;
+        let pre_schedule_port = FakePreScheduleJobPort;
         let employee_port = FakeEmployeePort {
             employees: Vec::new(),
         };

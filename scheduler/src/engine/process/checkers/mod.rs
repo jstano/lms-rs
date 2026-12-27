@@ -2,8 +2,8 @@
 
 pub mod abstract_can_work_checker;
 pub mod can_work_checker;
-pub mod employee_assignment_checker;
-pub mod employee_assignment_rotation_checker;
+pub mod employee_labor_structure_checker;
+pub mod employee_labor_structure_rotation_checker;
 pub mod employee_availability_checker;
 pub mod employee_available_hours_checker;
 pub mod employee_certifications_checker;

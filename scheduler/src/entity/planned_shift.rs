@@ -1,21 +1,21 @@
 //! Port of `com.unifocus.watson.server.hibernate.entity.PlannedShift`.
 //!
 //! Ground truth not re-read in full for this wave — field slice matches `DATA_MODEL.md` §3 plus
-//! `process/plannedshiftsorters/PlannedShiftSorter.java`. `assignment_order_no` flattens
+//! `process/plannedshiftsorters/PlannedShiftSorter.java`. `labor_structure_order_no` flattens
 //! `getAssignment().getAssignmentOrder().getOrderNo()` — the only thing that sort reads off the
-//! shift's assignment chain — rather than carrying nested `Assignment`/`AssignmentOrder` types,
-//! same treatment as `EmployeeJobStatus.job_parent_assignment_id` (see `entity` module docs).
+//! shift's labor structure chain — rather than carrying nested `LaborStructure`/`LaborStructureOrder` types,
+//! same treatment as `EmployeeJobStatus.job_parent_labor_structure_id` (see `entity` module docs).
 //!
 //! `job_id` was added for `PlannedShiftLoader` (Phase 2 step 1), the first caller of `getJob()` —
-//! flattened to the id rather than a nested `Assignment`, same treatment as `assignment_order_no`.
+//! flattened to the id rather than a nested `LaborStructure`, same treatment as `labor_structure_order_no`.
 //!
-//! `assignment_id`/`end_date_time`/`shift_category_id` were added for `PlannedShiftCreator`
+//! `labor_structure_id`/`end_date_time`/`shift_category_id` were added for `PlannedShiftCreator`
 //! (Phase 2 step 6), its first writer — `with_*` builder fields defaulting to `None`/
 //! `start_date_time`, following `entity::employee_shift::EmployeeShift`'s pattern, since not
-//! every existing constructor call site sets them. `assignment_id` is the raw FK
+//! every existing constructor call site sets them. `labor_structure_id` is the raw FK
 //! `setAssignment(Assignment)` writes — a genuinely different field from the already-existing
-//! `assignment_order_no` (a value *derived from* the assignment chain for the sorters, not the
-//! assignment reference itself). `shift_type`/`source`/`date_shift_generated_from` are not
+//! `labor_structure_order_no` (a value *derived from* the labor structure chain for the sorters, not the
+//! labor structure reference itself). `shift_type`/`source`/`date_shift_generated_from` are not
 //! modeled — `PlannedShiftCreator` sets each to a fixed constant on every path, and nothing reads
 //! any of them back yet, so they're inert until a reader appears.
 
@@ -31,8 +31,8 @@ pub struct PlannedShift {
     start_date_time: LocalDateTime,
     end_date_time: LocalDateTime,
     duration: f64,
-    assignment_order_no: Option<i32>,
-    assignment_id: Option<i32>,
+    labor_structure_order_no: Option<i32>,
+    labor_structure_id: Option<i32>,
     shift_category_id: Option<i32>,
 }
 
@@ -44,7 +44,7 @@ impl PlannedShift {
         shift_date: LocalDate,
         start_date_time: LocalDateTime,
         duration: f64,
-        assignment_order_no: Option<i32>,
+        labor_structure_order_no: Option<i32>,
     ) -> Self {
         Self {
             id,
@@ -53,8 +53,8 @@ impl PlannedShift {
             start_date_time,
             end_date_time: start_date_time,
             duration,
-            assignment_order_no,
-            assignment_id: None,
+            labor_structure_order_no,
+            labor_structure_id: None,
             shift_category_id: None,
         }
     }
@@ -68,8 +68,8 @@ impl PlannedShift {
 
     /// `setAssignment(Assignment)`.
     #[must_use]
-    pub fn with_assignment_id(mut self, assignment_id: Option<i32>) -> Self {
-        self.assignment_id = assignment_id;
+    pub fn with_labor_structure_id(mut self, labor_structure_id: Option<i32>) -> Self {
+        self.labor_structure_id = labor_structure_id;
         self
     }
 
@@ -106,9 +106,9 @@ impl PlannedShift {
     }
 
     /// `getAssignment().getAssignmentOrder().getOrderNo()` — `null` when the shift has no
-    /// assignment, or the assignment has no `AssignmentOrder`.
-    pub fn assignment_order_no(&self) -> Option<i32> {
-        self.assignment_order_no
+    /// labor structure, or the labor structure has no `AssignmentOrder`.
+    pub fn labor_structure_order_no(&self) -> Option<i32> {
+        self.labor_structure_order_no
     }
 
     /// `getEndDateTime()`.
@@ -116,9 +116,9 @@ impl PlannedShift {
         self.end_date_time
     }
 
-    /// `getAssignment().getID()` — `null` when the shift has no assignment.
-    pub fn assignment_id(&self) -> Option<i32> {
-        self.assignment_id
+    /// `getAssignment().getID()` — `null` when the shift has no labor structure.
+    pub fn labor_structure_id(&self) -> Option<i32> {
+        self.labor_structure_id
     }
 
     /// `getShiftCategory().getID()` — `null` when the shift has no category.

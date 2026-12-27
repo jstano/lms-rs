@@ -33,23 +33,23 @@ impl<'a> JobListLoader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
 
     struct FakeJobLoaderPort {
-        jobs: Vec<Assignment>,
+        jobs: Vec<LaborStructure>,
     }
 
     impl JobLoaderPort for FakeJobLoaderPort {
-        fn load_jobs(&self, _params: &GenerateSchedulesParameters) -> Vec<Assignment> {
+        fn load_jobs(&self, _params: &GenerateSchedulesParameters) -> Vec<LaborStructure> {
             self.jobs.clone()
         }
     }
 
-    fn job(id: i32) -> Assignment {
-        Assignment::new(
+    fn job(id: i32) -> LaborStructure {
+        LaborStructure::new(
             id,
             format!("Job {id}"),
             false,
@@ -57,7 +57,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         )

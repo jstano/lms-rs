@@ -12,25 +12,25 @@ use crate::entity::employee::Employee;
 use crate::entity::employee_shift::EmployeeShift;
 
 /// `EmployeeAssignmentChecker`.
-pub struct EmployeeAssignmentChecker;
+pub struct EmployeeLaborStructureChecker;
 
-impl CanWorkChecker for EmployeeAssignmentChecker {
+impl CanWorkChecker for EmployeeLaborStructureChecker {
     fn can_employee_work_shift(
         &self,
         schedule_model: &mut ScheduleModel,
         employee_data: &mut EmployeeData,
         employee_shift: &EmployeeShift,
     ) -> bool {
-        let can_work = Self::can_employee_work_assignment(
+        let can_work = Self::can_employee_work_labor_structure(
             employee_data.employee(),
-            employee_shift.assignment_id(),
+            employee_shift.labor_structure_id(),
         );
 
         if !can_work {
             set_notes_for_employee(
                 schedule_model,
                 employee_data.employee().id(),
-                "Employee can't work the assignment for the planned shift",
+                "Employee can't work the job for the planned shift",
             );
         }
 
@@ -38,15 +38,15 @@ impl CanWorkChecker for EmployeeAssignmentChecker {
     }
 }
 
-impl EmployeeAssignmentChecker {
+impl EmployeeLaborStructureChecker {
     /// `canEmployeeWorkAssignment(Employee, Assignment)`.
-    pub fn can_employee_work_assignment(employee: &Employee, assignment_id: Option<i32>) -> bool {
-        let Some(assignment_id) = assignment_id else {
+    pub fn can_employee_work_labor_structure(employee: &Employee, labor_structure_id: Option<i32>) -> bool {
+        let Some(labor_structure_id) = labor_structure_id else {
             return true;
         };
 
         employee
-            .assignment(assignment_id)
+            .labor_structure(labor_structure_id)
             .is_some_and(|ea| ea.is_active())
     }
 }

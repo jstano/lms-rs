@@ -4,7 +4,7 @@
 //! SeniorityComparator.java`.
 
 use crate::engine::model::employee_data::EmployeeData;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use joda_rs::LocalDate;
 use std::cmp::Ordering;
 
@@ -13,8 +13,8 @@ pub trait SeniorityComparator {
     /// `compare(Assignment, Assignment, LocalDate, EmployeeData, EmployeeData)`.
     fn compare(
         &self,
-        job: &Assignment,
-        assignment: Option<&Assignment>,
+        job: &LaborStructure,
+        labor_structure: Option<&LaborStructure>,
         shift_date: LocalDate,
         employee_data1: &EmployeeData,
         employee_data2: &EmployeeData,

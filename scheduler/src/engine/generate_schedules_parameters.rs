@@ -13,7 +13,7 @@
 //! initialization); `job_ids` defaults to an empty list (`setJobIDs(null)` resets to empty, never
 //! null). `date_range`/`property_id` are the only fields every caller must supply, so they're the
 //! only `new` parameters — the rest are `with_*` builder methods, following
-//! `entity::assignment::Assignment`'s precedent for optional-ish fields.
+//! `entity::labor_structure::LaborStructure`'s precedent for optional-ish fields.
 
 use date_range_rs::DateRange;
 

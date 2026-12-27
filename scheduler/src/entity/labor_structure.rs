@@ -2,7 +2,7 @@
 //!
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/hibernate/entity/Assignment.java`
 //! (1,133 lines). A job, or any node of the labor-structure tree — Java uses the same class for
-//! both, and `Assignment.getJob()` on a leaf assignment returns itself. Only the fields
+//! both, and `Assignment.getJob()` on a leaf labor structure returns itself. Only the fields
 //! `process/comparators/`, `process/plannedshiftsorters/`, `process/checkers/`, and
 //! `engine/model/` read are here; see `entity` module docs and `DATA_MODEL.md` §3.
 //!
@@ -10,7 +10,7 @@
 //! (`with_*`, following `workrules::entity::assignment::Assignment::with_pay_rates`) so adding
 //! another narrow slice later doesn't grow an already-long positional constructor.
 
-use crate::entity::assignment_sort_order::AssignmentSortOrder;
+use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
 use crate::entity::planned_shift_sorting_method::PlannedShiftSortingMethod;
 use crate::entity::projected_hours_reduction_method::ProjectedHoursReductionMethod;
 use crate::entity::rotation_plan::RotationPlan;
@@ -19,15 +19,15 @@ use joda_rs::DayOfWeek;
 
 /// A job / labor-structure node. `Assignment`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Assignment {
+pub struct LaborStructure {
     id: i32,
     full_name: String,
     is_balance_schedules: bool,
     min_hours_off: Option<f64>,
     min_days_off: Option<i32>,
-    parent_assignment_id: Option<i32>,
+    parent_labor_structure_id: Option<i32>,
     is_departmental_seniority: bool,
-    sort_order: Vec<AssignmentSortOrder>,
+    sort_order: Vec<LaborStructureSortOrder>,
     day_of_week_order: Vec<DayOfWeek>,
     planned_shift_sorting_method: Option<PlannedShiftSortingMethod>,
     rotation_plan: Option<RotationPlan>,
@@ -38,7 +38,7 @@ pub struct Assignment {
     max_shift: f64,
 }
 
-impl Assignment {
+impl LaborStructure {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: i32,
@@ -46,9 +46,9 @@ impl Assignment {
         is_balance_schedules: bool,
         min_hours_off: Option<f64>,
         min_days_off: Option<i32>,
-        parent_assignment_id: Option<i32>,
+        parent_labor_structure_id: Option<i32>,
         is_departmental_seniority: bool,
-        sort_order: Vec<AssignmentSortOrder>,
+        sort_order: Vec<LaborStructureSortOrder>,
         day_of_week_order: Vec<DayOfWeek>,
         planned_shift_sorting_method: Option<PlannedShiftSortingMethod>,
     ) -> Self {
@@ -58,7 +58,7 @@ impl Assignment {
             is_balance_schedules,
             min_hours_off,
             min_days_off,
-            parent_assignment_id,
+            parent_labor_structure_id,
             is_departmental_seniority,
             sort_order,
             day_of_week_order,
@@ -72,8 +72,8 @@ impl Assignment {
         }
     }
 
-    /// `setRotationPlan(RotationPlan)` — the assignment's own rotation plan, walked up the
-    /// parent chain by `EmployeeAssignmentRotationChecker`.
+    /// `setRotationPlan(RotationPlan)` — the labor structure's own rotation plan, walked up the
+    /// parent chain by `EmployeeLaborStructureRotationChecker`.
     #[must_use]
     pub fn with_rotation_plan(mut self, rotation_plan: RotationPlan) -> Self {
         self.rotation_plan = Some(rotation_plan);
@@ -145,7 +145,7 @@ impl Assignment {
     }
 
     /// `getMinHoursOff()` — `null` in Java means "no override at this level", walked up the
-    /// parent-assignment chain by the caller (`EmployeeData.getMinHoursOff`).
+    /// parent-node chain by the caller (`EmployeeData.getMinHoursOff`).
     pub fn min_hours_off(&self) -> Option<f64> {
         self.min_hours_off
     }
@@ -166,8 +166,8 @@ impl Assignment {
     }
 
     /// `getParentAssignment().getID()`.
-    pub fn parent_assignment_id(&self) -> Option<i32> {
-        self.parent_assignment_id
+    pub fn parent_labor_structure_id(&self) -> Option<i32> {
+        self.parent_labor_structure_id
     }
 
     /// `isDepartmentalSeniority()`.
@@ -176,7 +176,7 @@ impl Assignment {
     }
 
     /// `getSortOrder()` — the ordered tie-break chain `EmployeeSeniorityComparator` walks.
-    pub fn sort_order(&self) -> &[AssignmentSortOrder] {
+    pub fn sort_order(&self) -> &[LaborStructureSortOrder] {
         &self.sort_order
     }
 

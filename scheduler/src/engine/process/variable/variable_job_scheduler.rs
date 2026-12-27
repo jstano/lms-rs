@@ -86,7 +86,7 @@ mod tests {
     use crate::engine::process::variable::variable_can_work_checker::VariableCanWorkChecker;
     use crate::engine::process::variable::variable_can_work_checker_factory::VariableCanWorkCheckerFactory;
     use crate::engine::process::variable::variable_checker::VariableChecker;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee::Employee;
     use crate::entity::employee_shift::EmployeeShift;
     use crate::entity::planned_shift::PlannedShift;
@@ -179,15 +179,15 @@ mod tests {
         }
     }
 
-    struct NoAssignments;
-    impl crate::engine::process::ports::AssignmentPort for NoAssignments {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    struct NoLaborStructures;
+    impl crate::engine::process::ports::LaborStructurePort for NoLaborStructures {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }
 
-    fn job() -> Assignment {
-        Assignment::new(
+    fn job() -> LaborStructure {
+        LaborStructure::new(
             500,
             "Job",
             false,
@@ -245,12 +245,12 @@ mod tests {
         let overtime = ZeroOvertimePort;
         let calculate_data_set =
             CalculateDataSet::new(&time_card_calculator, &lunch_runner, &overtime);
-        let assignments = NoAssignments;
+        let labor_structures = NoLaborStructures;
         let contract_hours = AlwaysAvailableContractHours;
         let restrictions = AlwaysPassesRestrictions;
         let certifications = AlwaysCertified;
         let can_work_checker_factory = VariableCanWorkCheckerFactory::new(
-            &assignments,
+            &labor_structures,
             &contract_hours,
             &overtime,
             &restrictions,

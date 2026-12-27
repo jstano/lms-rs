@@ -9,17 +9,17 @@ use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::checkers::abstract_can_work_checker::set_notes_for_employee;
 use crate::engine::process::checkers::can_work_checker::CanWorkChecker;
-use crate::engine::process::ports::AssignmentPort;
+use crate::engine::process::ports::LaborStructurePort;
 use crate::entity::employee_shift::EmployeeShift;
 
 /// `EmployeeMinHoursOffChecker`.
 pub struct EmployeeMinHoursOffChecker<'a> {
-    assignments: &'a dyn AssignmentPort,
+    labor_structures: &'a dyn LaborStructurePort,
 }
 
 impl<'a> EmployeeMinHoursOffChecker<'a> {
-    pub fn new(assignments: &'a dyn AssignmentPort) -> Self {
-        Self { assignments }
+    pub fn new(labor_structures: &'a dyn LaborStructurePort) -> Self {
+        Self { labor_structures }
     }
 }
 
@@ -30,10 +30,10 @@ impl CanWorkChecker for EmployeeMinHoursOffChecker<'_> {
         employee_data: &mut EmployeeData,
         schedule_shift: &EmployeeShift,
     ) -> bool {
-        let assignment_id = schedule_shift
-            .assignment_id()
+        let labor_structure_id = schedule_shift
+            .labor_structure_id()
             .unwrap_or(schedule_shift.job_id());
-        let min_hours_off = employee_data.min_hours_off(assignment_id, self.assignments);
+        let min_hours_off = employee_data.min_hours_off(labor_structure_id, self.labor_structures);
 
         let schedule_shift_range = schedule_shift.to_date_time_range();
         let schedule_shift_start = schedule_shift_range.start();

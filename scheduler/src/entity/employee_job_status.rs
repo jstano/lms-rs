@@ -5,9 +5,9 @@
 //! `JobSeniorityDateComparator`, `EmployeeData.hasJobAtAnyLevel`/`hasJobAtLevel`,
 //! `Employee`/`BasicEmployee`'s lookup methods).
 //!
-//! `job` is *not* a nested [`Assignment`](crate::entity::assignment::Assignment) here — see the
+//! `job` is *not* a nested [`LaborStructure`](crate::entity::labor_structure::LaborStructure) here — see the
 //! `entity` module doc for why: the engine only ever reads the job's own id and its parent's id
-//! off `EmployeeJobStatus.getJob()`, both carried flat as `job_id`/`job_parent_assignment_id`.
+//! off `EmployeeJobStatus.getJob()`, both carried flat as `job_id`/`job_parent_labor_structure_id`.
 
 use crate::entity::employee_pay_type::EmployeePayType;
 use joda_rs::LocalDate;
@@ -16,7 +16,7 @@ use joda_rs::LocalDate;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EmployeeJobStatus {
     job_id: i32,
-    job_parent_assignment_id: Option<i32>,
+    job_parent_labor_structure_id: Option<i32>,
     start_date: LocalDate,
     end_date: LocalDate,
     is_home: bool,
@@ -32,7 +32,7 @@ impl EmployeeJobStatus {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         job_id: i32,
-        job_parent_assignment_id: Option<i32>,
+        job_parent_labor_structure_id: Option<i32>,
         start_date: LocalDate,
         end_date: LocalDate,
         is_home: bool,
@@ -44,7 +44,7 @@ impl EmployeeJobStatus {
     ) -> Self {
         Self {
             job_id,
-            job_parent_assignment_id,
+            job_parent_labor_structure_id,
             start_date,
             end_date,
             is_home,
@@ -75,8 +75,8 @@ impl EmployeeJobStatus {
 
     /// `getJob().getParentAssignment().getID()` — the department, for the
     /// `isDepartmentalSeniority()` comparator path.
-    pub fn job_parent_assignment_id(&self) -> Option<i32> {
-        self.job_parent_assignment_id
+    pub fn job_parent_labor_structure_id(&self) -> Option<i32> {
+        self.job_parent_labor_structure_id
     }
 
     /// `getStartDate()`.

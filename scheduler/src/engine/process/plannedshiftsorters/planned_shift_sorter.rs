@@ -10,12 +10,12 @@
 //! that uniformly without needing two different map types.
 //!
 //! `nullEnding(...)` (from `com.unifocus.tbx.core.ComparatorUtil`) is a nulls-last comparator
-//! wrapper. Java applies it twice — once around "compare by assignment", once inside that around
-//! "compare by assignment order" — which collapses to one `Option<i32>` comparison here since
-//! [`PlannedShift::assignment_order_no`](crate::entity::planned_shift::PlannedShift::assignment_order_no)
-//! already flattens the assignment/assignment-order chain (see that field's doc). `None` sorts
+//! wrapper. Java applies it twice — once around "compare by labor structure", once inside that around
+//! "compare by labor structure order" — which collapses to one `Option<i32>` comparison here since
+//! [`PlannedShift::labor_structure_order_no`](crate::entity::planned_shift::PlannedShift::labor_structure_order_no)
+//! already flattens the labor structure/labor structure-order chain (see that field's doc). `None` sorts
 //! **last** to match `nullEnding`, the opposite of `Option`'s derived `Ord` (`None` sorts first)
-//! — see [`assignment_order_no_nulls_last`].
+//! — see [`labor_structure_order_no_nulls_last`].
 
 use crate::engine::model::job_data::JobData;
 use crate::engine::model::schedule_model::ScheduleModel;
@@ -57,22 +57,22 @@ pub trait PlannedShiftSorter {
 /// `performPlannedShiftSortingForSingleDay(List<PlannedShift>)`.
 fn perform_planned_shift_sorting_for_single_day(planned_shifts: &mut [PlannedShift]) {
     planned_shifts.sort_by(|shift1, shift2| {
-        let assignment_comparison = assignment_order_no_nulls_last(
-            shift1.assignment_order_no(),
-            shift2.assignment_order_no(),
+        let labor_structure_comparison = labor_structure_order_no_nulls_last(
+            shift1.labor_structure_order_no(),
+            shift2.labor_structure_order_no(),
         );
 
-        if assignment_comparison == Ordering::Equal {
+        if labor_structure_comparison == Ordering::Equal {
             shift1.start_date_time().cmp(&shift2.start_date_time())
         } else {
-            assignment_comparison
+            labor_structure_comparison
         }
     });
 }
 
 /// `nullEnding(PlannedShiftSorter::compareAssignments)` composed with
 /// `nullEnding(PlannedShiftSorter::compareAssignmentOrders)` — see module doc.
-fn assignment_order_no_nulls_last(a: Option<i32>, b: Option<i32>) -> Ordering {
+fn labor_structure_order_no_nulls_last(a: Option<i32>, b: Option<i32>) -> Ordering {
     match (a, b) {
         (None, None) => Ordering::Equal,
         (None, Some(_)) => Ordering::Greater,

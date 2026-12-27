@@ -14,8 +14,8 @@
 
 use crate::engine::model::job_data::JobData;
 use crate::engine::process::checkers::can_work_checker::CanWorkChecker;
-use crate::engine::process::checkers::employee_assignment_checker::EmployeeAssignmentChecker;
-use crate::engine::process::checkers::employee_assignment_rotation_checker::EmployeeAssignmentRotationChecker;
+use crate::engine::process::checkers::employee_labor_structure_checker::EmployeeLaborStructureChecker;
+use crate::engine::process::checkers::employee_labor_structure_rotation_checker::EmployeeLaborStructureRotationChecker;
 use crate::engine::process::checkers::employee_availability_checker::EmployeeAvailabilityChecker;
 use crate::engine::process::checkers::employee_certifications_checker::{
     EmployeeCertificationPort, EmployeeCertificationsChecker,
@@ -28,23 +28,23 @@ use crate::engine::process::checkers::employee_time_off_checker::EmployeeTimeOff
 use crate::engine::process::checkers::schedule_restriction_rule_checker::{
     ScheduleRestrictionRuleChecker, ScheduleRestrictionRulePort,
 };
-use crate::engine::process::ports::AssignmentPort;
+use crate::engine::process::ports::LaborStructurePort;
 
 /// `RegularScheduleCanWorkCheckerFactory`.
 pub struct RegularScheduleCanWorkCheckerFactory<'a> {
-    assignments: &'a dyn AssignmentPort,
+    labor_structures: &'a dyn LaborStructurePort,
     schedule_restriction_rules: &'a dyn ScheduleRestrictionRulePort,
     certifications: &'a dyn EmployeeCertificationPort,
 }
 
 impl<'a> RegularScheduleCanWorkCheckerFactory<'a> {
     pub fn new(
-        assignments: &'a dyn AssignmentPort,
+        labor_structures: &'a dyn LaborStructurePort,
         schedule_restriction_rules: &'a dyn ScheduleRestrictionRulePort,
         certifications: &'a dyn EmployeeCertificationPort,
     ) -> Self {
         Self {
-            assignments,
+            labor_structures,
             schedule_restriction_rules,
             certifications,
         }
@@ -63,11 +63,11 @@ impl<'a> RegularScheduleCanWorkCheckerFactory<'a> {
             Box::new(EmployeeScheduleChecker),
             Box::new(EmployeeTimeOffChecker),
             Box::new(EmployeeAvailabilityChecker::new(job_data)),
-            Box::new(EmployeeMinDaysOffChecker::new(self.assignments)),
-            Box::new(EmployeeMinHoursOffChecker::new(self.assignments)),
-            Box::new(EmployeeAssignmentChecker),
-            Box::new(EmployeeJobRotationChecker::new(self.assignments)),
-            Box::new(EmployeeAssignmentRotationChecker::new(self.assignments)),
+            Box::new(EmployeeMinDaysOffChecker::new(self.labor_structures)),
+            Box::new(EmployeeMinHoursOffChecker::new(self.labor_structures)),
+            Box::new(EmployeeLaborStructureChecker),
+            Box::new(EmployeeJobRotationChecker::new(self.labor_structures)),
+            Box::new(EmployeeLaborStructureRotationChecker::new(self.labor_structures)),
             Box::new(ScheduleRestrictionRuleChecker::new(
                 self.schedule_restriction_rules,
             )),

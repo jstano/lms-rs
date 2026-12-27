@@ -181,10 +181,10 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 - [x] `planner`: replace `Location` and `LocationId` with `PropertyId`
 - [x] `planner`: `DistributionPattern` to `FlowPattern` and `DistributionSchedule` to `FlowPlan`, with their ID types and fields
 - [x] `planner`: keep `Job` (it is the job level); check each `job_id` / `assignment_id` against the convention
-- [ ] `scheduler`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
-- [ ] `scheduler`: `job_parent_assignment_id` to a name that follows the convention
-- [ ] `scheduler`: `PreScheduleJobclass` to `PreScheduleJob`; its job-level fields to `job_id`
-- [ ] All crates: replace any other "jobclass" spelling with "job" (ports, modules, variables, comments)
+- [x] `scheduler`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
+- [x] `scheduler`: `job_parent_assignment_id` to a name that follows the convention
+- [x] `scheduler`: `PreScheduleJobclass` to `PreScheduleJob`; its job-level fields to `job_id`
+- [x] All crates: replace any other "jobclass" spelling with "job" (ports, modules, variables, comments)
 - [ ] `workrules`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
 - [ ] Update `DATA_MODEL.md` and `PARITY_AUDIT.md` files with the new names
 
@@ -229,6 +229,17 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 3, `scheduler`
+
+- `Assignment*` is now `LaborStructure*`, `PreScheduleJobclass` is `PreScheduleJob`, and
+  `job_parent_assignment_id` is `job_parent_labor_structure_id`.
+- `JcSortOrderType` is now `JobSortOrderType`, with `LaborStructureOrder` / `LaborStructureRank`
+  variants. That was the last "jobclass" spelling outside Java references in any crate.
+- Decided: messages say "job" where Java says "assignment". The `res_assignmentViolation` key is
+  unchanged.
+- Left: `workrules`, then the `.md` files. A `scheduler` doc comment still cites
+  `workrules::entity::assignment`; rename it with `workrules`.
 
 ### 2026-12-27: Phase 3, `planner`
 

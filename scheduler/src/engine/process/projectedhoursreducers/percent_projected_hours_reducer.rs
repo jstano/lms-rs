@@ -68,8 +68,8 @@ mod java_parity_tests {
     use super::*;
     use crate::engine::model::employee_data::EmployeeData;
     use crate::engine::model::employee_list::EmployeeList;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_type::EmployeeType;
@@ -78,8 +78,8 @@ mod java_parity_tests {
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
 
-    fn job() -> Assignment {
-        Assignment::new(
+    fn job() -> LaborStructure {
+        LaborStructure::new(
             1,
             "Job",
             false,
@@ -87,7 +87,7 @@ mod java_parity_tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         )

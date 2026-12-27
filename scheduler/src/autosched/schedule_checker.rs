@@ -15,9 +15,9 @@
 //! autosched::ports::CertificationPort) (`EmployeeCertificationValidator`), and
 //! [`ScheduleRestrictionRules`] (the same rule-dispatch machinery `ScheduleRestrictionRuleChecker`
 //! already defers). `shift.getJob()`/`shift.getAssignment()` resolve through
-//! [`AssignmentPort`](crate::engine::process::ports::AssignmentPort) (reused from `engine::process`
+//! [`LaborStructurePort`](crate::engine::process::ports::LaborStructurePort) (reused from `engine::process`
 //! — same DAO method, no need for a second copy of the trait) since this crate's `EmployeeShift`
-//! carries `job_id`/`assignment_id`, not live references.
+//! carries `job_id`/`labor_structure_id`, not live references.
 //!
 //! `getScheduleWeight`/`exceedsAvailableHours` take `&EmployeeShift` directly rather than Java's
 //! `GenericShift` interface — `EmployeeShift` is the only concrete type any ported caller
@@ -42,7 +42,7 @@ use crate::autosched::exceeds_available_hours_conflict_validator::ExceedsAvailab
 use crate::autosched::ports::CertificationPort;
 use crate::common::datetime::duration_in_fractional_hours;
 use crate::engine::process::checkers::schedule_restriction_rule_checker::ScheduleRestrictionRules;
-use crate::engine::process::ports::AssignmentPort;
+use crate::engine::process::ports::LaborStructurePort;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::employee_shift_error::EmployeeShiftError;
 use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
@@ -61,7 +61,7 @@ pub struct ScheduleChecker<'a> {
     exceeds_hours_validator: &'a ExceedsAvailableHoursConflictValidator<'a>,
     schedule_restriction_rules: &'a ScheduleRestrictionRules<'a>,
     certifications: &'a dyn CertificationPort,
-    assignments: &'a dyn AssignmentPort,
+    labor_structures: &'a dyn LaborStructurePort,
 }
 
 impl<'a> ScheduleChecker<'a> {
@@ -72,7 +72,7 @@ impl<'a> ScheduleChecker<'a> {
         exceeds_hours_validator: &'a ExceedsAvailableHoursConflictValidator<'a>,
         schedule_restriction_rules: &'a ScheduleRestrictionRules<'a>,
         certifications: &'a dyn CertificationPort,
-        assignments: &'a dyn AssignmentPort,
+        labor_structures: &'a dyn LaborStructurePort,
     ) -> Self {
         let schedule_period = Self::schedule_period(dataset);
         let net_overtime = dataset.overtime_for_date_range(schedule_period);
@@ -85,7 +85,7 @@ impl<'a> ScheduleChecker<'a> {
             exceeds_hours_validator,
             schedule_restriction_rules,
             certifications,
-            assignments,
+            labor_structures,
         }
     }
 
@@ -162,7 +162,7 @@ impl<'a> ScheduleChecker<'a> {
             conflicts.push(key.to_string());
         }
 
-        if !self.can_work_assignment(shift) {
+        if !self.can_work_labor_structure(shift) {
             conflicts.push("res_assignmentViolation".to_string());
         }
 
@@ -224,14 +224,14 @@ impl<'a> ScheduleChecker<'a> {
             .certification_error_key(employee, shift.job_id(), &shift_range)
     }
 
-    fn can_work_assignment(&self, shift: &EmployeeShift) -> bool {
-        let Some(assignment_id) = shift.assignment_id() else {
+    fn can_work_labor_structure(&self, shift: &EmployeeShift) -> bool {
+        let Some(labor_structure_id) = shift.labor_structure_id() else {
             return true;
         };
 
         self.dataset
             .employee()
-            .is_some_and(|employee| employee.active_assignment_ids().contains(&assignment_id))
+            .is_some_and(|employee| employee.active_labor_structure_ids().contains(&labor_structure_id))
     }
 
     /// `popuplateOverridableShiftErrors(Boolean, boolean)`.
@@ -259,16 +259,16 @@ impl<'a> ScheduleChecker<'a> {
         let mut result = employee_min.unwrap_or(-1.0);
 
         if result < 0.0 {
-            let mut assignment_id = shift.assignment_id().or(Some(shift.job_id()));
+            let mut labor_structure_id = shift.labor_structure_id().or(Some(shift.job_id()));
             result = 0.0;
 
             while result == 0.0 {
-                let Some(id) = assignment_id else { break };
-                let Some(assignment) = self.assignments.find_by_id(id) else {
+                let Some(id) = labor_structure_id else { break };
+                let Some(labor_structure) = self.labor_structures.find_by_id(id) else {
                     break;
                 };
-                result = assignment.min_hours_off().unwrap_or(0.0);
-                assignment_id = assignment.parent_assignment_id();
+                result = labor_structure.min_hours_off().unwrap_or(0.0);
+                labor_structure_id = labor_structure.parent_labor_structure_id();
             }
         }
 
@@ -308,7 +308,7 @@ impl<'a> ScheduleChecker<'a> {
     fn validate_min_shift_length(&mut self) {
         let mut to_flag: HashSet<i32> = HashSet::new();
         for shift in self.dataset.shifts() {
-            let Some(job) = self.assignments.find_by_id(shift.job_id()) else {
+            let Some(job) = self.labor_structures.find_by_id(shift.job_id()) else {
                 continue;
             };
             if job.min_shift() <= 0.0 {
@@ -329,7 +329,7 @@ impl<'a> ScheduleChecker<'a> {
     fn validate_max_shift_length(&mut self) {
         let mut to_flag: HashSet<i32> = HashSet::new();
         for shift in self.dataset.shifts() {
-            let Some(job) = self.assignments.find_by_id(shift.job_id()) else {
+            let Some(job) = self.labor_structures.find_by_id(shift.job_id()) else {
                 continue;
             };
             if job.max_shift() <= 0.0 {
@@ -626,7 +626,7 @@ mod tests {
     //! infrastructure not present in this checkout (`TestableScheduleChecker`, `LaborTestUtils`,
     //! `TestUtils`), so none of it is transcribed verbatim as `java_parity_tests`. Every outcome it
     //! asserts is covered below instead, independently derived from the production methods:
-    //! status/job/assignment/overlap/negative-length fatal conflicts, min/max-shift-length and
+    //! status/job/labor structure/overlap/negative-length fatal conflicts, min/max-shift-length and
     //! min-hours-off overridable errors (including the "earlier shift" propagation
     //! `getPrintableConflicts` does via `find_closest_shift_after`), and the certification-error
     //! wiring (`testEmployeeWithInvalidCertificationsReturnsFatalError`, verified at the
@@ -635,9 +635,9 @@ mod tests {
     use super::*;
     use crate::autosched::ports::CertificationPort;
     use crate::engine::process::checkers::schedule_restriction_rule_checker::ScheduleRestrictionRulesPort;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee::Employee;
-    use crate::entity::employee_assignment::EmployeeAssignment;
+    use crate::entity::employee_labor_structure::EmployeeLaborStructure;
     use crate::entity::employee_status::EmployeeStatus;
     use crate::entity::employee_status_type::EmployeeStatusType;
     use crate::entity::employee_type::EmployeeType;
@@ -685,17 +685,17 @@ mod tests {
         }
     }
 
-    struct FakeAssignments {
-        by_id: HashMap<i32, Assignment>,
+    struct FakeLaborStructures {
+        by_id: HashMap<i32, LaborStructure>,
     }
-    impl AssignmentPort for FakeAssignments {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for FakeLaborStructures {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             self.by_id.get(&id).cloned()
         }
     }
 
-    fn job(id: i32, min_shift: f64, max_shift: f64) -> Assignment {
-        Assignment::new(
+    fn job(id: i32, min_shift: f64, max_shift: f64) -> LaborStructure {
+        LaborStructure::new(
             id,
             "Job",
             false,
@@ -741,7 +741,7 @@ mod tests {
         current_user: FakeCurrentUser,
         certifications: FakeCertifications,
         rules: FakeRestrictionRules,
-        assignments: FakeAssignments,
+        labor_structures: FakeLaborStructures,
     }
 
     impl Harness {
@@ -752,7 +752,7 @@ mod tests {
                 current_user: FakeCurrentUser { can_exceed: false },
                 certifications: FakeCertifications,
                 rules: FakeRestrictionRules,
-                assignments: FakeAssignments { by_id },
+                labor_structures: FakeLaborStructures { by_id },
             }
         }
 
@@ -768,7 +768,7 @@ mod tests {
                 exceeds,
                 restrictions,
                 &self.certifications,
-                &self.assignments,
+                &self.labor_structures,
             )
         }
     }
@@ -958,7 +958,7 @@ mod tests {
     /// Port of `ScheduleCheckerTest.testAssignmentViolation` — same "two shifts instead of a
     /// mutated one" adaptation as the job-violation test above.
     #[test]
-    fn assignment_violation_when_shift_assignment_is_not_active_for_the_employee() {
+    fn labor_structure_violation_when_shift_labor_structure_is_not_active_for_the_employee() {
         let harness = Harness::new(1, 0.0, 0.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
@@ -973,7 +973,7 @@ mod tests {
             None,
             None,
             None,
-            vec![EmployeeAssignment::new(1, 1, 0, true)],
+            vec![EmployeeLaborStructure::new(1, 1, 0, true)],
             Vec::new(),
         )
         .with_status(vec![EmployeeStatus::new(
@@ -986,11 +986,11 @@ mod tests {
             .with_date_range(DateRange::new(date, date));
         dataset.set_employee(employee);
 
-        let shift_for_other_assignment =
+        let shift_for_other_labor_structure =
             EmployeeShift::new(1, date, date.at_time(LocalTime::of(9, 0, 0)), 1, Some(200))
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
-        let shift_for_own_assignment =
+        let shift_for_own_labor_structure =
             EmployeeShift::new(2, date, date.at_time(LocalTime::of(9, 0, 0)), 1, Some(1))
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
@@ -999,12 +999,12 @@ mod tests {
 
         assert!(
             checker
-                .fatal_conflicts(&shift_for_other_assignment)
+                .fatal_conflicts(&shift_for_other_labor_structure)
                 .contains(&"res_assignmentViolation".to_string())
         );
         assert!(
             !checker
-                .fatal_conflicts(&shift_for_own_assignment)
+                .fatal_conflicts(&shift_for_own_labor_structure)
                 .contains(&"res_assignmentViolation".to_string())
         );
     }
@@ -1102,7 +1102,7 @@ mod tests {
         let current_user = FakeCurrentUser { can_exceed: false };
         let certifications = FakeExpiredCertification;
         let rules = FakeRestrictionRules;
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::new(),
         };
 
@@ -1121,7 +1121,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         assert!(

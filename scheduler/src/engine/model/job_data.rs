@@ -9,14 +9,14 @@
 
 use crate::engine::model::hours_by_date::HoursByDate;
 use crate::engine::model::pre_schedule_parameters::PreScheduleParameters;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::planned_shift::PlannedShift;
 use joda_rs::LocalDate;
 
 /// `JobData`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct JobData {
-    job: Assignment,
+    job: LaborStructure,
     projected_hours: HoursByDate,
     scheduled_hours: HoursByDate,
     planned_shifts: Vec<PlannedShift>,
@@ -26,7 +26,7 @@ pub struct JobData {
 }
 
 impl JobData {
-    pub fn new(job: Assignment) -> Self {
+    pub fn new(job: LaborStructure) -> Self {
         Self {
             job,
             projected_hours: HoursByDate::new(),
@@ -39,7 +39,7 @@ impl JobData {
     }
 
     /// `getJob()`.
-    pub fn job(&self) -> &Assignment {
+    pub fn job(&self) -> &LaborStructure {
         &self.job
     }
 

@@ -10,22 +10,22 @@
 //! addition.
 //!
 //! Two exceptions to "ids only" going in at once, both deliberate:
-//! - [`EmployeeJobStatus`] stores `job_parent_assignment_id` directly rather than a nested
-//!   `Assignment`, because the only thing ever read off `EmployeeJobStatus.getJob()` in the
+//! - [`EmployeeJobStatus`] stores `job_parent_labor_structure_id` directly rather than a nested
+//!   `LaborStructure`, because the only thing ever read off `EmployeeJobStatus.getJob()` in the
 //!   engine is the job's own id and *its* parent's id (`JobRankComparator`/
-//!   `JobSeniorityDateComparator`'s department-seniority path) — carrying a full `Assignment`
+//!   `JobSeniorityDateComparator`'s department-seniority path) — carrying a full `LaborStructure`
 //!   there would be an unused, ever-stale copy.
-//! - [`RegularSchedule`] (in `engine::model`, not here) stores its job as `Option<i32>`, not an
-//!   `Assignment`, for the same reason.
+//! - [`RegularSchedule`] (in `engine::model`, not here) stores its job as `Option<i32>`, not a
+//!   `LaborStructure`, for the same reason.
 
-pub mod assignment;
-pub mod assignment_sort_order;
+pub mod labor_structure;
+pub mod labor_structure_sort_order;
 pub mod avail_period;
 pub mod availability;
 pub mod day_off_pattern;
 pub mod day_off_plan;
 pub mod employee;
-pub mod employee_assignment;
+pub mod employee_labor_structure;
 pub mod employee_avail_type;
 pub mod employee_calculation_mode;
 pub mod employee_job_status;
@@ -39,11 +39,11 @@ pub mod employee_status_type;
 pub mod employee_time_off;
 pub mod employee_type;
 pub mod hours_distribution;
-pub mod jc_sort_order_type;
+pub mod job_sort_order_type;
 pub mod planned_shift;
 pub mod planned_shift_sorting_method;
 pub mod pre_schedule;
-pub mod pre_schedule_jobclass;
+pub mod pre_schedule_job;
 pub mod projected_hours_reduction_method;
 pub mod property;
 pub mod property_data_key;

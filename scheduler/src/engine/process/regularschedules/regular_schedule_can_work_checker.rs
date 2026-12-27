@@ -73,9 +73,9 @@ mod tests {
     use crate::engine::process::checkers::schedule_restriction_rule_checker::{
         ScheduleRestrictionCheckResult, ScheduleRestrictionRulePort,
     };
-    use crate::engine::process::ports::AssignmentPort;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::engine::process::ports::LaborStructurePort;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::employee::Employee;
     use crate::entity::employee_time_off::EmployeeTimeOff;
     use crate::entity::employee_type::EmployeeType;
@@ -84,9 +84,9 @@ mod tests {
     use joda_rs::{LocalDate, LocalDateTime};
     use std::cell::Cell;
 
-    struct NoAssignmentsPort;
-    impl AssignmentPort for NoAssignmentsPort {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    struct NoLaborStructuresPort;
+    impl LaborStructurePort for NoLaborStructuresPort {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }
@@ -126,8 +126,8 @@ mod tests {
         }
     }
 
-    fn job() -> Assignment {
-        Assignment::new(
+    fn job() -> LaborStructure {
+        LaborStructure::new(
             1,
             "Job 1",
             false,
@@ -135,7 +135,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         )
@@ -186,7 +186,7 @@ mod tests {
         )
         .with_end_date_time(LocalDateTime::of(2024, 1, 1, 17, 0, 0));
 
-        let assignments = NoAssignmentsPort;
+        let labor_structures = NoLaborStructuresPort;
         let restrictions = SpyRestrictionsPort {
             called: Cell::new(false),
         };
@@ -194,7 +194,7 @@ mod tests {
             called: Cell::new(false),
         };
         let factory =
-            RegularScheduleCanWorkCheckerFactory::new(&assignments, &restrictions, &certifications);
+            RegularScheduleCanWorkCheckerFactory::new(&labor_structures, &restrictions, &certifications);
         let checker = RegularScheduleCanWorkChecker::new(&factory);
 
         let can_work = checker.can_employee_work_shift(

@@ -18,7 +18,7 @@ use joda_rs::{DayOfWeek, LocalDate};
 pub struct RegularSchedule {
     employee_id: i32,
     job_id: Option<i32>,
-    assignment_id: Option<i32>,
+    labor_structure_id: Option<i32>,
     day_of_week: DayOfWeek,
     start_time: joda_rs::LocalTime,
     end_time: joda_rs::LocalTime,
@@ -30,7 +30,7 @@ impl RegularSchedule {
         Self {
             employee_id,
             job_id: employee_regular_period.job_id(),
-            assignment_id: employee_regular_period.assignment_id(),
+            labor_structure_id: employee_regular_period.labor_structure_id(),
             day_of_week: employee_regular_period.day_of_week(),
             start_time: employee_regular_period.start_time(),
             end_time: employee_regular_period.end_time(),
@@ -53,9 +53,9 @@ impl RegularSchedule {
         })
     }
 
-    /// `getAssignment()` — `null` in Java when the period has no assignment.
-    pub fn assignment_id(&self) -> Option<i32> {
-        self.assignment_id
+    /// `getAssignment()` — `null` in Java when the period has no labor structure.
+    pub fn labor_structure_id(&self) -> Option<i32> {
+        self.labor_structure_id
     }
 
     /// `getDayOfWeek()`.

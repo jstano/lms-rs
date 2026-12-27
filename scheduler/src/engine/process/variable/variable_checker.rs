@@ -3,18 +3,18 @@
 //! Ground truth: `taps/.../process/variable/VariableChecker.java`.
 //!
 //! Java's `PlannedShift.getJob()` returns the live `Assignment` entity; this crate's
-//! `PlannedShift` only carries `job_id` (see its module doc), so `job: &Assignment` is threaded
+//! `PlannedShift` only carries `job_id` (see its module doc), so `job: &LaborStructure` is threaded
 //! in as an explicit parameter instead (the caller, `PlannedShiftScheduler`, already has the
-//! resolved `JobData`/`Assignment` on hand).
+//! resolved `JobData`/`LaborStructure` on hand).
 //!
 //! `compareEmployees` always passes `None` for the `assignment` parameter `SeniorityComparator`s
 //! take (Java passes `plannedShift.getAssignment()`) — `PlannedShift` here only carries
-//! `assignment_id: Option<i32>`, and nothing in this crate resolves an arbitrary assignment id
-//! back to a full `Assignment` (`JobList` only maps *job* ids to `Assignment`s).
-//! `AssignmentOrderComparator`/`AssignmentRankComparator` already treat a `None` assignment as an
+//! `labor_structure_id: Option<i32>`, and nothing in this crate resolves an arbitrary labor structure id
+//! back to a full `LaborStructure` (`JobList` only maps *job* ids to `LaborStructure`s).
+//! `LaborStructureOrderComparator`/`LaborStructureRankComparator` already treat a `None` labor structure as an
 //! automatic tie (see their own files), so this only silently skips those two tie-breakers —
-//! every other `JcSortOrderType` variant is unaffected. Flagging as a real divergence: revisit if
-//! an assignment-id-to-`Assignment` lookup gets built for another caller.
+//! every other `JobSortOrderType` variant is unaffected. Flagging as a real divergence: revisit if
+//! a labor structure-id-to-`LaborStructure` lookup gets built for another caller.
 //!
 //! `compareJobScheduleOrders` panics (via `.expect`) if either employee has no
 //! `EmployeeJobStatus` for the shift's job/date — same as Java's unchecked NPE. Every real call
@@ -23,7 +23,7 @@
 
 use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::process::comparators::seniority_comparator_factory::SeniorityComparatorFactory;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::planned_shift::PlannedShift;
 use std::cmp::Ordering;
 
@@ -35,7 +35,7 @@ impl VariableChecker {
     /// `isEmployeeBetter(PlannedShift, EmployeeData, EmployeeData)`.
     pub fn is_employee_better(
         &self,
-        job: &Assignment,
+        job: &LaborStructure,
         planned_shift: &PlannedShift,
         employee_to_check: &EmployeeData,
         current_best_employee: &EmployeeData,
@@ -83,7 +83,7 @@ impl VariableChecker {
 
     fn compare_employees(
         &self,
-        job: &Assignment,
+        job: &LaborStructure,
         _planned_shift: &PlannedShift,
         employee_data1: &EmployeeData,
         employee_data2: &EmployeeData,
@@ -122,8 +122,8 @@ mod tests {
     use crate::entity::work_class::WorkClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    fn job() -> Assignment {
-        Assignment::new(
+    fn job() -> LaborStructure {
+        LaborStructure::new(
             500,
             "job",
             false,

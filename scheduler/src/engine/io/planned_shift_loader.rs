@@ -84,8 +84,8 @@ mod tests {
     use super::*;
     use crate::engine::io::ports::{OriginalProjectedHoursResult, PlannedShiftQueryPort};
     use crate::engine::model::job_data::JobData;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::planned_shift::PlannedShift;
     use joda_rs::{LocalDate, LocalDateTime};
 
@@ -114,8 +114,8 @@ mod tests {
         }
     }
 
-    fn job(id: i32) -> Assignment {
-        Assignment::new(
+    fn job(id: i32) -> LaborStructure {
+        LaborStructure::new(
             id,
             format!("Job {id}"),
             false,
@@ -123,7 +123,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         )

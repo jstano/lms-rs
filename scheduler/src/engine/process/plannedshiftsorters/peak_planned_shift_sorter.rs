@@ -47,14 +47,14 @@ impl PlannedShiftSorter for PeakPlannedShiftSorter {
 mod tests {
     use super::*;
     use crate::engine::model::job_data::JobData;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::planned_shift::PlannedShift;
     use crate::entity::property::Property;
     use date_range_rs::DateRange;
     use joda_rs::LocalDateTime;
 
-    fn job() -> Assignment {
-        Assignment::new(
+    fn job() -> LaborStructure {
+        LaborStructure::new(
             1,
             "job",
             false,

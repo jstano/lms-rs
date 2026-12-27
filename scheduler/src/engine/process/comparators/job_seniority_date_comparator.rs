@@ -7,7 +7,7 @@
 
 use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::process::comparators::seniority_comparator::SeniorityComparator;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::employee::Employee;
 use joda_rs::LocalDate;
 use std::cmp::Ordering;
@@ -18,8 +18,8 @@ pub struct JobSeniorityDateComparator;
 impl SeniorityComparator for JobSeniorityDateComparator {
     fn compare(
         &self,
-        job: &Assignment,
-        _assignment: Option<&Assignment>,
+        job: &LaborStructure,
+        _labor_structure: Option<&LaborStructure>,
         shift_date: LocalDate,
         employee_data1: &EmployeeData,
         employee_data2: &EmployeeData,
@@ -44,15 +44,15 @@ impl SeniorityComparator for JobSeniorityDateComparator {
 impl JobSeniorityDateComparator {
     fn department_seniority_date(
         employee: &Employee,
-        job: &Assignment,
+        job: &LaborStructure,
         shift_date: LocalDate,
     ) -> Option<LocalDate> {
-        let department_id = job.parent_assignment_id();
+        let department_id = job.parent_labor_structure_id();
 
         let mut best_seniority_date: Option<LocalDate> = None;
 
         for status in employee.active_employee_job_statuses_for_date(shift_date) {
-            if status.job_parent_assignment_id() == department_id
+            if status.job_parent_labor_structure_id() == department_id
                 && best_seniority_date.is_none_or(|best| status.seniority_date().is_before(best))
             {
                 best_seniority_date = Some(status.seniority_date());

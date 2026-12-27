@@ -11,10 +11,10 @@
 //! `status` is a `with_*` builder field defaulting to empty, following `day_off_plan`'s precedent
 //! — most existing callers never set it. `day_off_plan`/`current_pattern_no` (`process/checkers/
 //! EmployeeDayOffRotationPlanChecker`) are `with_*` builder fields, following
-//! `entity::assignment::Assignment`'s pattern for the same reason.
+//! `entity::labor_structure::LaborStructure`'s pattern for the same reason.
 
 use crate::entity::day_off_plan::DayOffPlan;
-use crate::entity::employee_assignment::EmployeeAssignment;
+use crate::entity::employee_labor_structure::EmployeeLaborStructure;
 use crate::entity::employee_job_status::EmployeeJobStatus;
 use crate::entity::employee_status::EmployeeStatus;
 use crate::entity::employee_status_type::EmployeeStatusType;
@@ -34,7 +34,7 @@ pub struct Employee {
     min_hours_off: Option<f64>,
     min_days_off: Option<i32>,
     hire_date: Option<LocalDate>,
-    assignments: Vec<EmployeeAssignment>,
+    labor_structures: Vec<EmployeeLaborStructure>,
     employee_job_statuses: Vec<EmployeeJobStatus>,
     day_off_plan: Option<DayOffPlan>,
     current_pattern_no: i32,
@@ -52,7 +52,7 @@ impl Employee {
         min_hours_off: Option<f64>,
         min_days_off: Option<i32>,
         hire_date: Option<LocalDate>,
-        assignments: Vec<EmployeeAssignment>,
+        labor_structures: Vec<EmployeeLaborStructure>,
         employee_job_statuses: Vec<EmployeeJobStatus>,
     ) -> Self {
         Self {
@@ -64,7 +64,7 @@ impl Employee {
             min_hours_off,
             min_days_off,
             hire_date,
-            assignments,
+            labor_structures,
             employee_job_statuses,
             day_off_plan: None,
             current_pattern_no: 0,
@@ -112,7 +112,7 @@ impl Employee {
         self.work_class
     }
 
-    /// `getMinHoursOff()` — nullable override, see `Assignment::min_hours_off`.
+    /// `getMinHoursOff()` — nullable override, see `LaborStructure::min_hours_off`.
     pub fn min_hours_off(&self) -> Option<f64> {
         self.min_hours_off
     }
@@ -128,15 +128,15 @@ impl Employee {
     }
 
     /// `getAssignments()`.
-    pub fn assignments(&self) -> &[EmployeeAssignment] {
-        &self.assignments
+    pub fn labor_structures(&self) -> &[EmployeeLaborStructure] {
+        &self.labor_structures
     }
 
-    /// `getAssignment(int)` — first (only, by construction) standing for that assignment.
-    pub fn assignment(&self, assignment_id: i32) -> Option<&EmployeeAssignment> {
-        self.assignments
+    /// `getAssignment(int)` — first (only, by construction) standing for that labor structure.
+    pub fn labor_structure(&self, labor_structure_id: i32) -> Option<&EmployeeLaborStructure> {
+        self.labor_structures
             .iter()
-            .find(|a| a.assignment_id() == assignment_id)
+            .find(|a| a.labor_structure_id() == labor_structure_id)
     }
 
     /// `getEmployeeJobStatuses()` — every status on file, regardless of date.
@@ -238,11 +238,11 @@ impl Employee {
     }
 
     /// `getActiveAssignmentIDs()`.
-    pub fn active_assignment_ids(&self) -> Vec<i32> {
-        self.assignments
+    pub fn active_labor_structure_ids(&self) -> Vec<i32> {
+        self.labor_structures
             .iter()
             .filter(|a| a.is_active())
-            .map(|a| a.assignment_id())
+            .map(|a| a.labor_structure_id())
             .collect()
     }
 

@@ -7,12 +7,12 @@
 //! `storePreScheduleCheckOvertime` now resolves `ScheduleCalcDataSet.getOvertimeForDateRange`
 //! (a real calculation not yet ported — see that type's doc) through
 //! [`OvertimeForDateRangePort`], `CalculateDataSet` (Phase 2 step 6)'s first real caller.
-//! `getMinHoursOff`/`getMinDaysOff` now resolve their `Assignment` parent-chain walk through
-//! [`AssignmentPort`], the same shape as `workrules`'s `AssignmentPort` (see `engine::process::
+//! `getMinHoursOff`/`getMinDaysOff` now resolve their `LaborStructure` parent-chain walk through
+//! [`LaborStructurePort`], the same shape as `workrules`'s `LaborStructurePort` (see `engine::process::
 //! ports`'s doc).
 
 use crate::engine::model::weekly_available_hours::WeeklyAvailableHours;
-use crate::engine::process::ports::{AssignmentPort, OvertimeForDateRangePort};
+use crate::engine::process::ports::{LaborStructurePort, OvertimeForDateRangePort};
 use crate::entity::employee::Employee;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
@@ -142,42 +142,42 @@ impl EmployeeData {
     }
 
     /// `getMinHoursOff(Assignment)` — the employee's own override wins; otherwise walks
-    /// `assignment` up its parent chain looking for the first override, `0.0` if none exists
+    /// `labor_structure` up its parent chain looking for the first override, `0.0` if none exists
     /// anywhere in the chain.
-    pub fn min_hours_off(&self, assignment_id: i32, assignments: &dyn AssignmentPort) -> f64 {
+    pub fn min_hours_off(&self, labor_structure_id: i32, labor_structures: &dyn LaborStructurePort) -> f64 {
         if let Some(hours) = self.employee.min_hours_off() {
             return hours;
         }
 
-        let mut current_id = Some(assignment_id);
+        let mut current_id = Some(labor_structure_id);
         while let Some(id) = current_id {
-            let Some(assignment) = assignments.find_by_id(id) else {
+            let Some(labor_structure) = labor_structures.find_by_id(id) else {
                 break;
             };
-            if let Some(hours) = assignment.min_hours_off() {
+            if let Some(hours) = labor_structure.min_hours_off() {
                 return hours;
             }
-            current_id = assignment.parent_assignment_id();
+            current_id = labor_structure.parent_labor_structure_id();
         }
 
         0.0
     }
 
     /// `getMinDaysOff(Assignment)` — same shape as [`min_hours_off`](Self::min_hours_off).
-    pub fn min_days_off(&self, assignment_id: i32, assignments: &dyn AssignmentPort) -> i32 {
+    pub fn min_days_off(&self, labor_structure_id: i32, labor_structures: &dyn LaborStructurePort) -> i32 {
         if let Some(days) = self.employee.min_days_off() {
             return days;
         }
 
-        let mut current_id = Some(assignment_id);
+        let mut current_id = Some(labor_structure_id);
         while let Some(id) = current_id {
-            let Some(assignment) = assignments.find_by_id(id) else {
+            let Some(labor_structure) = labor_structures.find_by_id(id) else {
                 break;
             };
-            if let Some(days) = assignment.min_days_off() {
+            if let Some(days) = labor_structure.min_days_off() {
                 return days;
             }
-            current_id = assignment.parent_assignment_id();
+            current_id = labor_structure.parent_labor_structure_id();
         }
 
         0

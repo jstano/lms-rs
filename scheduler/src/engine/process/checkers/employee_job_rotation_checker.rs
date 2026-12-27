@@ -9,20 +9,20 @@ use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::checkers::abstract_can_work_checker::set_notes_for_employee;
 use crate::engine::process::checkers::can_work_checker::CanWorkChecker;
 use crate::engine::process::checkers::rotationplans::rotation_plan_checker_factory::RotationPlanCheckerFactory;
-use crate::engine::process::ports::AssignmentPort;
+use crate::engine::process::ports::LaborStructurePort;
 use crate::entity::employee_shift::EmployeeShift;
 
 /// `EmployeeJobRotationChecker`.
 pub struct EmployeeJobRotationChecker<'a> {
     rotation_plan_checker_factory: RotationPlanCheckerFactory,
-    assignments: &'a dyn AssignmentPort,
+    labor_structures: &'a dyn LaborStructurePort,
 }
 
 impl<'a> EmployeeJobRotationChecker<'a> {
-    pub fn new(assignments: &'a dyn AssignmentPort) -> Self {
+    pub fn new(labor_structures: &'a dyn LaborStructurePort) -> Self {
         Self {
             rotation_plan_checker_factory: RotationPlanCheckerFactory::new(),
-            assignments,
+            labor_structures,
         }
     }
 }
@@ -36,7 +36,7 @@ impl CanWorkChecker for EmployeeJobRotationChecker<'_> {
     ) -> bool {
         // `employeeShift.getJob().getJobRotationPlan()` — the job's own field, no chain walk.
         let Some(rotation_plan) = self
-            .assignments
+            .labor_structures
             .find_by_id(employee_shift.job_id())
             .and_then(|job| job.job_rotation_plan())
         else {

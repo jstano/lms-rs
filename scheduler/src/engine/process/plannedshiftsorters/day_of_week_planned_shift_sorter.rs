@@ -48,8 +48,8 @@ impl PlannedShiftSorter for DayOfWeekPlannedShiftSorter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::property::Property;
     use date_range_rs::DateRange;
     use joda_rs::{DayOfWeek, LocalDateTime};
@@ -79,7 +79,7 @@ mod tests {
         let property = Property::new(1, range);
         let model = ScheduleModel::new(property, range);
 
-        let job = Assignment::new(
+        let job = LaborStructure::new(
             1,
             "job",
             false,
@@ -87,7 +87,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             vec![DayOfWeek::Wednesday, DayOfWeek::Monday],
             None,
         );

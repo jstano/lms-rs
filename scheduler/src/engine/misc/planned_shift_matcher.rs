@@ -2,8 +2,8 @@
 //!
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/misc/
 //! PlannedShiftMatcher.java`. A unit struct, not a struct with an `EmployeeAssignmentChecker`
-//! field — `EmployeeAssignmentChecker::can_employee_work_assignment` is already a plain
-//! associated function (no `&self`), same as `PlannedShiftCreator`'s own `workable_assignment`
+//! field — `EmployeeLaborStructureChecker::can_employee_work_labor_structure` is already a plain
+//! associated function (no `&self`), same as `PlannedShiftCreator`'s own `workable_labor_structure`
 //! helper reuses it.
 //!
 //! `times_match` needs no custom equality work: `date_range_rs::DateTimeRange` already implements
@@ -12,7 +12,7 @@
 
 use crate::engine::model::job_data::JobData;
 use crate::engine::model::regular_schedule::RegularSchedule;
-use crate::engine::process::checkers::employee_assignment_checker::EmployeeAssignmentChecker;
+use crate::engine::process::checkers::employee_labor_structure_checker::EmployeeLaborStructureChecker;
 use crate::entity::employee::Employee;
 use crate::entity::planned_shift::PlannedShift;
 use joda_rs::LocalDate;
@@ -29,17 +29,17 @@ impl PlannedShiftMatcher {
         shift_date: LocalDate,
         job_data: &JobData,
     ) -> Option<PlannedShift> {
-        let regular_schedule_assignment_id =
-            Self::regular_schedule_assignment(regular_schedule, employee);
+        let regular_schedule_labor_structure_id =
+            Self::regular_schedule_labor_structure(regular_schedule, employee);
 
         for planned_shift in job_data.planned_shifts_for_date(shift_date) {
-            if let Some(regular_schedule_assignment_id) = regular_schedule_assignment_id {
-                if Self::assignments_match(regular_schedule_assignment_id, &planned_shift)
+            if let Some(regular_schedule_labor_structure_id) = regular_schedule_labor_structure_id {
+                if Self::labor_structures_match(regular_schedule_labor_structure_id, &planned_shift)
                     && Self::times_match(regular_schedule, &planned_shift, shift_date)
                 {
                     return Some(planned_shift);
                 }
-            } else if Self::employee_can_work_planned_assignment_and_times_match(
+            } else if Self::employee_can_work_planned_labor_structure_and_times_match(
                 regular_schedule,
                 employee,
                 &planned_shift,
@@ -53,36 +53,36 @@ impl PlannedShiftMatcher {
     }
 
     /// `getRegularScheduleAssignment(RegularSchedule)`.
-    fn regular_schedule_assignment(
+    fn regular_schedule_labor_structure(
         regular_schedule: &RegularSchedule,
         employee: &Employee,
     ) -> Option<i32> {
-        let assignment_id = regular_schedule.assignment_id();
+        let labor_structure_id = regular_schedule.labor_structure_id();
 
-        if EmployeeAssignmentChecker::can_employee_work_assignment(employee, assignment_id) {
-            assignment_id
+        if EmployeeLaborStructureChecker::can_employee_work_labor_structure(employee, labor_structure_id) {
+            labor_structure_id
         } else {
             None
         }
     }
 
-    fn employee_can_work_planned_assignment_and_times_match(
+    fn employee_can_work_planned_labor_structure_and_times_match(
         regular_schedule: &RegularSchedule,
         employee: &Employee,
         planned_shift: &PlannedShift,
         shift_date: LocalDate,
     ) -> bool {
-        EmployeeAssignmentChecker::can_employee_work_assignment(
+        EmployeeLaborStructureChecker::can_employee_work_labor_structure(
             employee,
-            planned_shift.assignment_id(),
+            planned_shift.labor_structure_id(),
         ) && Self::times_match(regular_schedule, planned_shift, shift_date)
     }
 
-    fn assignments_match(
-        regular_schedule_assignment_id: i32,
+    fn labor_structures_match(
+        regular_schedule_labor_structure_id: i32,
         planned_shift: &PlannedShift,
     ) -> bool {
-        planned_shift.assignment_id() == Some(regular_schedule_assignment_id)
+        planned_shift.labor_structure_id() == Some(regular_schedule_labor_structure_id)
     }
 
     fn times_match(
@@ -97,7 +97,7 @@ impl PlannedShiftMatcher {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entity::employee_assignment::EmployeeAssignment;
+    use crate::entity::employee_labor_structure::EmployeeLaborStructure;
     use crate::entity::employee_regular_period::EmployeeRegularPeriod;
     use crate::entity::employee_type::EmployeeType;
     use crate::entity::work_class::WorkClass;
@@ -107,7 +107,7 @@ mod tests {
         LocalDate::of(2024, 1, 1)
     }
 
-    fn employee(assignments: Vec<EmployeeAssignment>) -> Employee {
+    fn employee(labor_structures: Vec<EmployeeLaborStructure>) -> Employee {
         Employee::new(
             1,
             "Employee 1",
@@ -117,16 +117,16 @@ mod tests {
             None,
             None,
             None,
-            assignments,
+            labor_structures,
             Vec::new(),
         )
     }
 
-    fn regular_schedule(assignment_id: Option<i32>) -> RegularSchedule {
+    fn regular_schedule(labor_structure_id: Option<i32>) -> RegularSchedule {
         let period = EmployeeRegularPeriod::new(
             1,
             Some(1),
-            assignment_id,
+            labor_structure_id,
             DayOfWeek::Monday,
             LocalTime::of(9, 0, 0),
             LocalTime::of(17, 0, 0),
@@ -135,7 +135,7 @@ mod tests {
         RegularSchedule::new(1, &period)
     }
 
-    fn planned_shift(assignment_id: Option<i32>) -> PlannedShift {
+    fn planned_shift(labor_structure_id: Option<i32>) -> PlannedShift {
         PlannedShift::new(
             1,
             1,
@@ -145,12 +145,12 @@ mod tests {
             None,
         )
         .with_end_date_time(LocalDateTime::of(2024, 1, 1, 17, 0, 0))
-        .with_assignment_id(assignment_id)
+        .with_labor_structure_id(labor_structure_id)
     }
 
     #[test]
-    fn matches_a_planned_shift_by_the_regular_schedules_own_workable_assignment_and_time_range() {
-        let employee = employee(vec![EmployeeAssignment::new(10, 0, 0, true)]);
+    fn matches_a_planned_shift_by_the_regular_schedules_own_workable_labor_structure_and_time_range() {
+        let employee = employee(vec![EmployeeLaborStructure::new(10, 0, 0, true)]);
         let regular_schedule = regular_schedule(Some(10));
         let candidate = planned_shift(Some(10));
 
@@ -165,12 +165,12 @@ mod tests {
     }
 
     #[test]
-    fn falls_back_to_the_planned_shifts_own_assignment_when_the_employee_cannot_work_the_regular_schedules_assignment()
+    fn falls_back_to_the_planned_shifts_own_labor_structure_when_the_employee_cannot_work_the_regular_schedules_labor_structure()
      {
-        // Employee has no standing on assignment 10 at all, so `EmployeeAssignmentChecker`
+        // Employee has no standing on labor structure 10 at all, so `EmployeeAssignmentChecker`
         // rejects it — `getRegularScheduleAssignment` returns null, falling through to the
-        // "does the employee already work the planned shift's own assignment" branch.
-        let employee = employee(vec![EmployeeAssignment::new(20, 0, 0, true)]);
+        // "does the employee already work the planned shift's own labor structure" branch.
+        let employee = employee(vec![EmployeeLaborStructure::new(20, 0, 0, true)]);
         let regular_schedule = regular_schedule(Some(10));
         let candidate = planned_shift(Some(20));
 
@@ -185,8 +185,8 @@ mod tests {
     }
 
     #[test]
-    fn no_match_when_time_ranges_differ_even_though_assignments_match() {
-        let employee = employee(vec![EmployeeAssignment::new(10, 0, 0, true)]);
+    fn no_match_when_time_ranges_differ_even_though_labor_structures_match() {
+        let employee = employee(vec![EmployeeLaborStructure::new(10, 0, 0, true)]);
         let regular_schedule = regular_schedule(Some(10));
         let mismatched_time = PlannedShift::new(
             1,
@@ -197,7 +197,7 @@ mod tests {
             None,
         )
         .with_end_date_time(LocalDateTime::of(2024, 1, 1, 17, 0, 0))
-        .with_assignment_id(Some(10));
+        .with_labor_structure_id(Some(10));
 
         let matched = PlannedShiftMatcher.find_matching_planned_shift(
             &regular_schedule,
@@ -210,8 +210,8 @@ mod tests {
     }
 
     #[test]
-    fn no_match_when_the_candidates_assignment_is_none() {
-        let employee = employee(vec![EmployeeAssignment::new(10, 0, 0, true)]);
+    fn no_match_when_the_candidates_labor_structure_is_none() {
+        let employee = employee(vec![EmployeeLaborStructure::new(10, 0, 0, true)]);
         let regular_schedule = regular_schedule(Some(10));
         let candidate = planned_shift(None);
 
@@ -226,7 +226,7 @@ mod tests {
     }
 
     fn job_data_with(planned_shift: PlannedShift) -> JobData {
-        let mut job_data = JobData::new(crate::entity::assignment::Assignment::new(
+        let mut job_data = JobData::new(crate::entity::labor_structure::LaborStructure::new(
             1,
             "Job 1",
             false,
@@ -234,7 +234,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<crate::entity::assignment_sort_order::AssignmentSortOrder>::new(),
+            Vec::<crate::entity::labor_structure_sort_order::LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         ));

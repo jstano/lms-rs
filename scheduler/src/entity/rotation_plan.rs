@@ -5,7 +5,7 @@
 //! process/checkers/rotationplans::{RotationPlanCheckerFactory,RotationPlanUtils,
 //! DailyRotationPlanCheckerProcess,WeeklyRotationPlanCheckerProcess}` read.
 
-/// A job/assignment rotation rule. `RotationPlan`.
+/// A job/labor structure rotation rule. `RotationPlan`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RotationPlan {
     rotate_interval: i32,

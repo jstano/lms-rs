@@ -14,11 +14,11 @@ use crate::entity::rotation_plan::RotationPlan;
 use joda_rs::LocalDate;
 
 /// `WeeklyAssignmentRotationPlanChecker`.
-pub struct WeeklyAssignmentRotationPlanChecker {
+pub struct WeeklyLaborStructureRotationPlanChecker {
     factory: WeeklyRotationPlanCheckerFactory,
 }
 
-impl WeeklyAssignmentRotationPlanChecker {
+impl WeeklyLaborStructureRotationPlanChecker {
     pub fn new() -> Self {
         Self {
             factory: WeeklyRotationPlanCheckerFactory,
@@ -26,13 +26,13 @@ impl WeeklyAssignmentRotationPlanChecker {
     }
 }
 
-impl Default for WeeklyAssignmentRotationPlanChecker {
+impl Default for WeeklyLaborStructureRotationPlanChecker {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl RotationPlanChecker for WeeklyAssignmentRotationPlanChecker {
+impl RotationPlanChecker for WeeklyLaborStructureRotationPlanChecker {
     fn can_employee_work_shift(
         &self,
         employee_data: &EmployeeData,
@@ -47,16 +47,16 @@ impl RotationPlanChecker for WeeklyAssignmentRotationPlanChecker {
     }
 }
 
-impl WeeklyRotationPlanCheckerContext for WeeklyAssignmentRotationPlanChecker {
-    /// Same null-shortcut divergence as `DailyAssignmentRotationPlanChecker` — see its doc.
+impl WeeklyRotationPlanCheckerContext for WeeklyLaborStructureRotationPlanChecker {
+    /// Same null-shortcut divergence as `DailyLaborStructureRotationPlanChecker` — see its doc.
     fn has_matching_shift_on_date(
         &self,
         schedules: &Schedules,
         employee_shift: &EmployeeShift,
         date: LocalDate,
     ) -> bool {
-        match employee_shift.assignment_id() {
-            Some(assignment_id) => schedules.has_shift_with_assignment_on_date(assignment_id, date),
+        match employee_shift.labor_structure_id() {
+            Some(labor_structure_id) => schedules.has_shift_with_labor_structure_on_date(labor_structure_id, date),
             None => false,
         }
     }

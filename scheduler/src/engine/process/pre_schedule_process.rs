@@ -125,8 +125,8 @@ mod tests {
     use crate::engine::model::job_data::JobData;
     use crate::engine::model::job_list::JobList;
     use crate::engine::process::ports::OvertimeForDateRangePort;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::employee::Employee;
     use crate::entity::employee_shift::EmployeeShift;
     use crate::entity::employee_time_off::EmployeeTimeOff;
@@ -187,8 +187,8 @@ mod tests {
         }
     }
 
-    fn job(id: i32) -> Assignment {
-        Assignment::new(
+    fn job(id: i32) -> LaborStructure {
+        LaborStructure::new(
             id,
             format!("Job {id}"),
             false,
@@ -196,7 +196,7 @@ mod tests {
             None,
             None,
             false,
-            Vec::<AssignmentSortOrder>::new(),
+            Vec::<LaborStructureSortOrder>::new(),
             Vec::new(),
             None,
         )

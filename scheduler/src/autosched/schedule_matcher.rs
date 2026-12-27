@@ -42,7 +42,7 @@ fn create_employee_shift_from_planned_shift(
         planned_shift.shift_date(),
         planned_shift.start_date_time(),
         planned_shift.job_id(),
-        planned_shift.assignment_id(),
+        planned_shift.labor_structure_id(),
     )
     .with_end_date_time(planned_shift.end_date_time())
     .with_net_hours(planned_shift.duration())
@@ -72,7 +72,7 @@ pub struct ScheduleCheckerDeps<'a> {
     pub schedule_restriction_rules:
         &'a crate::engine::process::checkers::schedule_restriction_rule_checker::ScheduleRestrictionRules<'a>,
     pub certifications: &'a dyn crate::autosched::ports::CertificationPort,
-    pub assignments: &'a dyn crate::engine::process::ports::AssignmentPort,
+    pub labor_structures: &'a dyn crate::engine::process::ports::LaborStructurePort,
 }
 
 impl<'a> ScheduleMatcher<'a> {
@@ -125,7 +125,7 @@ impl<'a> ScheduleMatcher<'a> {
                 self.checker_deps.exceeds_hours_validator,
                 self.checker_deps.schedule_restriction_rules,
                 self.checker_deps.certifications,
-                self.checker_deps.assignments,
+                self.checker_deps.labor_structures,
             );
 
             let can_schedule = checker.can_schedule(&employee_shift, shift_overlap);
@@ -191,7 +191,7 @@ impl<'a> ScheduleMatcher<'a> {
         employee1: Option<&ScheduleCalcDataSet>,
         employee2: Option<&ScheduleCalcDataSet>,
     ) -> bool {
-        use crate::entity::jc_sort_order_type::JcSortOrderType;
+        use crate::entity::job_sort_order_type::JobSortOrderType;
 
         let (Some(employee1), Some(employee2)) = (employee1, employee2) else {
             return false;
@@ -201,7 +201,7 @@ impl<'a> ScheduleMatcher<'a> {
         };
         let Some(job) = self
             .checker_deps
-            .assignments
+            .labor_structures
             .find_by_id(planned_shift.job_id())
         else {
             return false;
@@ -218,7 +218,7 @@ impl<'a> ScheduleMatcher<'a> {
 
         for sort_order in job.sort_order() {
             match sort_order.sort_type() {
-                JcSortOrderType::EmployeeType => {
+                JobSortOrderType::EmployeeType => {
                     if emp1.employee_type() == emp2.employee_type() {
                         continue;
                     }
@@ -228,12 +228,12 @@ impl<'a> ScheduleMatcher<'a> {
                     let index2 = order.iter().position(|t| *t == emp2.employee_type());
                     return index1 < index2;
                 }
-                JcSortOrderType::HireDate => match (emp1.hire_date(), emp2.hire_date()) {
+                JobSortOrderType::HireDate => match (emp1.hire_date(), emp2.hire_date()) {
                     (Some(d1), Some(d2)) if d1.is_before(d2) => return true,
                     (Some(d1), Some(d2)) if d1.is_after(d2) => return false,
                     _ => continue,
                 },
-                JcSortOrderType::SkillDate => {
+                JobSortOrderType::SkillDate => {
                     let date1 = emp1
                         .employee_job_status(job.id(), planned_shift.shift_date())
                         .map(|s| s.seniority_date());
@@ -247,7 +247,7 @@ impl<'a> ScheduleMatcher<'a> {
                         _ => continue,
                     }
                 }
-                JcSortOrderType::SkillRank => {
+                JobSortOrderType::SkillRank => {
                     let rank1 = emp1
                         .employee_job_status(job.id(), planned_shift.shift_date())
                         .map(|s| s.rank())
@@ -265,16 +265,16 @@ impl<'a> ScheduleMatcher<'a> {
                     }
                     continue;
                 }
-                JcSortOrderType::AssignmentRank => {
-                    let Some(assignment_id) = planned_shift.assignment_id() else {
+                JobSortOrderType::LaborStructureRank => {
+                    let Some(labor_structure_id) = planned_shift.labor_structure_id() else {
                         continue;
                     };
 
-                    let assignment1 = emp1.assignment(assignment_id);
-                    let assignment2 = emp2.assignment(assignment_id);
+                    let labor_structure1 = emp1.labor_structure(labor_structure_id);
+                    let labor_structure2 = emp2.labor_structure(labor_structure_id);
 
-                    let rank1 = assignment1.map(|a| a.rank()).unwrap_or(i32::MAX);
-                    let rank2 = assignment2.map(|a| a.rank()).unwrap_or(i32::MAX);
+                    let rank1 = labor_structure1.map(|a| a.rank()).unwrap_or(i32::MAX);
+                    let rank2 = labor_structure2.map(|a| a.rank()).unwrap_or(i32::MAX);
 
                     if rank1 < rank2 {
                         return true;
@@ -283,8 +283,8 @@ impl<'a> ScheduleMatcher<'a> {
                         return false;
                     }
 
-                    let order1 = assignment1.map(|a| a.order_no()).unwrap_or(i32::MAX);
-                    let order2 = assignment2.map(|a| a.order_no()).unwrap_or(i32::MAX);
+                    let order1 = labor_structure1.map(|a| a.order_no()).unwrap_or(i32::MAX);
+                    let order2 = labor_structure2.map(|a| a.order_no()).unwrap_or(i32::MAX);
 
                     if order1 < order2 {
                         return true;
@@ -294,7 +294,7 @@ impl<'a> ScheduleMatcher<'a> {
                     }
                     continue;
                 }
-                JcSortOrderType::Fulltime => {
+                JobSortOrderType::Fulltime => {
                     let fulltime1 = emp1.work_class().is_fulltime();
                     let fulltime2 = emp2.work_class().is_fulltime();
 
@@ -306,12 +306,12 @@ impl<'a> ScheduleMatcher<'a> {
                     }
                     continue;
                 }
-                JcSortOrderType::Default => match emp1.name().cmp(emp2.name()) {
+                JobSortOrderType::Default => match emp1.name().cmp(emp2.name()) {
                     std::cmp::Ordering::Less => return true,
                     std::cmp::Ordering::Greater => return false,
                     std::cmp::Ordering::Equal => continue,
                 },
-                JcSortOrderType::AssignmentOrder => continue,
+                JobSortOrderType::LaborStructureOrder => continue,
             }
         }
 
@@ -351,17 +351,17 @@ mod tests {
     use crate::engine::process::checkers::schedule_restriction_rule_checker::{
         ScheduleRestrictionRules, ScheduleRestrictionRulesPort,
     };
-    use crate::engine::process::ports::AssignmentPort;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_sort_order::AssignmentSortOrder;
+    use crate::engine::process::ports::LaborStructurePort;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
     use crate::entity::employee::Employee;
-    use crate::entity::employee_assignment::EmployeeAssignment;
+    use crate::entity::employee_labor_structure::EmployeeLaborStructure;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_shift::EmployeeShift;
     use crate::entity::employee_shift_error::EmployeeShiftError;
     use crate::entity::employee_time_off::EmployeeTimeOff;
     use crate::entity::employee_type::EmployeeType;
-    use crate::entity::jc_sort_order_type::JcSortOrderType;
+    use crate::entity::job_sort_order_type::JobSortOrderType;
     use crate::entity::work_class::WorkClass;
     use date_range_rs::DateRange;
     use joda_rs::LocalTime;
@@ -415,11 +415,11 @@ mod tests {
         fn calculate_schedule_calc_data_set(&self, _data_set: &mut ScheduleCalcDataSet) {}
     }
 
-    struct FakeAssignments {
-        by_id: HashMap<i32, Assignment>,
+    struct FakeLaborStructures {
+        by_id: HashMap<i32, LaborStructure>,
     }
-    impl AssignmentPort for FakeAssignments {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for FakeLaborStructures {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             self.by_id.get(&id).cloned()
         }
     }
@@ -465,7 +465,7 @@ mod tests {
     }
 
     /// A more configurable employee for the `is_better_match` sort-order tests below — each one
-    /// varies exactly one of hire date / seniority date / rank / fulltime / assignments, holding
+    /// varies exactly one of hire date / seniority date / rank / fulltime / labor structures, holding
     /// everything else (active status, one job status for `job_id`) constant.
     #[allow(clippy::too_many_arguments)]
     fn employee_with(
@@ -477,7 +477,7 @@ mod tests {
         seniority_date: LocalDate,
         rank: i32,
         fulltime: bool,
-        employee_assignments: Vec<EmployeeAssignment>,
+        employee_labor_structures: Vec<EmployeeLaborStructure>,
     ) -> Employee {
         Employee::new(
             id,
@@ -488,7 +488,7 @@ mod tests {
             None,
             None,
             hire_date,
-            employee_assignments,
+            employee_labor_structures,
             vec![EmployeeJobStatus::new(
                 job_id,
                 None,
@@ -520,7 +520,7 @@ mod tests {
         exceeds: &'a ExceedsAvailableHoursConflictValidator<'a>,
         restrictions: &'a ScheduleRestrictionRules<'a>,
         certifications: &'a FakeCertifications,
-        assignments: &'a FakeAssignments,
+        labor_structures: &'a FakeLaborStructures,
     ) -> ScheduleMatcher<'a> {
         ScheduleMatcher::new(
             None,
@@ -529,13 +529,13 @@ mod tests {
                 exceeds_hours_validator: exceeds,
                 schedule_restriction_rules: restrictions,
                 certifications,
-                assignments,
+                labor_structures,
             },
         )
     }
 
-    fn job_with_sort_order(job_id: i32, sort_order: Vec<AssignmentSortOrder>) -> Assignment {
-        Assignment::new(
+    fn job_with_sort_order(job_id: i32, sort_order: Vec<LaborStructureSortOrder>) -> LaborStructure {
+        LaborStructure::new(
             job_id,
             "Job",
             false,
@@ -553,10 +553,10 @@ mod tests {
     fn excludes_employees_without_an_active_job_status_for_the_shifts_job() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
                 job_id,
-                Assignment::new(
+                LaborStructure::new(
                     job_id,
                     "Job",
                     false,
@@ -585,7 +585,7 @@ mod tests {
                 exceeds_hours_validator: &exceeds,
                 schedule_restriction_rules: &restrictions,
                 certifications: &certifications,
-                assignments: &assignments,
+                labor_structures: &labor_structures,
             },
         );
 
@@ -617,7 +617,7 @@ mod tests {
     fn is_better_match_prefers_the_earlier_employee_type_in_the_sort_order() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let job = Assignment::new(
+        let job = LaborStructure::new(
             job_id,
             "Job",
             false,
@@ -625,11 +625,11 @@ mod tests {
             None,
             None,
             false,
-            vec![AssignmentSortOrder::new(JcSortOrderType::EmployeeType)],
+            vec![LaborStructureSortOrder::new(JobSortOrderType::EmployeeType)],
             Vec::new(),
             None,
         );
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(job_id, job)]),
         };
 
@@ -647,7 +647,7 @@ mod tests {
                 exceeds_hours_validator: &exceeds,
                 schedule_restriction_rules: &restrictions,
                 certifications: &certifications,
-                assignments: &assignments,
+                labor_structures: &labor_structures,
             },
         );
 
@@ -681,7 +681,7 @@ mod tests {
     fn eligible_employees_are_scheduled_and_ranked_then_the_added_shift_is_removed_afterward() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(job_id, job_with_sort_order(job_id, Vec::new()))]),
         };
         let current_user = FakeCurrentUser;
@@ -695,7 +695,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut dataset1 = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default())
@@ -726,7 +726,7 @@ mod tests {
     fn employees_with_overlapping_approved_time_off_are_excluded_unless_included() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(job_id, job_with_sort_order(job_id, Vec::new()))]),
         };
         let current_user = FakeCurrentUser;
@@ -740,7 +740,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let time_off = EmployeeTimeOff::new(
@@ -793,7 +793,7 @@ mod tests {
     fn balance_schedules_prefers_the_employee_scheduled_longer_ago_on_the_same_job() {
         let job_id = 1;
         let date = LocalDate::of(2024, 3, 1);
-        let job = Assignment::new(
+        let job = LaborStructure::new(
             job_id,
             "Job",
             true,
@@ -805,7 +805,7 @@ mod tests {
             Vec::new(),
             None,
         );
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(job_id, job)]),
         };
         let current_user = FakeCurrentUser;
@@ -819,7 +819,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut scheduled_long_ago = ScheduleCalcDataSet::new(
@@ -870,7 +870,7 @@ mod tests {
     fn is_better_match_returns_false_when_either_dataset_or_employee_is_missing() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(job_id, job_with_sort_order(job_id, Vec::new()))]),
         };
         let current_user = FakeCurrentUser;
@@ -884,7 +884,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut with_employee =
@@ -903,7 +903,7 @@ mod tests {
     fn is_better_match_returns_false_when_the_job_is_not_found() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::new(),
         };
         let current_user = FakeCurrentUser;
@@ -917,7 +917,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut employee1 = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
@@ -936,12 +936,12 @@ mod tests {
     fn is_better_match_hire_date_prefers_the_earlier_hire_date() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
                 job_id,
                 job_with_sort_order(
                     job_id,
-                    vec![AssignmentSortOrder::new(JcSortOrderType::HireDate)],
+                    vec![LaborStructureSortOrder::new(JobSortOrderType::HireDate)],
                 ),
             )]),
         };
@@ -956,7 +956,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut earlier = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
@@ -993,12 +993,12 @@ mod tests {
     fn is_better_match_skill_date_prefers_the_earlier_seniority_date() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
                 job_id,
                 job_with_sort_order(
                     job_id,
-                    vec![AssignmentSortOrder::new(JcSortOrderType::SkillDate)],
+                    vec![LaborStructureSortOrder::new(JobSortOrderType::SkillDate)],
                 ),
             )]),
         };
@@ -1013,7 +1013,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut senior = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
@@ -1050,12 +1050,12 @@ mod tests {
     fn is_better_match_skill_rank_prefers_the_lower_rank() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
                 job_id,
                 job_with_sort_order(
                     job_id,
-                    vec![AssignmentSortOrder::new(JcSortOrderType::SkillRank)],
+                    vec![LaborStructureSortOrder::new(JobSortOrderType::SkillRank)],
                 ),
             )]),
         };
@@ -1070,7 +1070,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut top_rank = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
@@ -1104,16 +1104,16 @@ mod tests {
     }
 
     #[test]
-    fn is_better_match_assignment_rank_prefers_the_lower_rank() {
+    fn is_better_match_labor_structure_rank_prefers_the_lower_rank() {
         let job_id = 1;
-        let assignment_id = 5;
+        let labor_structure_id = 5;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
                 job_id,
                 job_with_sort_order(
                     job_id,
-                    vec![AssignmentSortOrder::new(JcSortOrderType::AssignmentRank)],
+                    vec![LaborStructureSortOrder::new(JobSortOrderType::LaborStructureRank)],
                 ),
             )]),
         };
@@ -1128,7 +1128,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut top_rank = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
@@ -1141,7 +1141,7 @@ mod tests {
             date,
             0,
             true,
-            vec![EmployeeAssignment::new(assignment_id, 1, 1, true)],
+            vec![EmployeeLaborStructure::new(labor_structure_id, 1, 1, true)],
         ));
         let mut low_rank = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
         low_rank.set_employee(employee_with(
@@ -1153,25 +1153,25 @@ mod tests {
             date,
             0,
             true,
-            vec![EmployeeAssignment::new(assignment_id, 1, 5, true)],
+            vec![EmployeeLaborStructure::new(labor_structure_id, 1, 5, true)],
         ));
 
-        let shift = planned_shift(job_id, date).with_assignment_id(Some(assignment_id));
+        let shift = planned_shift(job_id, date).with_labor_structure_id(Some(labor_structure_id));
         assert!(matcher.is_better_match(&shift, Some(&top_rank), Some(&low_rank)));
         assert!(!matcher.is_better_match(&shift, Some(&low_rank), Some(&top_rank)));
     }
 
     #[test]
-    fn is_better_match_assignment_rank_falls_back_to_order_no_when_ranks_are_equal() {
+    fn is_better_match_labor_structure_rank_falls_back_to_order_no_when_ranks_are_equal() {
         let job_id = 1;
-        let assignment_id = 5;
+        let labor_structure_id = 5;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
                 job_id,
                 job_with_sort_order(
                     job_id,
-                    vec![AssignmentSortOrder::new(JcSortOrderType::AssignmentRank)],
+                    vec![LaborStructureSortOrder::new(JobSortOrderType::LaborStructureRank)],
                 ),
             )]),
         };
@@ -1186,7 +1186,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut top_order = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
@@ -1199,7 +1199,7 @@ mod tests {
             date,
             0,
             true,
-            vec![EmployeeAssignment::new(assignment_id, 1, 2, true)],
+            vec![EmployeeLaborStructure::new(labor_structure_id, 1, 2, true)],
         ));
         let mut low_order = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
         low_order.set_employee(employee_with(
@@ -1211,10 +1211,10 @@ mod tests {
             date,
             0,
             true,
-            vec![EmployeeAssignment::new(assignment_id, 5, 2, true)],
+            vec![EmployeeLaborStructure::new(labor_structure_id, 5, 2, true)],
         ));
 
-        let shift = planned_shift(job_id, date).with_assignment_id(Some(assignment_id));
+        let shift = planned_shift(job_id, date).with_labor_structure_id(Some(labor_structure_id));
         assert!(matcher.is_better_match(&shift, Some(&top_order), Some(&low_order)));
         assert!(!matcher.is_better_match(&shift, Some(&low_order), Some(&top_order)));
     }
@@ -1223,12 +1223,12 @@ mod tests {
     fn is_better_match_fulltime_prefers_fulltime_employees() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
                 job_id,
                 job_with_sort_order(
                     job_id,
-                    vec![AssignmentSortOrder::new(JcSortOrderType::Fulltime)],
+                    vec![LaborStructureSortOrder::new(JobSortOrderType::Fulltime)],
                 ),
             )]),
         };
@@ -1243,7 +1243,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut fulltime = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
@@ -1280,12 +1280,12 @@ mod tests {
     fn is_better_match_default_orders_by_name() {
         let job_id = 1;
         let date = LocalDate::of(2024, 1, 1);
-        let assignments = FakeAssignments {
+        let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
                 job_id,
                 job_with_sort_order(
                     job_id,
-                    vec![AssignmentSortOrder::new(JcSortOrderType::Default)],
+                    vec![LaborStructureSortOrder::new(JobSortOrderType::Default)],
                 ),
             )]),
         };
@@ -1300,7 +1300,7 @@ mod tests {
             &exceeds,
             &restrictions,
             &certifications,
-            &assignments,
+            &labor_structures,
         );
 
         let mut alice = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());

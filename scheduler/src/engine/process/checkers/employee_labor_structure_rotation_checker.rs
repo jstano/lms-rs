@@ -9,62 +9,62 @@ use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::checkers::abstract_can_work_checker::set_notes_for_employee;
 use crate::engine::process::checkers::can_work_checker::CanWorkChecker;
 use crate::engine::process::checkers::rotationplans::rotation_plan_checker_factory::RotationPlanCheckerFactory;
-use crate::engine::process::ports::AssignmentPort;
+use crate::engine::process::ports::LaborStructurePort;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::rotation_plan::RotationPlan;
 
 /// `EmployeeAssignmentRotationChecker`.
-pub struct EmployeeAssignmentRotationChecker<'a> {
+pub struct EmployeeLaborStructureRotationChecker<'a> {
     rotation_plan_checker_factory: RotationPlanCheckerFactory,
-    assignments: &'a dyn AssignmentPort,
+    labor_structures: &'a dyn LaborStructurePort,
 }
 
-impl<'a> EmployeeAssignmentRotationChecker<'a> {
-    pub fn new(assignments: &'a dyn AssignmentPort) -> Self {
+impl<'a> EmployeeLaborStructureRotationChecker<'a> {
+    pub fn new(labor_structures: &'a dyn LaborStructurePort) -> Self {
         Self {
             rotation_plan_checker_factory: RotationPlanCheckerFactory::new(),
-            assignments,
+            labor_structures,
         }
     }
 
-    /// Walks `assignment_id` up its parent chain for the first `RotationPlan` set anywhere,
+    /// Walks `labor_structure_id` up its parent chain for the first `RotationPlan` set anywhere,
     /// `getRotationPlan()` — not `getJobRotationPlan()`, see `EmployeeJobRotationChecker`.
-    fn rotation_plan(&self, assignment_id: Option<i32>) -> Option<RotationPlan> {
-        let mut current_id = assignment_id;
+    fn rotation_plan(&self, labor_structure_id: Option<i32>) -> Option<RotationPlan> {
+        let mut current_id = labor_structure_id;
 
         while let Some(id) = current_id {
-            let assignment = self.assignments.find_by_id(id)?;
-            if let Some(rotation_plan) = assignment.rotation_plan() {
+            let labor_structure = self.labor_structures.find_by_id(id)?;
+            if let Some(rotation_plan) = labor_structure.rotation_plan() {
                 return Some(rotation_plan);
             }
-            current_id = assignment.parent_assignment_id();
+            current_id = labor_structure.parent_labor_structure_id();
         }
 
         None
     }
 }
 
-impl CanWorkChecker for EmployeeAssignmentRotationChecker<'_> {
+impl CanWorkChecker for EmployeeLaborStructureRotationChecker<'_> {
     fn can_employee_work_shift(
         &self,
         schedule_model: &mut ScheduleModel,
         employee_data: &mut EmployeeData,
         employee_shift: &EmployeeShift,
     ) -> bool {
-        let Some(rotation_plan) = self.rotation_plan(employee_shift.assignment_id()) else {
+        let Some(rotation_plan) = self.rotation_plan(employee_shift.labor_structure_id()) else {
             return true;
         };
 
         let can_work = self
             .rotation_plan_checker_factory
-            .assignment_rotation_plan_checker(rotation_plan)
+            .labor_structure_rotation_plan_checker(rotation_plan)
             .can_employee_work_shift(employee_data, employee_shift, rotation_plan);
 
         if !can_work {
             set_notes_for_employee(
                 schedule_model,
                 employee_data.employee().id(),
-                "Planned shift conflicts with the assignment rotation plan rules",
+                "Planned shift conflicts with the job rotation plan rules",
             );
         }
 

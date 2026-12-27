@@ -149,7 +149,7 @@ impl ScheduleModel {
     /// callers that already hold a `&JobData` borrowed out of `self.job_list` don't hit a second
     /// borrow of `self` here (`JobScheduleLog` only ever needs the id, see its own doc).
     /// `getJobScheduleLog(Assignment)` is not ported — nothing ported resolves an arbitrary
-    /// assignment id back to a full `Assignment` (see `PARITY_AUDIT.md` finding 40).
+    /// labor structure id back to a full `LaborStructure` (see `PARITY_AUDIT.md` finding 40).
     pub fn job_schedule_log(&mut self, job_id: i32) -> &mut JobScheduleLog {
         self.job_schedule_logs
             .entry(job_id)
