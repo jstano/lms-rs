@@ -2,8 +2,7 @@
 //! EmployeeTypeComparator`.
 //!
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/process/comparators/
-//! EmployeeTypeComparator.java`. See `EmployeeType::sort_order`'s doc — the tie-break order
-//! itself is a placeholder pending the real Java enum.
+//! EmployeeTypeComparator.java`.
 
 use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::process::comparators::seniority_comparator::SeniorityComparator;

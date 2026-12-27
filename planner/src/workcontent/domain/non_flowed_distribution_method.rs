@@ -6,3 +6,11 @@ pub enum NonFlowedDistributionMethod {
     EVEN,
     VARYING
 }
+
+crate::coded::coded!(NonFlowedDistributionMethod {
+    BEGINNING => "B",
+    MIDDLE => "M",
+    END => "E",
+    EVEN => "V",
+    VARYING => "Y",
+});

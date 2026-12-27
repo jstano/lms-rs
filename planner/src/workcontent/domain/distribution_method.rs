@@ -18,3 +18,12 @@ pub enum DistributionMethod {
     /// Work covered jointly with another schedule, and so deducted here.
     ShareWith,
 }
+
+crate::coded::coded!(DistributionMethod {
+    Flowed => "F",
+    FillGaps => "G",
+    NonFlowed => "N",
+    Opening => "O",
+    Closing => "C",
+    ShareWith => "H",
+});

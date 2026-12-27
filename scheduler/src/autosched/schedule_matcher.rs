@@ -667,13 +667,13 @@ mod tests {
 
         assert!(matcher.is_better_match(
             &planned_shift(job_id, date),
-            Some(&regular_dataset),
             Some(&permanent_dataset),
+            Some(&regular_dataset),
         ));
         assert!(!matcher.is_better_match(
             &planned_shift(job_id, date),
-            Some(&permanent_dataset),
             Some(&regular_dataset),
+            Some(&permanent_dataset),
         ));
     }
 

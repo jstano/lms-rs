@@ -7,6 +7,7 @@ use crate::workcontent::domain::work_content::WorkContent;
 use crate::workcontent::generators::advanced::advanced::AdvancedWorkGenerator;
 use crate::workcontent::generators::basic::basic::BasicWorkGenerator;
 use crate::workcontent::generators::error::GenerationError;
+use crate::workcontent::generators::event_related::EventRelatedWorkGenerator;
 use crate::workcontent::generators::none::none::NoneWorkGenerator;
 use crate::workcontent::generators::salaried::salaried_work_generator::SalariedWorkGenerator;
 use std::any::Any;
@@ -84,6 +85,7 @@ pub fn create(standard_type: StandardType) -> Box<dyn WorkGenerator> {
         StandardType::BASIC => Box::new(BasicWorkGenerator::new()),
         StandardType::ADVANCED => Box::new(AdvancedWorkGenerator::new()),
         StandardType::SALARIED => Box::new(SalariedWorkGenerator::new()),
+        StandardType::EVENT_RELATED => Box::new(EventRelatedWorkGenerator),
     }
 }
 
@@ -129,6 +131,7 @@ mod tests {
     #[case(StandardType::BASIC, |g: &dyn Any| g.is::<BasicWorkGenerator>())]
     #[case(StandardType::ADVANCED, |g: &dyn Any| g.is::<AdvancedWorkGenerator>())]
     #[case(StandardType::SALARIED, |g: &dyn Any| g.is::<SalariedWorkGenerator>())]
+    #[case(StandardType::EVENT_RELATED, |g: &dyn Any| g.is::<EventRelatedWorkGenerator>())]
     fn create_should_return_the_correct_generator(
         #[case] standard_type: StandardType,
         #[case] type_check: fn(&dyn Any) -> bool,

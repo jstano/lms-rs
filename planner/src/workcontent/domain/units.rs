@@ -16,3 +16,14 @@ pub enum Units {
     /// here reports it as an error rather than inventing a formula.
     UnitsPerPerson,
 }
+
+crate::coded::coded!(Units {
+    Hours => "HR",
+    Minutes => "MN",
+    HoursPerUnit => "HU",
+    MinutesPerUnit => "MU",
+    UnitsPerHour => "UH",
+    UnitsPerMinute => "UM",
+    UnitsPerShift => "US",
+    UnitsPerPerson => "UP",
+});

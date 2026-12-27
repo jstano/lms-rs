@@ -3,3 +3,8 @@ pub enum SalaryMode {
     WEEKLY,
     MONTHLY
 }
+
+crate::coded::coded!(SalaryMode {
+    WEEKLY => "W",
+    MONTHLY => "M",
+});

@@ -5,3 +5,10 @@ pub enum PlanType {
     Original,
     Standard
 }
+
+crate::coded::coded!(PlanType {
+    Forecast => "F",
+    Generated => "G",
+    Original => "O",
+    Standard => "S",
+});

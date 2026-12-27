@@ -4,3 +4,9 @@ pub enum ShiftSource {
     Manual,
     Rule
 }
+
+crate::coded::coded!(ShiftSource {
+    Auto => "A",
+    Manual => "M",
+    Rule => "R",
+});

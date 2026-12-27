@@ -1,8 +1,4 @@
 //! Port of `com.unifocus.watson.common.enums.PlannedShiftSortingMethod`.
-//!
-//! Ground truth not read directly — only the four variants
-//! `PlannedShiftSorterFactory`'s comparator map uses are confirmed; the real Java enum may have
-//! more (unconfirmed, same caveat as `JcSortOrderType`).
 
 /// How a job's planned shifts are ordered before being offered for scheduling.
 /// `PlannedShiftSortingMethod`.
@@ -13,3 +9,10 @@ pub enum PlannedShiftSortingMethod {
     ModifiedPeak,
     Peak,
 }
+
+crate::coded::coded!(PlannedShiftSortingMethod {
+    ByDay => "DY",
+    Cascade => "CS",
+    ModifiedPeak => "MP",
+    Peak => "PK",
+});

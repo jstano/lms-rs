@@ -1079,7 +1079,7 @@
          <column name="id" type="uuid" required="true"/>
          <column name="labor_structure_id" type="uuid" required="true"/>
          <column name="order_no" type="int" required="true"/>
-         <column name="sort_order_code" type="enum" length="2" required="true" enumType="JCSortOrderType"/>
+         <column name="sort_order_code" type="enum" length="2" required="true" enumType="JobSortOrderType"/>
       </columns>
       <keys>
          <primary>
@@ -3296,4 +3296,481 @@
          <relation src="trade_to_employee_id" table="employee" column="id" type="setnull"/>
       </relations>
    </table>
+   <!-- ===== Enums ===== -->
+
+   <enum name="AccrualAppliedType">
+      <value name="EXP_WAIVED" code="W"/>
+      <value name="EXP_EARNING" code="E"/>
+      <value name="BALANCED" code="B"/>
+   </enum>
+
+   <enum name="AccrualFrequencyType">
+      <value name="DAILY" code="D"/>
+      <value name="PAY_PERIOD" code="P"/>
+   </enum>
+
+   <enum name="AlertType">
+      <value name="SEPARATOR" code="SEPARATOR"/>
+      <value name="APPROACHING_BREAK" code="APPROACHING_BREAK"/>
+      <value name="SHIFT_ERRORS" code="SHIFT_ERRORS"/>
+      <value name="UNAPPROVED_SHIFTS" code="UNAPPROVED_SHIFTS"/>
+      <value name="APPROACHING_OT" code="APPROACHING_OT"/>
+      <value name="NEGATIVE_BALANCE" code="NEGATIVE_BALANCE"/>
+      <value name="MAX_BALANCE" code="MAX_BALANCE"/>
+      <value name="CALLED_IN" code="CALLED_IN"/>
+      <value name="COMING_IN_SOON" code="COMING_IN_SOON"/>
+      <value name="PENDING_SHIFT_REQUESTS" code="PENDING_SHIFT_REQUESTS"/>
+      <value name="PENDING_TIMEOFF_REQUESTS" code="PENDING_TIMEOFF_REQUESTS"/>
+      <value name="PENDING_CALL_IN_REQUESTS" code="PENDING_CALL_IN_REQUESTS"/>
+      <value name="PENDING_AVAIL_REQUESTS" code="PENDING_AVAIL_REQUESTS"/>
+      <value name="CLOCKED_IN_COUNT" code="CLOCKED_IN_COUNT"/>
+      <value name="MISSING_PUNCH" code="MISSING_PUNCH"/>
+      <value name="LONG_SHIFT" code="LONG_SHIFT"/>
+      <value name="SHORT_SHIFT" code="SHORT_SHIFT"/>
+      <value name="ABSENT" code="ABSENT"/>
+      <value name="NOT_SCHEDULED" code="NOT_SCHEDULED"/>
+      <value name="EARLY_IN" code="EARLY_IN"/>
+      <value name="LATE_IN" code="LATE_IN"/>
+      <value name="EARLY_OUT" code="EARLY_OUT"/>
+      <value name="LATE_OUT" code="LATE_OUT"/>
+      <value name="NO_BREAK" code="NO_BREAK"/>
+      <value name="LONG_BREAK" code="LONG_BREAK"/>
+      <value name="SHORT_BREAK" code="SHORT_BREAK"/>
+      <value name="DAILY_HOURS" code="DAILY_HOURS"/>
+      <value name="WEEKLY_HOURS" code="WEEKLY_HOURS"/>
+      <value name="TIME_OF_DAY" code="TIME_OF_DAY"/>
+      <value name="DISPUTED_SHIFT_EDITS" code="DISPUTED_SHIFT_EDITS"/>
+      <value name="EXCESSIVE_OT" code="EXCESSIVE_OT"/>
+      <value name="PRE_SHIFT_SCREENING" code="PRE_SHIFT_SCREENING"/>
+   </enum>
+
+   <enum name="AuditType">
+      <value name="ADD" code="A"/>
+      <value name="DEL" code="D"/>
+      <value name="MOD" code="M"/>
+   </enum>
+
+   <enum name="BusinessDriverClassType">
+      <value name="AVAILABLE" code="A"/>
+      <value name="BUSINESS_DRIVER" code="K"/>
+   </enum>
+
+   <enum name="BusinessDriverModeType">
+      <value name="BUDGET" code="B"/>
+      <value name="LABOR" code="L"/>
+   </enum>
+
+   <enum name="BusinessDriverOperationType">
+      <value name="ADD" code="A"/>
+      <value name="SUBTRACT" code="S"/>
+      <value name="INDEPENDENT" code="I"/>
+   </enum>
+
+   <enum name="BusinessDriverStatType">
+      <value name="TREND_ADJ_EXP_SMOOTHING" code="T"/>
+      <value name="REGRESSION" code="R"/>
+   </enum>
+
+   <enum name="BusinessDriverType">
+      <value name="CALCULATED" code="C"/>
+      <value name="SEPARATE" code="E"/>
+      <value name="INPUT" code="I"/>
+      <value name="PERCENT_OF_BASE" code="P"/>
+      <value name="STATISTICAL" code="S"/>
+   </enum>
+
+   <enum name="DateRangeType">
+      <value name="WEEKLY" code="WK"/>
+      <value name="BI_WEEKLY" code="BW"/>
+      <value name="SEMI_MONTHLY" code="SM"/>
+      <value name="MONTHLY" code="MN"/>
+   </enum>
+
+   <enum name="DefaultNonFlowedDistributionMethodEnum">
+      <value name="BEGINNING" code="B"/>
+      <value name="MIDDLE" code="M"/>
+      <value name="END" code="E"/>
+      <value name="EVEN" code="V"/>
+   </enum>
+
+   <enum name="DistributionMethodEnum">
+      <value name="FLOWED" code="F"/>
+      <value name="FILL_GAPS" code="G"/>
+      <value name="NON_FLOWED" code="N"/>
+      <value name="OPENING" code="O"/>
+      <value name="CLOSING" code="C"/>
+      <value name="SHARE_WITH" code="H"/>
+   </enum>
+
+   <enum name="DurationTypeEnum">
+      <value name="FIXED" code="F"/>
+      <value name="VARIABLE" code="V"/>
+   </enum>
+
+   <enum name="EarningImportSource">
+      <value name="GUI" code="GUI"/>
+      <value name="SINGLE_PROPERTY" code="SINGLE_PROPERTY"/>
+   </enum>
+
+   <enum name="EarningSourceType">
+      <value name="AUTO" code="A"/>
+      <value name="MANUAL" code="M"/>
+      <value name="RULE" code="R"/>
+      <value name="TIPPOOL" code="T"/>
+      <value name="IMPORT" code="I"/>
+   </enum>
+
+   <enum name="EarningTypeType">
+      <value name="EARNING" code="E"/>
+      <value name="MEMO" code="M"/>
+      <value name="ACCRUAL" code="A"/>
+      <value name="REGULAR" code="R"/>
+      <value name="PREMIUM" code="P"/>
+   </enum>
+
+   <enum name="EmployeeAvailType">
+      <value name="AVAILABLE_TO_WORK" code="AV"/>
+      <value name="REQUIRED_OFF" code="RQ"/>
+      <value name="PREFERRED_OFF" code="PF"/>
+      <value name="ROTATED_OFF" code="RO"/>
+   </enum>
+
+   <enum name="EmployeeEventStatus">
+      <value name="PENDING" code="P"/>
+      <value name="EXCUSED" code="E"/>
+      <value name="EXECUTED" code="X"/>
+   </enum>
+
+   <enum name="EmployeeIDGeneratorType">
+      <value name="MANUAL" code="M"/>
+      <value name="SSN" code="S"/>
+      <value name="AUTO" code="A"/>
+   </enum>
+
+   <enum name="EmployeePayType">
+      <value name="HOURLY" code="H"/>
+      <value name="SALARIED_NON_EXEMPT" code="N"/>
+      <value name="PIECE" code="P"/>
+      <value name="SALARIED_EXEMPT" code="S"/>
+      <value name="CONTRACT" code="C"/>
+   </enum>
+
+   <enum name="EmployeePeriodType">
+      <value name="REGULAR" code="R"/>
+      <value name="CONSTANT" code="C"/>
+   </enum>
+
+   <enum name="EmployeePointStatus">
+      <value name="PENDING" code="P"/>
+      <value name="EXCUSED" code="E"/>
+      <value name="ACKNOWLEDGED" code="A"/>
+   </enum>
+
+   <enum name="EmployeeStatusType">
+      <value name="ACTIVE" code="A"/>
+      <value name="LEAVE_OF_ABSENCE" code="L"/>
+      <value name="REHIRE" code="R"/>
+      <value name="TERMINATED" code="T"/>
+      <value name="TRANSFERED" code="F"/>
+   </enum>
+
+   <enum name="EmployeeType">
+      <value name="PERMANENT" code="P"/>
+      <value name="REGULAR" code="R"/>
+      <value name="SALARIED" code="S"/>
+      <value name="SUPERVISOR" code="U"/>
+      <value name="VARIABLE" code="V"/>
+   </enum>
+
+   <enum name="FinancialYearType">
+      <value name="ANNUAL" code="A"/>
+      <value name="PERIOD_13" code="P"/>
+      <value name="QUARTERLY" code="Q"/>
+   </enum>
+
+   <enum name="FrequencyTypeEnum">
+      <value name="DAILY" code="D"/>
+      <value name="WEEKLY" code="W"/>
+      <value name="MONTHLY" code="M"/>
+   </enum>
+
+   <enum name="GenderType">
+      <value name="MALE" code="M"/>
+      <value name="FEMALE" code="F"/>
+   </enum>
+
+   <enum name="JobSortOrderType">
+      <value name="HIRE_DATE" code="HD"/>
+      <value name="SKILL_DATE" code="SD"/>
+      <value name="SKILL_RANK" code="SR"/>
+      <value name="DEFAULT" code="AL"/>
+      <value name="FULLTIME" code="FT"/>
+      <value name="LABOR_STRUCTURE_RANK" code="AR"/>
+      <value name="LABOR_STRUCTURE_ORDER" code="AO"/>
+      <value name="EMPLOYEE_TYPE" code="ET"/>
+   </enum>
+
+   <enum name="LabelSource">
+      <value name="MANUAL" code="M"/>
+      <value name="RULE" code="R"/>
+   </enum>
+
+   <enum name="MaritalStatusType">
+      <value name="MARRIED" code="M"/>
+      <value name="SINGLE" code="S"/>
+   </enum>
+
+   <enum name="MarketSegmentType">
+      <value name="CONTRACT" code="CN"/>
+      <value name="CASINO" code="CS"/>
+      <value name="GROUP" code="GR"/>
+      <value name="TRANSIENT" code="TR"/>
+      <value name="NON_REVENUE" code="NR"/>
+   </enum>
+
+   <enum name="MonthlyIntervalEnum">
+      <value name="DAY_N_OF_EVERY_MONTH" code="D"/>
+      <value name="NTH_DAY_OF_EVERY_N_MONTHS" code="N"/>
+   </enum>
+
+   <enum name="NonFlowedDistributionMethodEnum">
+      <value name="BEGINNING" code="B"/>
+      <value name="MIDDLE" code="M"/>
+      <value name="END" code="E"/>
+      <value name="EVEN" code="V"/>
+      <value name="VARYING" code="Y"/>
+   </enum>
+
+   <enum name="OccurrenceEnum">
+      <value name="DURING_SHIFT" code="S"/>
+      <value name="SINGLE_OCCURRENCE" code="O"/>
+      <value name="MULTIPLE_OCCURRENCES" code="M"/>
+   </enum>
+
+   <enum name="PayPeriodType">
+      <value name="WEEKLY" code="WK"/>
+      <value name="BI_WEEKLY" code="BW"/>
+      <value name="SEMI_MONTHLY" code="SM"/>
+      <value name="MONTHLY" code="MN"/>
+   </enum>
+
+   <enum name="PlanType">
+      <value name="FORECAST" code="F"/>
+      <value name="ORIGINAL" code="O"/>
+      <value name="STANDARD" code="S"/>
+      <value name="GENERATED" code="G"/>
+   </enum>
+
+   <enum name="PlannedShiftSortingMethod">
+      <value name="PEAK" code="PK"/>
+      <value name="MODIFIED_PEAK" code="MP"/>
+      <value name="BY_DAY" code="DY"/>
+      <value name="CASCADE" code="CS"/>
+   </enum>
+
+   <enum name="ProjectedHoursReductionMethod">
+      <value name="FLAT" code="FL"/>
+      <value name="PERCENT" code="PR"/>
+   </enum>
+
+   <enum name="PunchIDMethodType">
+      <value name="PROP_EMP_NO" code="empID"/>
+      <value name="PROP_BADGE_NO" code="badgeNo"/>
+      <value name="XP_EMP_NO" code="xpEmpID"/>
+      <value name="JOB_BADGE_NO" code="jobBadgeNo"/>
+   </enum>
+
+   <enum name="PunchSourceType">
+      <value name="AUTO" code="A"/>
+      <value name="CLOCK" code="C"/>
+      <value name="MANUAL" code="M"/>
+   </enum>
+
+   <enum name="PunchToScheduleMethod">
+      <value name="NONE" code="N"/>
+      <value name="HOME_JOB" code="H"/>
+      <value name="LOGICAL_HOME_JOB" code="LH"/>
+   </enum>
+
+   <enum name="PunchType">
+      <value name="IN" code="IN"/>
+      <value name="OUT" code="OUT"/>
+      <value name="BREAK" code="BREAK"/>
+      <value name="BACK" code="BACK"/>
+      <value name="GROSS" code="GRS"/>
+      <value name="PIECES" code="PCS"/>
+      <value name="TIPS" code="TIPS"/>
+      <value name="GROSS_TIPS" code="GTPS"/>
+      <value name="MEMO1" code="MEMO1"/>
+      <value name="MEMO2" code="MEMO2"/>
+      <value name="MEMO3" code="MEMO3"/>
+      <value name="MEMO4" code="MEMO4"/>
+      <value name="ON_SITE" code="ON_SITE"/>
+      <value name="OFF_SITE" code="OFF_SITE"/>
+      <value name="MEAL" code="MEAL"/>
+   </enum>
+
+   <enum name="RoundedType">
+      <value name="DOWN" code="D"/>
+      <value name="NONE" code="N"/>
+      <value name="UP" code="U"/>
+   </enum>
+
+   <enum name="RuleType">
+      <value name="EMPLOYEE_ALERT" code="EA"/>
+      <value name="SHIFT_DIFFERENTIAL" code="DF"/>
+      <value name="DAILY_DIFFERENTIAL" code="DD"/>
+      <value name="WEEKLY_DIFFERENTIAL" code="WD"/>
+      <value name="SHIFT_ADJUSTMENT" code="SA"/>
+      <value name="HOURS_DISTRIBUTION" code="HD"/>
+      <value name="REGULAR_RATE" code="RR"/>
+      <value name="OT_RATE" code="OR"/>
+      <value name="DT_RATE" code="DR"/>
+      <value name="HOLIDAY_ELIGIBILITY" code="HE"/>
+      <value name="RECONCILE_EMPLOYEE_POST_PROCESS" code="RE"/>
+      <value name="PUNCH_VALIDATION" code="PV"/>
+      <value name="EARNING_RATE" code="ER"/>
+      <value name="SHIFT_CORRECTION" code="SC"/>
+      <value name="SCHEDULE_LUNCH" code="SL"/>
+      <value name="PUNCH_ROUNDING" code="PR"/>
+      <value name="POST_CALC" code="PC"/>
+      <value name="EMPLOYEE_EVENT" code="EE"/>
+      <value name="EMPLOYEE_POINTS" code="EP"/>
+      <value name="BENEFIT_ACCRUAL" code="BA"/>
+      <value name="BENEFIT_EXPIRATION" code="BE"/>
+      <value name="TIME_OFF_EARNING" code="TE"/>
+      <value name="CLOSE_PAY_PERIOD" code="CP"/>
+      <value name="MEAL_PUNCH" code="MP"/>
+      <value name="POST_PUNCH" code="PP"/>
+      <value name="SCHEDULE_RESTRICTION" code="SR"/>
+      <value name="TIME_OFF_DISTRIBUTION" code="TD"/>
+      <value name="REGULAR_HOURS_DISTRIBUTION" code="RH"/>
+      <value name="SCHEDULE_LABEL" code="LB"/>
+      <value name="SCHEDULE_LABEL_ADDENDUM" code="LA"/>
+      <value name="SCHEDULE_CHANGE_VALIDATION" code="SV"/>
+      <value name="SHIFT_DIFF_OT" code="SD"/>
+   </enum>
+
+   <enum name="SalaryModeEnum">
+      <value name="MONTHLY" code="M"/>
+      <value name="WEEKLY" code="W"/>
+   </enum>
+
+   <enum name="ScheduleModeType">
+      <value name="MONTHLY" code="M"/>
+      <value name="WEEKLY" code="W"/>
+   </enum>
+
+   <enum name="ScheduleStateType">
+      <value name="OPEN" code="O"/>
+      <value name="ALLOW_EDITS" code="A"/>
+      <value name="CROSS_UTILIZE" code="X"/>
+      <value name="CLOSED" code="C"/>
+   </enum>
+
+   <enum name="SchedulingMethod">
+      <value name="BY_JOB_SCHEDULE_ORDER" code="1"/>
+      <value name="BY_SENIORITY" code="2"/>
+      <value name="BY_EMPLOYEE_SET" code="3"/>
+   </enum>
+
+   <enum name="ShiftSourceType">
+      <value name="AUTO" code="A"/>
+      <value name="MANUAL" code="M"/>
+      <value name="RULE" code="R"/>
+   </enum>
+
+   <enum name="ShiftType">
+      <value name="ACTUAL" code="A"/>
+      <value name="GENERATED" code="G"/>
+      <value name="SCHEDULE" code="S"/>
+   </enum>
+
+   <enum name="ShowInModuleType">
+      <value name="ALL" code="A"/>
+      <value name="BUDGET" code="B"/>
+      <value name="LABOR" code="L"/>
+   </enum>
+
+   <enum name="SpreadStandardTypeEnum">
+      <value name="FIXED" code="F"/>
+      <value name="DYNAMIC" code="D"/>
+   </enum>
+
+   <enum name="StandardTypeEnum">
+      <value name="NONE" code="N"/>
+      <value name="SHIFT_RELATED" code="H"/>
+      <value name="EVENT_RELATED" code="E"/>
+      <value name="BUSINESS_DRIVER_RELATED" code="K"/>
+      <value name="SALARIED" code="S"/>
+   </enum>
+
+   <enum name="StatusReasonType">
+      <value name="V" code="V"/>
+      <value name="I" code="I"/>
+      <value name="T" code="T"/>
+   </enum>
+
+   <enum name="TemperatureScaleType">
+      <value name="FAHRENHEIT" code="F"/>
+      <value name="CELSIUS" code="C"/>
+   </enum>
+
+   <enum name="TimeOffStatusType">
+      <value name="PENDING" code="P"/>
+      <value name="APPROVED" code="A"/>
+      <value name="DENIED" code="D"/>
+      <value name="CANCELLED" code="C"/>
+      <value name="ALL" code="L"/>
+   </enum>
+
+   <enum name="TippedType">
+      <value name="YES" code="Y"/>
+      <value name="NO" code="N"/>
+      <value name="INDIRECT" code="I"/>
+   </enum>
+
+   <enum name="UOMType">
+      <value name="HOURS" code="H"/>
+      <value name="DOLLARS" code="D"/>
+      <value name="UNITS" code="U"/>
+      <value name="HOURS_DOLLARS" code="C"/>
+      <value name="DAYS" code="Y"/>
+      <value name="HOURS_RATE" code="R"/>
+   </enum>
+
+   <enum name="UnitsEnum">
+      <value name="HOURS" code="HR"/>
+      <value name="MINUTES" code="MN"/>
+      <value name="HOURS_PER_UNIT" code="HU"/>
+      <value name="MINUTES_PER_UNIT" code="MU"/>
+      <value name="UNITS_PER_HOUR" code="UH"/>
+      <value name="UNITS_PER_MINUTE" code="UM"/>
+      <value name="UNITS_PER_SHIFT" code="US"/>
+      <value name="UNITS_PER_PERSON" code="UP"/>
+   </enum>
+
+   <enum name="ValueTypeEnum">
+      <value name="FORECAST" code="F"/>
+      <value name="ACTUALS" code="A"/>
+   </enum>
+
+   <enum name="WorkContentType">
+      <value name="EVENT_RELATED" code="E"/>
+      <value name="NON_EVENT_RELATED" code="N"/>
+      <value name="MULTI_EVENT_RELATED" code="M"/>
+      <value name="EVENT_SETUP" code="U"/>
+      <value name="EVENT_TEAR_DOWN" code="D"/>
+      <value name="MANUAL_TASK" code="A"/>
+   </enum>
+
+   <enum name="WorkTypeEnum">
+      <value name="DAILY" code="D"/>
+      <value name="WEEKLY" code="W"/>
+      <value name="VARIABLE" code="V"/>
+      <value name="RECURRING_TASK" code="R"/>
+      <value name="STAFF" code="S"/>
+      <value name="SHARE_WITH" code="H"/>
+      <value name="TASK" code="T"/>
+   </enum>
 </database>

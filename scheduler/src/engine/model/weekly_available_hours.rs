@@ -88,7 +88,9 @@ impl WeeklyAvailableHours {
                     hours_available,
                 )
             }
-            EmployeeType::Other => Self::available_hours_for_variable_employees(
+            EmployeeType::Salaried
+            | EmployeeType::Supervisor
+            | EmployeeType::Variable => Self::available_hours_for_variable_employees(
                 hours_available,
                 job_balance_factor,
                 job_balance_level,

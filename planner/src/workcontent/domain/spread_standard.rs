@@ -18,6 +18,11 @@ pub enum SpreadStandardType {
     Dynamic,
 }
 
+crate::coded::coded!(SpreadStandardType {
+    Fixed => "F",
+    Dynamic => "D",
+});
+
 /// A standard that spreads work along a pre-set intraday shape rather than
 /// deriving one from a volume curve.
 ///

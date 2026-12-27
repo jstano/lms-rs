@@ -19,6 +19,12 @@ pub enum FrequencyType {
     Monthly,
 }
 
+crate::coded::coded!(FrequencyType {
+    Daily => "D",
+    Weekly => "W",
+    Monthly => "M",
+});
+
 /// Which way a monthly recurrence picks its day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MonthlyIntervalType {
@@ -28,12 +34,22 @@ pub enum MonthlyIntervalType {
     NthDayOfEveryNMonths,
 }
 
+crate::coded::coded!(MonthlyIntervalType {
+    DayNOfEveryMonth => "D",
+    NthDayOfEveryNMonths => "N",
+});
+
 /// Whether a task always takes the same time or scales with volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DurationType {
     Fixed,
     Variable,
 }
+
+crate::coded::coded!(DurationType {
+    Fixed => "F",
+    Variable => "V",
+});
 
 /// A task that recurs on a schedule, adding work to whichever shift it falls in.
 pub struct RecurringTaskStandard {

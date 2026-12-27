@@ -12,3 +12,13 @@ pub enum WorkType {
     Task,
     ShareWith,
 }
+
+crate::coded::coded!(WorkType {
+    Daily => "D",
+    Weekly => "W",
+    Variable => "V",
+    Staff => "S",
+    RecurringTask => "R",
+    Task => "T",
+    ShareWith => "H",
+});

@@ -105,8 +105,8 @@ Add a table or column only when the Rust code needs it; otherwise drop the colum
 it. The lists below are candidates to check against that rule, not a list to copy in full.
 
 ### 2a. Enum definitions
-- [ ] Add a definition for every `enumType` referenced in `schema.xml` (it defines none today)
-- [ ] Check Rust enum variants and codes against those definitions
+- [x] Add a definition for every `enumType` referenced in `schema.xml` (it defines none today)
+- [x] Check Rust enum variants and codes against those definitions
 
 ### 2b. Required foreign key targets
 - [x] `pay_group`
@@ -174,7 +174,7 @@ For each, design a table or mark it as not persisted.
 
 Build and test after each crate. Don't run `cargo fmt` over a crate with no `rustfmt.toml`.
 
-- [ ] `forecaster`: `Kbi*` to `BusinessDriver*` (types, traits, fields, modules)
+- [ ] `forecaster`: `Kbi*` to `BusinessDriver*` (types, traits, fields, modules). `StatKbiType` becomes `BusinessDriverStatType`; `KbiStatType` is a different concept and needs another name
 - [ ] `planner`: remove remaining "KBI" mentions outside Java references
 - [ ] `planner`: keep `Job` (it is the job level); check each `job_id` / `assignment_id` against the convention
 - [ ] `scheduler`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
@@ -222,6 +222,22 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: enum definitions (2a)
+
+- `schema.xml` defines all 62 enum types and validates against its XSD. Codes are unchanged from
+  legacy. `JCSortOrderType` is now `JobSortOrderType`; `KBI` and `ASSIGNMENT` value names are
+  renamed; `EarningImportSource` stores its value names.
+- Decided: where legacy and Java disagree, follow Java. Left out `RuleType` `ES`,
+  `EmployeeAvailType` `SA`/`SU` and `PunchIDMethodType` `xpBadgeNo`.
+- `planner` and `scheduler` persisted enums have `code` / `from_code` (`coded.rs`), tested
+  against `schema.xml`. `forecaster` and `workrules` codes were compared once and have no such test.
+- Fixed: `scheduler` `EmployeeType` had three placeholder variants in the wrong sort order.
+- `planner` `StandardType::EVENT_RELATED` added; generating it returns
+  `EventRelatedNotSupported`. The event-related generator is not ported.
+- Not changed: `forecaster` `KbiType` has no `SEPARATE` (a config-level value; the engine reads the
+  budget and labor types) and `MarketSegmentType` is a formula argument, as in Java.
+- Left: 2g foreign key check, 2h, 2i.
 
 ### 2026-12-23: missing tables added (2b to 2g)
 

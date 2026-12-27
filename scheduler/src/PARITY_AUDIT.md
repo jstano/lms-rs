@@ -106,10 +106,9 @@ covering 4 transcribed rows).
    `workrules` and `scheduler` do **not** share a crate dependency (per the plan's
    zero-cross-crate-dep decision), so `Assignment`/`Employee`/`EmployeeShift`/`Property` are
    independently re-stubbed here, narrower than `workrules`'s own slice of the same Java classes.
-   Two fields (`EmployeeType`'s variant list/sort order, `JcSortOrderType`'s variant list) are
-   **unconfirmed placeholders** — inferred from call sites, not from reading the real Java enums.
-   Read `com.unifocus.watson.common.enums.{EmployeeType,JCSortOrderType}` before this ships;
-   `EmployeeTypeComparator`'s sort order is currently a guess (see `entity/employee_type.rs`).
+   `EmployeeType` and `JcSortOrderType` started as placeholders inferred from call sites. Both now
+   match the Java enums, including `EmployeeType`'s sort order (Salaried, Permanent, Regular,
+   Supervisor, Variable).
 9. **Several `EmployeeData`/`WeeklyAvailableHours`/`RegularSchedule` methods take as parameters
    what Java reads off a live, mutable field.** `WeeklyAvailableHours` doesn't own its
    `EmployeeData`/`JobData` (Java captures them once at construction and reads them live on every

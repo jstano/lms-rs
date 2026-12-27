@@ -16,6 +16,9 @@ pub enum GenerationError {
     /// cannot yet account for.
     TaskStandardsNotSupported,
 
+    /// Event-related standards have no generator yet.
+    EventRelatedNotSupported,
+
     /// The `FillGaps` distribution method has no distributor yet.
     FillGapsNotImplemented,
 
@@ -38,6 +41,9 @@ impl fmt::Display for GenerationError {
         match self {
             Self::TaskStandardsNotSupported => {
                 write!(f, "task standards are not supported yet")
+            }
+            Self::EventRelatedNotSupported => {
+                write!(f, "event-related standards are not supported yet")
             }
             Self::FillGapsNotImplemented => {
                 write!(f, "the fill-gaps distribution method is not implemented yet")
