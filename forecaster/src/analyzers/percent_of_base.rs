@@ -7,28 +7,28 @@
 //! behind `PercentOfBaseLookupPort` per the usual narrow-port treatment.
 //!
 //! Java's `computing` recursion guard only ever matters for the budget-mode branch's recursive
-//! `baseKBI.computeValue(...)` call; since that branch collapses into `read_base_kbi_value` here
+//! `baseKBI.computeValue(...)` call; since that branch collapses into `read_base_business_driver_value` here
 //! (per the plan's "`LaborKBIReaderWriter` is the only concrete reader/writer" simplification),
 //! there is no recursion left at this layer to guard, so the flag is dropped rather than ported.
 
 use joda_rs::LocalDate;
 
 use crate::engine::ForecasterError;
-use crate::KbiId;
+use crate::BusinessDriverId;
 
-/// `KBIPercent.java` — one KBI's per-day-of-week percentages for a given period.
+/// `KBIPercent.java` — one business driver's per-day-of-week percentages for a given period.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct KbiPercent {
-    pub kbi_id: KbiId,
+pub struct BusinessDriverPercent {
+    pub business_driver_id: BusinessDriverId,
     pub period_no: i32,
     /// Index 0-6, matching `date.dayOfWeek() - 1` (Java `TDate.dayOfWeek()` returns 1-7 Sun-Sat).
     pub percents: [f64; 7],
 }
 
-impl KbiPercent {
-    pub fn new(kbi_id: KbiId, period_no: i32) -> Self {
-        KbiPercent {
-            kbi_id,
+impl BusinessDriverPercent {
+    pub fn new(business_driver_id: BusinessDriverId, period_no: i32) -> Self {
+        BusinessDriverPercent {
+            business_driver_id,
             period_no,
             percents: [0.0; 7],
         }
@@ -39,45 +39,45 @@ impl KbiPercent {
     }
 }
 
-/// See the module doc comment. `read_base_kbi_value` collapses Java's mode-conditional read: for
+/// See the module doc comment. `read_base_business_driver_value` collapses Java's mode-conditional read: for
 /// `LaborKBIReaderWriter`, override-value-else-plain-value; the non-Labor branch (recursive
 /// `baseKBI.computeValue(date, FORECASTED)`) isn't modeled separately since `LaborKBIReaderWriter`
 /// is the only concrete reader/writer this engine ever runs with, per `PLAN_FORECASTER.md`.
 pub trait PercentOfBaseLookupPort {
-    fn read_base_kbi_value(&self, base_kbi_id: KbiId, date: LocalDate) -> Result<Option<f64>, ForecasterError>;
+    fn read_base_business_driver_value(&self, base_business_driver_id: BusinessDriverId, date: LocalDate) -> Result<Option<f64>, ForecasterError>;
 }
 
-pub struct PercentOfBaseKbiAnalyzer;
+pub struct PercentOfBaseBusinessDriverAnalyzer;
 
-impl PercentOfBaseKbiAnalyzer {
+impl PercentOfBaseBusinessDriverAnalyzer {
     /// `computeValue(TDate date, int periodNo)`. `day_of_week` is 1-7 (Java `TDate.dayOfWeek()`
-    /// convention); `kbi_code`/`kbi_id`/`base_kbi_id` mirror the `KBIComputeException` context Java
+    /// convention); `business_driver_code`/`business_driver_id`/`base_business_driver_id` mirror the `KBIComputeException` context Java
     /// attaches at each throw site.
     #[allow(clippy::too_many_arguments)]
     pub fn compute_value(
         port: &dyn PercentOfBaseLookupPort,
-        kbi_code: &str,
-        kbi_id: KbiId,
-        base_kbi_id: Option<KbiId>,
-        percents: &KbiPercent,
+        business_driver_code: &str,
+        business_driver_id: BusinessDriverId,
+        base_business_driver_id: Option<BusinessDriverId>,
+        percents: &BusinessDriverPercent,
         day_of_week: i32,
         date: LocalDate,
     ) -> Result<f64, ForecasterError> {
-        let Some(base_kbi_id) = base_kbi_id else {
+        let Some(base_business_driver_id) = base_business_driver_id else {
             return Ok(0.0);
         };
 
-        if base_kbi_id == kbi_id {
-            return Err(ForecasterError::KbiCompute {
-                kbi_code: kbi_code.to_string(),
-                message: "The Base KBI cannot be the same as the Percent Of Base KBI itself.".to_string(),
+        if base_business_driver_id == business_driver_id {
+            return Err(ForecasterError::BusinessDriverCompute {
+                business_driver_code: business_driver_code.to_string(),
+                message: "The base business driver cannot be the same as the Percent Of base business driver itself.".to_string(),
             });
         }
 
         // `dayOfWeek() - 1` indexing into the 0-6 percents array.
         let day_of_week_percent = percents.percent((day_of_week - 1) as usize) / 100.0;
 
-        let day_value = port.read_base_kbi_value(base_kbi_id, date)?;
+        let day_value = port.read_base_business_driver_value(base_business_driver_id, date)?;
 
         Ok(match day_value {
             Some(v) => v * day_of_week_percent,
@@ -95,25 +95,25 @@ mod tests {
     }
 
     impl PercentOfBaseLookupPort for FakePort {
-        fn read_base_kbi_value(&self, _base_kbi_id: KbiId, _date: LocalDate) -> Result<Option<f64>, ForecasterError> {
+        fn read_base_business_driver_value(&self, _base_business_driver_id: BusinessDriverId, _date: LocalDate) -> Result<Option<f64>, ForecasterError> {
             Ok(self.value)
         }
     }
 
-    fn percents_with(day_index: usize, value: f64) -> KbiPercent {
-        let mut p = KbiPercent::new(KbiId(2), 1);
+    fn percents_with(day_index: usize, value: f64) -> BusinessDriverPercent {
+        let mut p = BusinessDriverPercent::new(BusinessDriverId(2), 1);
         p.percents[day_index] = value;
         p
     }
 
     #[test]
-    fn no_base_kbi_returns_zero() {
+    fn no_base_business_driver_returns_zero() {
         let port = FakePort { value: Some(100.0) };
         let percents = percents_with(0, 50.0);
-        let result = PercentOfBaseKbiAnalyzer::compute_value(
+        let result = PercentOfBaseBusinessDriverAnalyzer::compute_value(
             &port,
             "PCT",
-            KbiId(1),
+            BusinessDriverId(1),
             None,
             &percents,
             1,
@@ -124,19 +124,19 @@ mod tests {
     }
 
     #[test]
-    fn base_kbi_same_as_self_is_an_error() {
+    fn base_business_driver_same_as_self_is_an_error() {
         let port = FakePort { value: Some(100.0) };
         let percents = percents_with(0, 50.0);
-        let result = PercentOfBaseKbiAnalyzer::compute_value(
+        let result = PercentOfBaseBusinessDriverAnalyzer::compute_value(
             &port,
             "PCT",
-            KbiId(1),
-            Some(KbiId(1)),
+            BusinessDriverId(1),
+            Some(BusinessDriverId(1)),
             &percents,
             1,
             LocalDate::of(2026, 1, 4),
         );
-        assert!(matches!(result, Err(ForecasterError::KbiCompute { .. })));
+        assert!(matches!(result, Err(ForecasterError::BusinessDriverCompute { .. })));
     }
 
     #[test]
@@ -144,11 +144,11 @@ mod tests {
         let port = FakePort { value: Some(200.0) };
         // Sunday (dayOfWeek() == 1) -> index 0.
         let percents = percents_with(0, 50.0);
-        let result = PercentOfBaseKbiAnalyzer::compute_value(
+        let result = PercentOfBaseBusinessDriverAnalyzer::compute_value(
             &port,
             "PCT",
-            KbiId(1),
-            Some(KbiId(2)),
+            BusinessDriverId(1),
+            Some(BusinessDriverId(2)),
             &percents,
             1,
             LocalDate::of(2026, 1, 4),
@@ -161,11 +161,11 @@ mod tests {
     fn missing_base_value_yields_zero() {
         let port = FakePort { value: None };
         let percents = percents_with(0, 50.0);
-        let result = PercentOfBaseKbiAnalyzer::compute_value(
+        let result = PercentOfBaseBusinessDriverAnalyzer::compute_value(
             &port,
             "PCT",
-            KbiId(1),
-            Some(KbiId(2)),
+            BusinessDriverId(1),
+            Some(BusinessDriverId(2)),
             &percents,
             1,
             LocalDate::of(2026, 1, 4),

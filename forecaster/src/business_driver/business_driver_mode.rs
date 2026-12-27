@@ -2,23 +2,23 @@
 //! loads from. Stays relevant at the I/O boundary (Phase 3), not just a display enum.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum KbiMode {
+pub enum BusinessDriverMode {
     Budget,
     Labor,
 }
 
-impl KbiMode {
+impl BusinessDriverMode {
     pub fn code(self) -> &'static str {
         match self {
-            KbiMode::Budget => "B",
-            KbiMode::Labor => "L",
+            BusinessDriverMode::Budget => "B",
+            BusinessDriverMode::Labor => "L",
         }
     }
 
     pub fn name(self) -> &'static str {
         match self {
-            KbiMode::Budget => "Budget",
-            KbiMode::Labor => "Labor",
+            BusinessDriverMode::Budget => "Budget",
+            BusinessDriverMode::Labor => "Labor",
         }
     }
 
@@ -26,8 +26,8 @@ impl KbiMode {
     /// `IllegalArgumentException` on an unrecognized code.
     pub fn from_code(code: &str) -> Option<Self> {
         match code {
-            "B" => Some(KbiMode::Budget),
-            "L" => Some(KbiMode::Labor),
+            "B" => Some(BusinessDriverMode::Budget),
+            "L" => Some(BusinessDriverMode::Labor),
             _ => None,
         }
     }
@@ -39,13 +39,13 @@ mod tests {
 
     #[test]
     fn round_trips_every_code() {
-        for m in [KbiMode::Budget, KbiMode::Labor] {
-            assert_eq!(KbiMode::from_code(m.code()), Some(m));
+        for m in [BusinessDriverMode::Budget, BusinessDriverMode::Labor] {
+            assert_eq!(BusinessDriverMode::from_code(m.code()), Some(m));
         }
     }
 
     #[test]
     fn unknown_code_is_none() {
-        assert_eq!(KbiMode::from_code("X"), None);
+        assert_eq!(BusinessDriverMode::from_code("X"), None);
     }
 }

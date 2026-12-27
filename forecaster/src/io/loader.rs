@@ -1,8 +1,8 @@
 //! `KBI.load()`'s `setRoomsFlags`/`setRevenueFlags`/`loadDaysOpen` sequence, and
 //! `KBIReaderWriter.checkPeriodForDate`/`computePercentOfBaseKBI`'s `FNYPeriod` lookup, on top of
-//! `KbiLoaderPort`/`FinancialYearPeriodPort`. The rest of `KBI.load()` (plain `TRecordset` column
+//! `BusinessDriverLoaderPort`/`FinancialYearPeriodPort`. The rest of `KBI.load()` (plain `TRecordset` column
 //! reads: `id`/`propertyID`/`name`/`code`/`unitID`/`kbiConfigId`/`primary`/`kbiType`) is a
-//! straight row-to-`KbiRecord` mapping, left to whatever loads the row in the first place (there is
+//! straight row-to-`BusinessDriverRecord` mapping, left to whatever loads the row in the first place (there is
 //! no `TRecordset` equivalent in this crate) rather than ported as a separate function here.
 
 use std::collections::HashMap;
@@ -10,44 +10,44 @@ use std::collections::HashMap;
 use joda_rs::LocalDate;
 
 use crate::engine::ForecasterError;
-use crate::io::{FinancialYearPeriodPort, FnyPeriod, KbiLoaderPort};
-use crate::{KbiId, PropertyId, StandardSetId};
+use crate::io::{FinancialYearPeriodPort, FnyPeriod, BusinessDriverLoaderPort};
+use crate::{BusinessDriverId, PropertyId, StandardSetId};
 
 /// `KBI.isRoomsKBI`/`isDeparturesKBI`/`isRevenueCenterKBI`/`daysOpen`, as computed by
 /// `setRoomsFlags`/`setRevenueFlags`/`loadDaysOpen`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct KbiFlags {
-    pub is_rooms_kbi: bool,
-    pub is_departures_kbi: bool,
-    pub is_revenue_center_kbi: bool,
+pub struct BusinessDriverFlags {
+    pub is_rooms_business_driver: bool,
+    pub is_departures_business_driver: bool,
+    pub is_revenue_center_business_driver: bool,
     pub days_open: HashMap<i32, bool>,
 }
 
 /// `KBI.load()`'s `setRoomsFlags(...)`; `if (!isRoomsKBI) setRevenueFlags(...)`.
-pub fn load_kbi_flags(
-    port: &dyn KbiLoaderPort,
-    kbi_id: KbiId,
+pub fn load_business_driver_flags(
+    port: &dyn BusinessDriverLoaderPort,
+    business_driver_id: BusinessDriverId,
     property_id: PropertyId,
     standard_set_id: StandardSetId,
-) -> Result<KbiFlags, ForecasterError> {
-    let (is_rooms_kbi, is_departures_kbi) = port.rooms_and_departures_flags(kbi_id)?;
+) -> Result<BusinessDriverFlags, ForecasterError> {
+    let (is_rooms_business_driver, is_departures_business_driver) = port.rooms_and_departures_flags(business_driver_id)?;
 
-    let mut is_revenue_center_kbi = false;
+    let mut is_revenue_center_business_driver = false;
     let mut days_open = HashMap::new();
 
-    if !is_rooms_kbi {
-        if let Some(period_id) = port.revenue_center_period_id(kbi_id)? {
-            is_revenue_center_kbi = true;
+    if !is_rooms_business_driver {
+        if let Some(period_id) = port.revenue_center_period_id(business_driver_id)? {
+            is_revenue_center_business_driver = true;
             days_open = port.days_open(property_id, period_id, standard_set_id)?;
         }
     }
     // (kept as nested `if`s rather than `&&`-chained, matching Java's separate
     // `setRoomsFlags`/`setRevenueFlags` call sequence in `KBI.load()`)
 
-    Ok(KbiFlags {
-        is_rooms_kbi,
-        is_departures_kbi,
-        is_revenue_center_kbi,
+    Ok(BusinessDriverFlags {
+        is_rooms_business_driver,
+        is_departures_business_driver,
+        is_revenue_center_business_driver,
         days_open,
     })
 }
@@ -55,9 +55,9 @@ pub fn load_kbi_flags(
 /// `KBIReaderWriter.checkPeriodForDate(TDate, KBI)` — `InvalidDateException` when no financial
 /// period covers `date`. Returns the period so callers needing it (e.g. `find_period_for_date`
 /// below) don't have to re-fetch it.
-pub fn check_period_for_date(port: &dyn FinancialYearPeriodPort, date: LocalDate, kbi_code: &str) -> Result<FnyPeriod, ForecasterError> {
+pub fn check_period_for_date(port: &dyn FinancialYearPeriodPort, date: LocalDate, business_driver_code: &str) -> Result<FnyPeriod, ForecasterError> {
     port.fny_period(date)?.ok_or_else(|| ForecasterError::InvalidDate {
-        message: format!("Missing financial periods for date:{date} and code: {kbi_code}"),
+        message: format!("Missing financial periods for date:{date} and code: {business_driver_code}"),
     })
 }
 
@@ -67,7 +67,7 @@ pub fn check_period_for_date(port: &dyn FinancialYearPeriodPort, date: LocalDate
 /// Returns `None` when there's no `FNYPeriod` for `date` at all (Java returns `0d` from the whole
 /// method in that case) or the date falls in none of the first `numPeriods` periods (Java falls
 /// through the loop with `periodNo` left at its initial `0`, which the caller then uses as-is —
-/// so `None` here should map to period `0`, not to skipping the KBI, at the call site).
+/// so `None` here should map to period `0`, not to skipping the business driver, at the call site).
 pub fn find_period_for_date(port: &dyn FinancialYearPeriodPort, date: LocalDate) -> Result<Option<usize>, ForecasterError> {
     let Some(period) = port.fny_period(date)? else {
         return Ok(None);
@@ -91,12 +91,12 @@ mod tests {
         days_open: HashMap<i32, bool>,
     }
 
-    impl KbiLoaderPort for FakeLoader {
-        fn rooms_and_departures_flags(&self, _kbi_id: KbiId) -> Result<(bool, bool), ForecasterError> {
+    impl BusinessDriverLoaderPort for FakeLoader {
+        fn rooms_and_departures_flags(&self, _business_driver_id: BusinessDriverId) -> Result<(bool, bool), ForecasterError> {
             Ok(self.rooms)
         }
 
-        fn revenue_center_period_id(&self, _kbi_id: KbiId) -> Result<Option<i32>, ForecasterError> {
+        fn revenue_center_period_id(&self, _business_driver_id: BusinessDriverId) -> Result<Option<i32>, ForecasterError> {
             Ok(self.revenue_period_id)
         }
 
@@ -104,31 +104,31 @@ mod tests {
             Ok(self.days_open.clone())
         }
 
-        fn load_kbi_percents(
+        fn load_business_driver_percents(
             &self,
-            _kbi_id: KbiId,
-            _kbi_config_id: crate::KbiConfigId,
-            _kbi_mode_code: &str,
-        ) -> Result<Vec<crate::analyzers::KbiPercent>, ForecasterError> {
+            _business_driver_id: BusinessDriverId,
+            _business_driver_config_id: crate::BusinessDriverConfigId,
+            _business_driver_mode_code: &str,
+        ) -> Result<Vec<crate::analyzers::BusinessDriverPercent>, ForecasterError> {
             Ok(vec![])
         }
     }
 
     #[test]
-    fn rooms_kbi_skips_the_revenue_center_lookup_entirely() {
+    fn rooms_business_driver_skips_the_revenue_center_lookup_entirely() {
         let loader = FakeLoader {
             rooms: (true, false),
             revenue_period_id: Some(99),
             days_open: HashMap::new(),
         };
-        let flags = load_kbi_flags(&loader, KbiId(1), PropertyId(1), StandardSetId(1)).unwrap();
-        assert!(flags.is_rooms_kbi);
-        assert!(!flags.is_revenue_center_kbi);
+        let flags = load_business_driver_flags(&loader, BusinessDriverId(1), PropertyId(1), StandardSetId(1)).unwrap();
+        assert!(flags.is_rooms_business_driver);
+        assert!(!flags.is_revenue_center_business_driver);
         assert!(flags.days_open.is_empty());
     }
 
     #[test]
-    fn non_rooms_kbi_with_a_revenue_period_loads_days_open() {
+    fn non_rooms_business_driver_with_a_revenue_period_loads_days_open() {
         let mut days_open = HashMap::new();
         days_open.insert(1, false);
         let loader = FakeLoader {
@@ -136,22 +136,22 @@ mod tests {
             revenue_period_id: Some(7),
             days_open: days_open.clone(),
         };
-        let flags = load_kbi_flags(&loader, KbiId(1), PropertyId(1), StandardSetId(1)).unwrap();
-        assert!(!flags.is_rooms_kbi);
-        assert!(flags.is_revenue_center_kbi);
+        let flags = load_business_driver_flags(&loader, BusinessDriverId(1), PropertyId(1), StandardSetId(1)).unwrap();
+        assert!(!flags.is_rooms_business_driver);
+        assert!(flags.is_revenue_center_business_driver);
         assert_eq!(flags.days_open, days_open);
     }
 
     #[test]
-    fn non_rooms_non_revenue_kbi_is_dangling() {
+    fn non_rooms_non_revenue_business_driver_is_dangling() {
         let loader = FakeLoader {
             rooms: (false, false),
             revenue_period_id: None,
             days_open: HashMap::new(),
         };
-        let flags = load_kbi_flags(&loader, KbiId(1), PropertyId(1), StandardSetId(1)).unwrap();
-        assert!(!flags.is_rooms_kbi);
-        assert!(!flags.is_revenue_center_kbi);
+        let flags = load_business_driver_flags(&loader, BusinessDriverId(1), PropertyId(1), StandardSetId(1)).unwrap();
+        assert!(!flags.is_rooms_business_driver);
+        assert!(!flags.is_revenue_center_business_driver);
     }
 
     struct FakeFny {

@@ -175,8 +175,8 @@ For each, design a table or mark it as not persisted.
 
 Build and test after each crate. Don't run `cargo fmt` over a crate with no `rustfmt.toml`.
 
-- [ ] `forecaster`: `Kbi*` to `BusinessDriver*` (types, traits, fields, modules). `StatKbiType` becomes `BusinessDriverStatType`; `KbiStatType` is a different concept and needs another name
-- [ ] `forecaster`: remove the unused `unit_id` field and `UnitId` (the column is gone)
+- [x] `forecaster`: `Kbi*` to `BusinessDriver*` (types, traits, fields, modules). `StatKbiType` becomes `BusinessDriverStatType`; `KbiStatType` is a different concept and needs another name
+- [x] `forecaster`: remove the unused `unit_id` field and `UnitId` (the column is gone)
 - [ ] `planner`: remove remaining "KBI" mentions outside Java references
 - [ ] `planner`: replace `Location` and `LocationId` with `PropertyId`
 - [ ] `planner`: `DistributionPattern` to `FlowPattern` and `DistributionSchedule` to `FlowPlan`, with their ID types and fields
@@ -229,6 +229,16 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 3, `forecaster`
+
+- Renamed `Kbi*` to `BusinessDriver*`, including modules and files, and removed `UnitId` / `unit_id`.
+- Decided: `KbiStatType` is now `BusinessDriverValueType` (module `value_type`, variables
+  `value_type`); `StatBusinessDriver.stat_type` holds the `BusinessDriverStatType`.
+- Decided: error messages say "business driver", so they differ from Java's.
+- Unchanged: the `READKBI`, `READLABORKBI` and `READBUDGETKBI` formula keywords, Java references
+  in comments, and the two `.md` files in `forecaster/src/` (last Phase 3 item).
+- Left: `planner` onward.
 
 ### 2026-12-27: `planner` concepts with no legacy table (2i)
 

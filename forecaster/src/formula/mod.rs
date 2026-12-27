@@ -5,7 +5,7 @@
 mod context;
 mod function;
 mod guard;
-mod kbi_code;
+mod business_driver_code;
 mod operation;
 mod reader;
 mod token;
@@ -13,7 +13,7 @@ mod token;
 pub use context::{FormulaContext, MarketSegmentType};
 pub use function::FunctionCall;
 pub use guard::FormulaGuard;
-pub use kbi_code::KbiCodeRef;
+pub use business_driver_code::BusinessDriverCodeRef;
 pub use operation::Op;
 pub use reader::FormulaReader;
 pub use token::{evaluate, parse_formula, FormulaToken};

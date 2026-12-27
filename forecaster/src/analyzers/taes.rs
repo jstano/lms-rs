@@ -178,7 +178,7 @@ pub trait TaesLookupPort {
     /// recent statDate among them, or `None` if there is no data.
     fn recent_actuals(
         &self,
-        kbi_id: crate::KbiId,
+        business_driver_id: crate::BusinessDriverId,
         property_id: crate::PropertyId,
         requested_date: LocalDate,
     ) -> Result<Option<(Vec<i32>, LocalDate)>, ForecasterError>;
@@ -187,7 +187,7 @@ pub trait TaesLookupPort {
     fn should_log_taes_calculation(&self) -> bool;
 
     /// `insertTAESCalculationLog`.
-    fn insert_taes_calculation_log(&self, kbi_id: crate::KbiId, date: LocalDate, message: &str);
+    fn insert_taes_calculation_log(&self, business_driver_id: crate::BusinessDriverId, date: LocalDate, message: &str);
 }
 
 pub struct TaesAnalyzer;
@@ -196,11 +196,11 @@ impl TaesAnalyzer {
     /// `TAESAnalyzer.calculate(TDate requestedDate)`.
     pub fn calculate(
         port: &dyn TaesLookupPort,
-        kbi_id: crate::KbiId,
+        business_driver_id: crate::BusinessDriverId,
         property_id: crate::PropertyId,
         requested_date: LocalDate,
     ) -> Result<Option<f64>, ForecasterError> {
-        let Some((actuals, most_recent_date)) = port.recent_actuals(kbi_id, property_id, requested_date)? else {
+        let Some((actuals, most_recent_date)) = port.recent_actuals(business_driver_id, property_id, requested_date)? else {
             return Ok(None);
         };
 
@@ -220,7 +220,7 @@ impl TaesAnalyzer {
         );
 
         if let Some((message, log_date)) = result.as_ref().and_then(|r| r.1.clone()) {
-            port.insert_taes_calculation_log(kbi_id, log_date, &message);
+            port.insert_taes_calculation_log(business_driver_id, log_date, &message);
             return Ok(Some(result.unwrap().0 as f64));
         }
 

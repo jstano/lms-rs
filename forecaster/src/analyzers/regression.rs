@@ -1,4 +1,4 @@
-//! `RegressionAnalyzer.java` — multiple linear regression against a set of related KBIs, with an
+//! `RegressionAnalyzer.java` — multiple linear regression against a set of related business drivers, with an
 //! outlier-rejection pass (residuals > 4 std deviations get dropped and the regression re-run) and
 //! a Durbin-Watson first-difference fallback when residuals show serial correlation.
 //!
@@ -22,12 +22,12 @@ use joda_rs::LocalDate;
 
 use crate::analyzers::{RStats, RowData, Stats, DateEnvIdPair, MAXCOL, MAXSAM};
 use crate::engine::ForecasterError;
-use crate::KbiId;
-use crate::kbi::{KbiStatType, StatOpType, StatRelatedKbi};
+use crate::BusinessDriverId;
+use crate::business_driver::{BusinessDriverValueType, StatOpType, StatRelatedBusinessDriver};
 
 /// `KBIStatData.java`'s four value columns, as read by `readKBIStatData`.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct KbiStatSnapshot {
+pub struct BusinessDriverStatSnapshot {
     pub est: Option<f64>,
     pub adj: Option<f64>,
     pub act: Option<f64>,
@@ -39,44 +39,44 @@ pub trait RegressionLookupPort {
     /// `Property.getDaysOut()` (Java then adds the constant 7-day pad itself at each call site).
     fn days_out(&self) -> Result<i32, ForecasterError>;
     fn find_season_id(&self, date: LocalDate) -> Result<i32, ForecasterError>;
-    fn find_environment_id(&self, kbi_id: KbiId, date: LocalDate, actual_env: bool) -> Result<i32, ForecasterError>;
+    fn find_environment_id(&self, business_driver_id: BusinessDriverId, date: LocalDate, actual_env: bool) -> Result<i32, ForecasterError>;
     fn is_global_environment(&self, date: LocalDate) -> Result<bool, ForecasterError>;
     /// `LaborKBIReaderWriter.ignoreEnvironmentDOW(environmentID)`.
     fn ignore_environment_dow(&self, environment_id: i32) -> Result<bool, ForecasterError>;
-    fn min_stat_date(&self, kbi_id: KbiId) -> Result<LocalDate, ForecasterError>;
+    fn min_stat_date(&self, business_driver_id: BusinessDriverId) -> Result<LocalDate, ForecasterError>;
 
-    /// `RowData.readKBIValue` — `stat_type: None` means the act→adj→est fallback chain;
+    /// `RowData.readKBIValue` — `value_type: None` means the act→adj→est fallback chain;
     /// `Some(t)` reads that one column directly (`KBIStatData.getValue(t)`).
-    fn read_kbi_stat_value(
+    fn read_business_driver_stat_value(
         &self,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         date: LocalDate,
-        stat_type: Option<KbiStatType>,
+        value_type: Option<BusinessDriverValueType>,
     ) -> Result<Option<f64>, ForecasterError>;
 
     /// `KBIReaderWriter.readKBIValue(kbi, date, statType)`.
-    fn read_kbi_value(&self, kbi_id: KbiId, date: LocalDate, stat_type: KbiStatType) -> Result<Option<f64>, ForecasterError>;
+    fn read_business_driver_value(&self, business_driver_id: BusinessDriverId, date: LocalDate, value_type: BusinessDriverValueType) -> Result<Option<f64>, ForecasterError>;
 
     /// `KBIReaderWriter.readKBIOverrideValue`.
-    fn read_kbi_override_value(&self, kbi_id: KbiId, date: LocalDate) -> Result<Option<f64>, ForecasterError>;
+    fn read_business_driver_override_value(&self, business_driver_id: BusinessDriverId, date: LocalDate) -> Result<Option<f64>, ForecasterError>;
 
     /// `KBIReaderWriter.readKBIStatData`.
-    fn read_kbi_stat_data(&self, kbi_id: KbiId, date: LocalDate) -> Result<KbiStatSnapshot, ForecasterError>;
+    fn read_business_driver_stat_data(&self, business_driver_id: BusinessDriverId, date: LocalDate) -> Result<BusinessDriverStatSnapshot, ForecasterError>;
 
     /// `relatedKBI instanceof StatisticalKBI && ((StatisticalKBI) relatedKBI).isTAESKBI(date)`.
-    /// Returns `false` for any non-`StatisticalKBI` related KBI, matching Java's `instanceof` guard.
-    fn is_taes_kbi(&self, kbi_id: KbiId, date: LocalDate) -> Result<bool, ForecasterError>;
+    /// Returns `false` for any non-`StatisticalKBI` related business driver, matching Java's `instanceof` guard.
+    fn is_taes_business_driver(&self, business_driver_id: BusinessDriverId, date: LocalDate) -> Result<bool, ForecasterError>;
 
     /// `LaborKBIReaderWriter.getMode() == ForecastMode.ACTUAL`. `ForecastMode` itself is Phase 4
     /// scope (`DATA_MODEL.md` §2); this one boolean is all `RegressionAnalyzer` needs from it.
     fn is_actual_mode(&self) -> bool;
 }
 
-/// The analyzed KBI's fields this analyzer actually reads (`kbi.getId()`/`kbi.isRoomsKBI()`).
+/// The analyzed business driver's fields this analyzer actually reads (`kbi.getId()`/`kbi.isRoomsKBI()`).
 #[derive(Debug, Clone, Copy)]
-pub struct RegressionKbi {
-    pub id: KbiId,
-    pub is_rooms_kbi: bool,
+pub struct RegressionBusinessDriver {
+    pub id: BusinessDriverId,
+    pub is_rooms_business_driver: bool,
 }
 
 pub struct RegressionAnalyzer;
@@ -85,18 +85,18 @@ impl RegressionAnalyzer {
     /// `calculate(TDate date)`.
     pub fn calculate(
         port: &dyn RegressionLookupPort,
-        kbi: RegressionKbi,
-        related_kbi_list: &[StatRelatedKbi],
+        business_driver: RegressionBusinessDriver,
+        related_business_driver_list: &[StatRelatedBusinessDriver],
         date: LocalDate,
     ) -> Result<Option<f64>, ForecasterError> {
-        let env_id = port.find_environment_id(kbi.id, date, false)?;
+        let env_id = port.find_environment_id(business_driver.id, date, false)?;
         let mut date_env_id_list: Vec<DateEnvIdPair> = (0..MAXCOL - 2).map(|_| DateEnvIdPair::new(env_id)).collect();
 
-        let num_related = related_kbi_list.len();
-        let mut use_ind = vec![false; if kbi.is_rooms_kbi { num_related + 1 } else { num_related }];
+        let num_related = related_business_driver_list.len();
+        let mut use_ind = vec![false; if business_driver.is_rooms_business_driver { num_related + 1 } else { num_related }];
 
-        let mut ind_count = if kbi.is_rooms_kbi { 1 } else { 0 };
-        for related in related_kbi_list {
+        let mut ind_count = if business_driver.is_rooms_business_driver { 1 } else { 0 };
+        for related in related_business_driver_list {
             if related.op_type == StatOpType::Independent {
                 ind_count += 1;
             }
@@ -108,20 +108,20 @@ impl RegressionAnalyzer {
         }
 
         let mut dependent = RowData::new();
-        Self::load_dependent_data(port, kbi.id, date, &mut dependent, &mut date_env_id_list)?;
+        Self::load_dependent_data(port, business_driver.id, date, &mut dependent, &mut date_env_id_list)?;
 
         let mut ind_vars: Vec<RowData> = Vec::new();
         let mut num_ind = 0usize;
         let mut fcst_val = 0.0f64;
 
-        if kbi.is_rooms_kbi {
+        if business_driver.is_rooms_business_driver {
             let mut room_independent = RowData::new();
             let num_objects =
-                Self::load_independent_data(port, kbi.id, &mut date_env_id_list, Some(KbiStatType::Estimated), &mut room_independent)?;
+                Self::load_independent_data(port, business_driver.id, &mut date_env_id_list, Some(BusinessDriverValueType::Estimated), &mut room_independent)?;
 
             use_ind[0] = num_objects > ind_count;
 
-            let stat_data = port.read_kbi_stat_data(kbi.id, date)?;
+            let stat_data = port.read_business_driver_stat_data(business_driver.id, date)?;
             if let Some(est) = stat_data.est {
                 fcst_val = est;
             }
@@ -131,17 +131,17 @@ impl RegressionAnalyzer {
             num_ind += 1;
         }
 
-        for related in related_kbi_list {
+        for related in related_business_driver_list {
             if related.op_type != StatOpType::Independent {
                 continue;
             }
 
             let mut related_data = RowData::new();
-            let num_objects = Self::load_independent_data(port, related.kbi_id, &mut date_env_id_list, None, &mut related_data)?;
+            let num_objects = Self::load_independent_data(port, related.business_driver_id, &mut date_env_id_list, None, &mut related_data)?;
 
             if num_objects > ind_count {
                 use_ind[num_ind] = true;
-                related_data.weight = Self::independent_value(port, kbi, related.kbi_id, date)?;
+                related_data.weight = Self::independent_value(port, business_driver, related.business_driver_id, date)?;
                 num_ind += 1;
             }
 
@@ -278,11 +278,11 @@ impl RegressionAnalyzer {
                 let cur_coeff = coefficients[n + 1];
                 let mut cur_sum = ind_vars[n].weight;
 
-                while i < related_kbi_list.len()
-                    && matches!(related_kbi_list[i].op_type, StatOpType::Add | StatOpType::Subtract)
+                while i < related_business_driver_list.len()
+                    && matches!(related_business_driver_list[i].op_type, StatOpType::Add | StatOpType::Subtract)
                 {
-                    let related = related_kbi_list[i];
-                    let value = Self::add_subtract_value(port, kbi, related.kbi_id, date)?;
+                    let related = related_business_driver_list[i];
+                    let value = Self::add_subtract_value(port, business_driver, related.business_driver_id, date)?;
 
                     match related.op_type {
                         StatOpType::Add => cur_sum += value,
@@ -297,8 +297,8 @@ impl RegressionAnalyzer {
                     fcst_val += cur_coeff * cur_sum;
                 }
             } else {
-                while i < related_kbi_list.len()
-                    && matches!(related_kbi_list[i].op_type, StatOpType::Add | StatOpType::Subtract)
+                while i < related_business_driver_list.len()
+                    && matches!(related_business_driver_list[i].op_type, StatOpType::Add | StatOpType::Subtract)
                 {
                     i += 1;
                 }
@@ -307,8 +307,8 @@ impl RegressionAnalyzer {
                 }
             }
 
-            if i < related_kbi_list.len() {
-                if related_kbi_list[i].op_type == StatOpType::Independent {
+            if i < related_business_driver_list.len() {
+                if related_business_driver_list[i].op_type == StatOpType::Independent {
                     n += 1;
                 } else {
                     break;
@@ -326,48 +326,48 @@ impl RegressionAnalyzer {
         Ok(Some(Self::t_double_round(r_val)))
     }
 
-    /// The independent-value lookup inside the main related-KBI loop (`RegressionAnalyzer.calculate`,
+    /// The independent-value lookup inside the main related-business-driver loop (`RegressionAnalyzer.calculate`,
     /// the block right after `relatedData.loadIndependentData(...)`).
     ///
-    /// `INDEPENDENT_VALUE_OVERRIDE_QUIRK`: in the non-actual-mode, "related KBI is not the
-    /// analyzed KBI" branch, Java reads `kbiReaderWriter.readKBIOverrideValue(kbi, date)` — the
-    /// *analyzed* KBI's override, not the related KBI's — before falling back to the related KBI's
+    /// `INDEPENDENT_VALUE_OVERRIDE_QUIRK`: in the non-actual-mode, "related business driver is not the
+    /// analyzed business driver" branch, Java reads `kbiReaderWriter.readKBIOverrideValue(kbi, date)` — the
+    /// *analyzed* business driver's override, not the related business driver's — before falling back to the related business driver's
     /// adjusted/estimated value. That looks like a copy-paste bug (every other branch here is
-    /// keyed off whichever KBI is actually being evaluated), but it's what production runs today,
+    /// keyed off whichever business driver is actually being evaluated), but it's what production runs today,
     /// so it's ported verbatim rather than "fixed".
     fn independent_value(
         port: &dyn RegressionLookupPort,
-        kbi: RegressionKbi,
-        related_kbi_id: KbiId,
+        business_driver: RegressionBusinessDriver,
+        related_business_driver_id: BusinessDriverId,
         date: LocalDate,
     ) -> Result<f64, ForecasterError> {
         if port.is_actual_mode() {
-            let stat_value = if related_kbi_id == kbi.id {
-                port.read_kbi_stat_data(kbi.id, date)?.act
+            let stat_value = if related_business_driver_id == business_driver.id {
+                port.read_business_driver_stat_data(business_driver.id, date)?.act
             } else {
-                port.read_kbi_value(related_kbi_id, date, KbiStatType::Actual)?
+                port.read_business_driver_value(related_business_driver_id, date, BusinessDriverValueType::Actual)?
             };
             return Ok(stat_value.unwrap_or(0.0));
         }
 
-        if related_kbi_id == kbi.id {
-            let stat_value = match port.read_kbi_override_value(kbi.id, date)? {
+        if related_business_driver_id == business_driver.id {
+            let stat_value = match port.read_business_driver_override_value(business_driver.id, date)? {
                 Some(v) => Some(v),
                 None => {
-                    let stat_data = port.read_kbi_stat_data(kbi.id, date)?;
+                    let stat_data = port.read_business_driver_stat_data(business_driver.id, date)?;
                     stat_data.adj.or(stat_data.est)
                 }
             };
             return Ok(stat_value.unwrap_or(0.0));
         }
 
-        // See `INDEPENDENT_VALUE_OVERRIDE_QUIRK` above: `kbi`, not `related_kbi_id`.
-        let stat_value = match port.read_kbi_override_value(kbi.id, date)? {
+        // See `INDEPENDENT_VALUE_OVERRIDE_QUIRK` above: `business_driver`, not `related_business_driver_id`.
+        let stat_value = match port.read_business_driver_override_value(business_driver.id, date)? {
             Some(v) => Some(v),
             None => {
-                let mut v = port.read_kbi_value(related_kbi_id, date, KbiStatType::Adjusted)?;
-                if v.is_none() && !port.is_taes_kbi(related_kbi_id, date)? {
-                    v = port.read_kbi_value(related_kbi_id, date, KbiStatType::Estimated)?;
+                let mut v = port.read_business_driver_value(related_business_driver_id, date, BusinessDriverValueType::Adjusted)?;
+                if v.is_none() && !port.is_taes_business_driver(related_business_driver_id, date)? {
+                    v = port.read_business_driver_value(related_business_driver_id, date, BusinessDriverValueType::Estimated)?;
                 }
                 v
             }
@@ -378,19 +378,19 @@ impl RegressionAnalyzer {
     /// The `ADD`/`SUBTRACT` value lookup at the bottom of `calculate` (building `curSum`).
     fn add_subtract_value(
         port: &dyn RegressionLookupPort,
-        kbi: RegressionKbi,
-        related_kbi_id: KbiId,
+        business_driver: RegressionBusinessDriver,
+        related_business_driver_id: BusinessDriverId,
         date: LocalDate,
     ) -> Result<f64, ForecasterError> {
-        if related_kbi_id == kbi.id {
-            if let Some(v) = port.read_kbi_override_value(kbi.id, date)? {
+        if related_business_driver_id == business_driver.id {
+            if let Some(v) = port.read_business_driver_override_value(business_driver.id, date)? {
                 return Ok(v);
             }
-            let stat_data = port.read_kbi_stat_data(related_kbi_id, date)?;
+            let stat_data = port.read_business_driver_stat_data(related_business_driver_id, date)?;
             return Ok(stat_data.est.unwrap_or(0.0));
         }
 
-        let stat_value = port.read_kbi_value(related_kbi_id, date, KbiStatType::Estimated)?;
+        let stat_value = port.read_business_driver_value(related_business_driver_id, date, BusinessDriverValueType::Estimated)?;
         Ok(stat_value.unwrap_or(0.0))
     }
 
@@ -403,7 +403,7 @@ impl RegressionAnalyzer {
     /// `RowData.loadDependentData`.
     fn load_dependent_data(
         port: &dyn RegressionLookupPort,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         date: LocalDate,
         dependent: &mut RowData,
         date_env_id_list: &mut [DateEnvIdPair],
@@ -415,7 +415,7 @@ impl RegressionAnalyzer {
         let season_id = 0;
         let mut days_back: i64 = -7;
 
-        let limit_date = port.min_stat_date(kbi_id)?;
+        let limit_date = port.min_stat_date(business_driver_id)?;
 
         if fst_env_id != 0 && port.ignore_environment_dow(fst_env_id)? {
             days_back = -1;
@@ -435,7 +435,7 @@ impl RegressionAnalyzer {
             }
 
             let mut find_season_id = port.find_season_id(current_date)?;
-            let mut find_env_id = port.find_environment_id(kbi_id, current_date, true)?;
+            let mut find_env_id = port.find_environment_id(business_driver_id, current_date, true)?;
             let mut find_global_environment = port.is_global_environment(current_date)?;
 
             let mut no_data = false;
@@ -451,7 +451,7 @@ impl RegressionAnalyzer {
                 }
 
                 find_season_id = port.find_season_id(current_date)?;
-                find_env_id = port.find_environment_id(kbi_id, current_date, true)?;
+                find_env_id = port.find_environment_id(business_driver_id, current_date, true)?;
                 find_global_environment = port.is_global_environment(current_date)?;
             }
 
@@ -459,7 +459,7 @@ impl RegressionAnalyzer {
                 break;
             }
 
-            let value = port.read_kbi_stat_value(kbi_id, current_date, None)?;
+            let value = port.read_business_driver_stat_value(business_driver_id, current_date, None)?;
 
             match value {
                 None => {
@@ -490,13 +490,13 @@ impl RegressionAnalyzer {
     /// `RowData.loadIndependentData`.
     fn load_independent_data(
         port: &dyn RegressionLookupPort,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         date_env_id_list: &mut [DateEnvIdPair],
-        stat_type: Option<KbiStatType>,
+        value_type: Option<BusinessDriverValueType>,
         out: &mut RowData,
     ) -> Result<usize, ForecasterError> {
         let fst_env_id = date_env_id_list[0].env_id();
-        let limit_date = port.min_stat_date(kbi_id)?;
+        let limit_date = port.min_stat_date(business_driver_id)?;
 
         let len = MAXCOL - 2;
         let mut count = 0usize;
@@ -517,14 +517,14 @@ impl RegressionAnalyzer {
                     break;
                 }
 
-                let env_id = port.find_environment_id(kbi_id, current_date, true)?;
+                let env_id = port.find_environment_id(business_driver_id, current_date, true)?;
                 if env_id != fst_env_id && env_id != 0 {
                     date_env_id_list[i].set_valid(false);
                     i += 1;
                     continue;
                 }
 
-                let value = port.read_kbi_stat_value(kbi_id, current_date, stat_type)?;
+                let value = port.read_business_driver_stat_value(business_driver_id, current_date, value_type)?;
                 match value {
                     None => {
                         date_env_id_list[i].set_valid(false);
@@ -560,7 +560,7 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    /// A fake port whose "database" is two `HashMap<LocalDate, f64>`s (one per KBI id), built so
+    /// A fake port whose "database" is two `HashMap<LocalDate, f64>`s (one per business driver id), built so
     /// every date `load_dependent_data` will visit (starting at `date - 7` and stepping back by 7
     /// days) has a matching value in both maps — a deterministic, end-to-end exercise of
     /// `RegressionAnalyzer::calculate`'s full control flow (compress loop, `RStats`, outlier
@@ -585,7 +585,7 @@ mod tests {
             Ok(0)
         }
 
-        fn find_environment_id(&self, _kbi_id: KbiId, _date: LocalDate, _actual_env: bool) -> Result<i32, ForecasterError> {
+        fn find_environment_id(&self, _business_driver_id: BusinessDriverId, _date: LocalDate, _actual_env: bool) -> Result<i32, ForecasterError> {
             Ok(self.env_id)
         }
 
@@ -597,33 +597,33 @@ mod tests {
             Ok(false)
         }
 
-        fn min_stat_date(&self, _kbi_id: KbiId) -> Result<LocalDate, ForecasterError> {
+        fn min_stat_date(&self, _business_driver_id: BusinessDriverId) -> Result<LocalDate, ForecasterError> {
             Ok(self.min_date)
         }
 
-        fn read_kbi_stat_value(
+        fn read_business_driver_stat_value(
             &self,
-            kbi_id: KbiId,
+            business_driver_id: BusinessDriverId,
             date: LocalDate,
-            _stat_type: Option<KbiStatType>,
+            _value_type: Option<BusinessDriverValueType>,
         ) -> Result<Option<f64>, ForecasterError> {
-            let map = if kbi_id == KbiId(1) { &self.dependent_values } else { &self.independent_values };
+            let map = if business_driver_id == BusinessDriverId(1) { &self.dependent_values } else { &self.independent_values };
             Ok(map.get(&epoch(date)).copied())
         }
 
-        fn read_kbi_value(&self, _kbi_id: KbiId, _date: LocalDate, _stat_type: KbiStatType) -> Result<Option<f64>, ForecasterError> {
+        fn read_business_driver_value(&self, _business_driver_id: BusinessDriverId, _date: LocalDate, _value_type: BusinessDriverValueType) -> Result<Option<f64>, ForecasterError> {
             Ok(None)
         }
 
-        fn read_kbi_override_value(&self, _kbi_id: KbiId, _date: LocalDate) -> Result<Option<f64>, ForecasterError> {
+        fn read_business_driver_override_value(&self, _business_driver_id: BusinessDriverId, _date: LocalDate) -> Result<Option<f64>, ForecasterError> {
             Ok(None)
         }
 
-        fn read_kbi_stat_data(&self, _kbi_id: KbiId, _date: LocalDate) -> Result<KbiStatSnapshot, ForecasterError> {
-            Ok(KbiStatSnapshot::default())
+        fn read_business_driver_stat_data(&self, _business_driver_id: BusinessDriverId, _date: LocalDate) -> Result<BusinessDriverStatSnapshot, ForecasterError> {
+            Ok(BusinessDriverStatSnapshot::default())
         }
 
-        fn is_taes_kbi(&self, _kbi_id: KbiId, _date: LocalDate) -> Result<bool, ForecasterError> {
+        fn is_taes_business_driver(&self, _business_driver_id: BusinessDriverId, _date: LocalDate) -> Result<bool, ForecasterError> {
             Ok(false)
         }
 
@@ -660,10 +660,10 @@ mod tests {
             env_id: 0,
         };
 
-        let kbi = RegressionKbi { id: KbiId(1), is_rooms_kbi: false };
-        let related = [StatRelatedKbi::new(KbiId(2), StatOpType::Independent)];
+        let business_driver = RegressionBusinessDriver { id: BusinessDriverId(1), is_rooms_business_driver: false };
+        let related = [StatRelatedBusinessDriver::new(BusinessDriverId(2), StatOpType::Independent)];
 
-        let result = RegressionAnalyzer::calculate(&port, kbi, &related, date).unwrap();
+        let result = RegressionAnalyzer::calculate(&port, business_driver, &related, date).unwrap();
         let value = result.expect("regression should produce a forecast");
 
         // The most recent independent value fed as `weight` is i=0 (the closest stat_date),
@@ -672,15 +672,15 @@ mod tests {
     }
 
     #[test]
-    fn calculate_returns_none_when_no_independent_kbis_and_not_rooms() {
+    fn calculate_returns_none_when_no_independent_business_drivers_and_not_rooms() {
         let port = FakePort {
             dependent_values: HashMap::new(),
             independent_values: HashMap::new(),
             min_date: LocalDate::of(2000, 1, 1),
             env_id: 0,
         };
-        let kbi = RegressionKbi { id: KbiId(1), is_rooms_kbi: false };
-        let result = RegressionAnalyzer::calculate(&port, kbi, &[], LocalDate::of(2026, 6, 1)).unwrap();
+        let business_driver = RegressionBusinessDriver { id: BusinessDriverId(1), is_rooms_business_driver: false };
+        let result = RegressionAnalyzer::calculate(&port, business_driver, &[], LocalDate::of(2026, 6, 1)).unwrap();
         assert_eq!(result, None);
     }
 }

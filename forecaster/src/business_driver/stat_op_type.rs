@@ -1,4 +1,4 @@
-//! `StatOpType.java` — regression/past-average/TAES dispatch key: whether a related KBI feeds a
+//! `StatOpType.java` — regression/past-average/TAES dispatch key: whether a related business driver feeds a
 //! regression as an independent variable, or is simply added/subtracted into the result.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

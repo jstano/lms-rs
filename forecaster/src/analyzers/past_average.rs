@@ -1,4 +1,4 @@
-//! `PastAverageAnalyzer.java` — averages a KBI's actual values over up to `numberDataPoints`
+//! `PastAverageAnalyzer.java` — averages a business driver's actual values over up to `numberDataPoints`
 //! historical weeks (or days, for DOW-ignoring environments), choosing which weeks count based on
 //! season/environment matching.
 //!
@@ -12,7 +12,7 @@
 use joda_rs::LocalDate;
 
 use crate::engine::ForecasterError;
-use crate::KbiId;
+use crate::BusinessDriverId;
 
 /// `PastAverageAnalyzer.MAX_WEEKS`.
 const MAX_WEEKS: i32 = 106;
@@ -29,7 +29,7 @@ pub trait PastAverageLookupPort {
     /// `LaborKBIReaderWriter.findEnvironmentID(kbiID, date, actualEnv)`.
     fn find_environment_id(
         &self,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         date: LocalDate,
         actual_env: bool,
     ) -> Result<i32, ForecasterError>;
@@ -37,7 +37,7 @@ pub trait PastAverageLookupPort {
     /// `LaborKBIReaderWriter.hasEnvironmentID(kbiID, date, environmentID)`.
     fn has_environment_id(
         &self,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         date: LocalDate,
         environment_id: i32,
     ) -> Result<bool, ForecasterError>;
@@ -51,7 +51,7 @@ pub trait PastAverageLookupPort {
     /// `PastAverageAnalyzer.readKBIValue` — Java's `LaborKBIReaderWriter` branch: override value,
     /// falling back to adjusted, then estimated (actual is read first but only `LaborKBIReaderWriter`
     /// is ever the concrete type per the plan, so the non-Labor `else` branch is not modeled).
-    fn read_kbi_value(&self, kbi_id: KbiId, date: LocalDate) -> Result<Option<f64>, ForecasterError>;
+    fn read_business_driver_value(&self, business_driver_id: BusinessDriverId, date: LocalDate) -> Result<Option<f64>, ForecasterError>;
 }
 
 pub struct PastAverageAnalyzer;
@@ -60,26 +60,26 @@ impl PastAverageAnalyzer {
     /// `calculate(TDate date)`.
     pub fn calculate(
         port: &dyn PastAverageLookupPort,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         number_data_points: i32,
         date: LocalDate,
     ) -> Result<f64, ForecasterError> {
         let season_id = port.find_season_id(date)?;
-        let environment_id = port.find_environment_id(kbi_id, date, false)?;
+        let environment_id = port.find_environment_id(business_driver_id, date, false)?;
 
         if season_id != 0 {
-            Self::calculate_seasonal(port, kbi_id, number_data_points, date, season_id, environment_id)
+            Self::calculate_seasonal(port, business_driver_id, number_data_points, date, season_id, environment_id)
         } else if environment_id != 0 {
-            Self::calculate_environmental(port, kbi_id, number_data_points, date, environment_id)
+            Self::calculate_environmental(port, business_driver_id, number_data_points, date, environment_id)
         } else {
-            Self::calculate_normal(port, kbi_id, number_data_points, date)
+            Self::calculate_normal(port, business_driver_id, number_data_points, date)
         }
     }
 
     /// `calculateNormal`.
     fn calculate_normal(
         port: &dyn PastAverageLookupPort,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         number_data_points: i32,
         date: LocalDate,
     ) -> Result<f64, ForecasterError> {
@@ -96,7 +96,7 @@ impl PastAverageAnalyzer {
                 stat_date = stat_date.minus_days(7);
                 continue;
             }
-            if port.find_environment_id(kbi_id, stat_date, true)? != 0 {
+            if port.find_environment_id(business_driver_id, stat_date, true)? != 0 {
                 i += 1;
                 stat_date = stat_date.minus_days(7);
                 continue;
@@ -107,7 +107,7 @@ impl PastAverageAnalyzer {
                 continue;
             }
 
-            if let Some(value) = port.read_kbi_value(kbi_id, stat_date)? {
+            if let Some(value) = port.read_business_driver_value(business_driver_id, stat_date)? {
                 total += value;
                 count += 1;
             }
@@ -126,7 +126,7 @@ impl PastAverageAnalyzer {
     /// `calculateEnvironmental`.
     fn calculate_environmental(
         port: &dyn PastAverageLookupPort,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         number_data_points: i32,
         date: LocalDate,
         environment_id: i32,
@@ -140,8 +140,8 @@ impl PastAverageAnalyzer {
         let mut stat_date = date.minus_days(days_out as i64);
 
         while count < number_data_points && i < MAX_WEEKS {
-            if !port.is_global_environment(stat_date)? && port.has_environment_id(kbi_id, stat_date, environment_id)? {
-                if let Some(value) = port.read_kbi_value(kbi_id, stat_date)? {
+            if !port.is_global_environment(stat_date)? && port.has_environment_id(business_driver_id, stat_date, environment_id)? {
+                if let Some(value) = port.read_business_driver_value(business_driver_id, stat_date)? {
                     total += value;
                     count += 1;
                 }
@@ -161,7 +161,7 @@ impl PastAverageAnalyzer {
     /// `calculateSeasonal`.
     fn calculate_seasonal(
         port: &dyn PastAverageLookupPort,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         number_data_points: i32,
         date: LocalDate,
         season_id: i32,
@@ -182,9 +182,9 @@ impl PastAverageAnalyzer {
         while count < number_data_points && i < MAX_WEEKS {
             if !port.is_global_environment(stat_date)?
                 && port.find_season_id(stat_date)? == season_id
-                && port.has_environment_id(kbi_id, stat_date, environment_id)?
+                && port.has_environment_id(business_driver_id, stat_date, environment_id)?
             {
-                if let Some(value) = port.read_kbi_value(kbi_id, stat_date)? {
+                if let Some(value) = port.read_business_driver_value(business_driver_id, stat_date)? {
                     total += value;
                     count += 1;
                 }
@@ -249,12 +249,12 @@ mod tests {
             Ok(self.global_environment_dates.contains(&date))
         }
 
-        fn find_environment_id(&self, _kbi_id: KbiId, date: LocalDate, _actual_env: bool) -> Result<i32, ForecasterError> {
+        fn find_environment_id(&self, _business_driver_id: BusinessDriverId, date: LocalDate, _actual_env: bool) -> Result<i32, ForecasterError> {
             Ok(*self.environment_by_date.get(&date).unwrap_or(&0))
         }
 
-        fn has_environment_id(&self, kbi_id: KbiId, date: LocalDate, environment_id: i32) -> Result<bool, ForecasterError> {
-            Ok(self.find_environment_id(kbi_id, date, true)? == environment_id)
+        fn has_environment_id(&self, business_driver_id: BusinessDriverId, date: LocalDate, environment_id: i32) -> Result<bool, ForecasterError> {
+            Ok(self.find_environment_id(business_driver_id, date, true)? == environment_id)
         }
 
         fn ignore_environment_dow(&self, environment_id: i32) -> Result<bool, ForecasterError> {
@@ -265,7 +265,7 @@ mod tests {
             Ok(*self.season_by_date.get(&date).unwrap_or(&0))
         }
 
-        fn read_kbi_value(&self, _kbi_id: KbiId, date: LocalDate) -> Result<Option<f64>, ForecasterError> {
+        fn read_business_driver_value(&self, _business_driver_id: BusinessDriverId, date: LocalDate) -> Result<Option<f64>, ForecasterError> {
             self.calls.borrow_mut().push(date);
             Ok(self.values_by_date.get(&date).copied())
         }
@@ -282,7 +282,7 @@ mod tests {
             stat_date = stat_date.minus_days(7);
         }
 
-        let result = PastAverageAnalyzer::calculate(&port, KbiId(1), 3, date).unwrap();
+        let result = PastAverageAnalyzer::calculate(&port, BusinessDriverId(1), 3, date).unwrap();
         assert_eq!(result, 20.0);
     }
 
@@ -297,7 +297,7 @@ mod tests {
         port.values_by_date.insert(second, 40.0);
         port.values_by_date.insert(third, 60.0);
 
-        let result = PastAverageAnalyzer::calculate(&port, KbiId(1), 2, date).unwrap();
+        let result = PastAverageAnalyzer::calculate(&port, BusinessDriverId(1), 2, date).unwrap();
         assert_eq!(result, 50.0);
     }
 
@@ -305,7 +305,7 @@ mod tests {
     fn calculate_returns_zero_when_no_data_found() {
         let date = LocalDate::of(2026, 3, 1);
         let port = FakePort::new(0);
-        let result = PastAverageAnalyzer::calculate(&port, KbiId(1), 3, date).unwrap();
+        let result = PastAverageAnalyzer::calculate(&port, BusinessDriverId(1), 3, date).unwrap();
         assert_eq!(result, 0.0);
     }
 
@@ -321,7 +321,7 @@ mod tests {
         port.environment_by_date.insert(stat_date, 5);
         port.values_by_date.insert(stat_date, 25.0);
 
-        let result = PastAverageAnalyzer::calculate(&port, KbiId(1), 2, date).unwrap();
+        let result = PastAverageAnalyzer::calculate(&port, BusinessDriverId(1), 2, date).unwrap();
         assert_eq!(result, 20.0);
     }
 
@@ -338,7 +338,7 @@ mod tests {
         port.values_by_date.insert(d1, 1.0);
         port.values_by_date.insert(d2, 3.0);
 
-        let result = PastAverageAnalyzer::calculate(&port, KbiId(1), 2, date).unwrap();
+        let result = PastAverageAnalyzer::calculate(&port, BusinessDriverId(1), 2, date).unwrap();
         assert_eq!(result, 2.0);
     }
 }

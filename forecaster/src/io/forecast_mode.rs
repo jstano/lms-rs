@@ -45,12 +45,12 @@ impl ForecastMode {
     }
 
     /// `LaborKBIReaderWriter`'s constructor: `defaultStatType` derived from the mode.
-    pub fn default_stat_type(self) -> crate::kbi::KbiStatType {
-        use crate::kbi::KbiStatType;
+    pub fn default_value_type(self) -> crate::business_driver::BusinessDriverValueType {
+        use crate::business_driver::BusinessDriverValueType;
         match self {
-            ForecastMode::Rooms | ForecastMode::Revenue | ForecastMode::UpdateFst => KbiStatType::Adjusted,
-            ForecastMode::Actual | ForecastMode::UpdateAct => KbiStatType::Actual,
-            ForecastMode::UpdateSys => KbiStatType::Forecasted,
+            ForecastMode::Rooms | ForecastMode::Revenue | ForecastMode::UpdateFst => BusinessDriverValueType::Adjusted,
+            ForecastMode::Actual | ForecastMode::UpdateAct => BusinessDriverValueType::Actual,
+            ForecastMode::UpdateSys => BusinessDriverValueType::Forecasted,
         }
     }
 }
@@ -89,13 +89,13 @@ mod tests {
     }
 
     #[test]
-    fn default_stat_type_matches_the_constructor_switch() {
-        use crate::kbi::KbiStatType;
-        assert_eq!(ForecastMode::Rooms.default_stat_type(), KbiStatType::Adjusted);
-        assert_eq!(ForecastMode::Revenue.default_stat_type(), KbiStatType::Adjusted);
-        assert_eq!(ForecastMode::UpdateFst.default_stat_type(), KbiStatType::Adjusted);
-        assert_eq!(ForecastMode::Actual.default_stat_type(), KbiStatType::Actual);
-        assert_eq!(ForecastMode::UpdateAct.default_stat_type(), KbiStatType::Actual);
-        assert_eq!(ForecastMode::UpdateSys.default_stat_type(), KbiStatType::Forecasted);
+    fn default_value_type_matches_the_constructor_switch() {
+        use crate::business_driver::BusinessDriverValueType;
+        assert_eq!(ForecastMode::Rooms.default_value_type(), BusinessDriverValueType::Adjusted);
+        assert_eq!(ForecastMode::Revenue.default_value_type(), BusinessDriverValueType::Adjusted);
+        assert_eq!(ForecastMode::UpdateFst.default_value_type(), BusinessDriverValueType::Adjusted);
+        assert_eq!(ForecastMode::Actual.default_value_type(), BusinessDriverValueType::Actual);
+        assert_eq!(ForecastMode::UpdateAct.default_value_type(), BusinessDriverValueType::Actual);
+        assert_eq!(ForecastMode::UpdateSys.default_value_type(), BusinessDriverValueType::Forecasted);
     }
 }

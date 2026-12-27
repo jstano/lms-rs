@@ -1,14 +1,14 @@
 //! `KBIStatData.java` — the four value columns (`EstValue`/`FstValue`/`AdjValue`/`ActValue`) for
-//! one KBI/date, plus the cache/dirty-tracking flags `LaborKBIReaderWriter` reads and writes.
+//! one business driver/date, plus the cache/dirty-tracking flags `LaborKBIReaderWriter` reads and writes.
 
 use joda_rs::LocalDate;
 
-use crate::kbi::KbiStatType;
-use crate::KbiId;
+use crate::business_driver::BusinessDriverValueType;
+use crate::BusinessDriverId;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct KbiStatData {
-    pub kbi_id: KbiId,
+pub struct BusinessDriverStatData {
+    pub business_driver_id: BusinessDriverId,
     pub date: LocalDate,
     est_value: Option<f64>,
     fst_value: Option<f64>,
@@ -18,11 +18,11 @@ pub struct KbiStatData {
     pub calculated: bool,
 }
 
-impl KbiStatData {
+impl BusinessDriverStatData {
     /// `new KBIStatData(kbiID, date)`.
-    pub fn new(kbi_id: KbiId, date: LocalDate) -> Self {
-        KbiStatData {
-            kbi_id,
+    pub fn new(business_driver_id: BusinessDriverId, date: LocalDate) -> Self {
+        BusinessDriverStatData {
+            business_driver_id,
             date,
             est_value: None,
             fst_value: None,
@@ -79,28 +79,28 @@ impl KbiStatData {
     }
 
     /// `getValue(KBIStatType)`.
-    pub fn value(&self, stat_type: KbiStatType) -> Option<f64> {
-        match stat_type {
-            KbiStatType::Estimated => self.est_value,
-            KbiStatType::Forecasted => self.fst_value,
-            KbiStatType::Adjusted => self.adj_value,
-            KbiStatType::Actual => self.act_value,
+    pub fn value(&self, value_type: BusinessDriverValueType) -> Option<f64> {
+        match value_type {
+            BusinessDriverValueType::Estimated => self.est_value,
+            BusinessDriverValueType::Forecasted => self.fst_value,
+            BusinessDriverValueType::Adjusted => self.adj_value,
+            BusinessDriverValueType::Actual => self.act_value,
         }
     }
 
     /// `setValue(KBIStatType, Double)`.
-    pub fn set_value(&mut self, stat_type: KbiStatType, value: Option<f64>) {
-        match stat_type {
-            KbiStatType::Estimated => self.est_value = value,
-            KbiStatType::Forecasted => self.fst_value = value,
-            KbiStatType::Adjusted => self.adj_value = value,
-            KbiStatType::Actual => self.act_value = value,
+    pub fn set_value(&mut self, value_type: BusinessDriverValueType, value: Option<f64>) {
+        match value_type {
+            BusinessDriverValueType::Estimated => self.est_value = value,
+            BusinessDriverValueType::Forecasted => self.fst_value = value,
+            BusinessDriverValueType::Adjusted => self.adj_value = value,
+            BusinessDriverValueType::Actual => self.act_value = value,
         }
     }
 
     /// `valuesEqual(KBIStatData)` — Java rounds to 2 decimal places (`Math.round(value * 100.0)`)
     /// before comparing, rather than exact `f64` equality.
-    pub fn values_equal(&self, other: &KbiStatData) -> bool {
+    pub fn values_equal(&self, other: &BusinessDriverStatData) -> bool {
         Self::same(self.act_value, other.act_value)
             && Self::same(self.adj_value, other.adj_value)
             && Self::same(self.est_value, other.est_value)
@@ -126,19 +126,19 @@ mod tests {
 
     #[test]
     fn has_data_false_when_all_columns_empty() {
-        assert!(!KbiStatData::new(KbiId(1), date()).has_data());
+        assert!(!BusinessDriverStatData::new(BusinessDriverId(1), date()).has_data());
     }
 
     #[test]
     fn has_data_true_when_any_column_set() {
-        let mut data = KbiStatData::new(KbiId(1), date());
+        let mut data = BusinessDriverStatData::new(BusinessDriverId(1), date());
         data.set_adj_value(Some(3.0));
         assert!(data.has_data());
     }
 
     #[test]
     fn has_been_edited_when_fst_and_adj_differ() {
-        let mut data = KbiStatData::new(KbiId(1), date());
+        let mut data = BusinessDriverStatData::new(BusinessDriverId(1), date());
         data.set_fst_value(Some(10.0));
         data.set_adj_value(Some(12.0));
         assert!(data.has_been_edited());
@@ -146,23 +146,23 @@ mod tests {
 
     #[test]
     fn has_not_been_edited_when_fst_or_adj_missing() {
-        let mut data = KbiStatData::new(KbiId(1), date());
+        let mut data = BusinessDriverStatData::new(BusinessDriverId(1), date());
         data.set_fst_value(Some(10.0));
         assert!(!data.has_been_edited());
     }
 
     #[test]
-    fn value_and_set_value_round_trip_per_stat_type() {
-        let mut data = KbiStatData::new(KbiId(1), date());
-        data.set_value(KbiStatType::Actual, Some(5.0));
-        assert_eq!(data.value(KbiStatType::Actual), Some(5.0));
-        assert_eq!(data.value(KbiStatType::Forecasted), None);
+    fn value_and_set_value_round_trip_per_value_type() {
+        let mut data = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        data.set_value(BusinessDriverValueType::Actual, Some(5.0));
+        assert_eq!(data.value(BusinessDriverValueType::Actual), Some(5.0));
+        assert_eq!(data.value(BusinessDriverValueType::Forecasted), None);
     }
 
     #[test]
     fn values_equal_rounds_to_two_decimal_places() {
-        let mut a = KbiStatData::new(KbiId(1), date());
-        let mut b = KbiStatData::new(KbiId(1), date());
+        let mut a = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        let mut b = BusinessDriverStatData::new(BusinessDriverId(1), date());
         a.set_act_value(Some(1.001));
         b.set_act_value(Some(1.004));
         assert!(a.values_equal(&b));

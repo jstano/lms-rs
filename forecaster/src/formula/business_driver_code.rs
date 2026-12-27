@@ -1,34 +1,34 @@
 //! `KBICode.java` — resolves `#code[day_offset]` syntax to a value. Not a `KBI` subtype; a
-//! formula-engine helper, hence living in `formula/` rather than `kbi/` (`DATA_MODEL.md` §3).
+//! formula-engine helper, hence living in `formula/` rather than `business_driver/` (`DATA_MODEL.md` §3).
 
 use super::context::FormulaContext;
 use super::reader::FormulaReader;
-use crate::kbi::KbiStatType;
+use crate::business_driver::BusinessDriverValueType;
 use crate::engine::ForecasterError;
 use joda_rs::LocalDate;
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct KbiCodeRef {
-    pub kbi_code: String,
+pub struct BusinessDriverCodeRef {
+    pub business_driver_code: String,
     pub day_offset: i32,
 }
 
 /// `new KBICode(formulaReader, formula)`, called with the reader positioned just after the
 /// leading `#` (the caller — `KBIFormula::parse` or a function's argument parser — consumes it).
-pub fn parse_kbi_code_ref(
-    owner_kbi_code: &str,
+pub fn parse_business_driver_code_ref(
+    owner_business_driver_code: &str,
     reader: &mut FormulaReader,
-) -> Result<KbiCodeRef, ForecasterError> {
-    let kbi_code = read_kbi_code_text(owner_kbi_code, reader)?;
-    let day_offset = read_day_offset(owner_kbi_code, reader)?;
-    Ok(KbiCodeRef {
-        kbi_code,
+) -> Result<BusinessDriverCodeRef, ForecasterError> {
+    let business_driver_code = read_business_driver_code_text(owner_business_driver_code, reader)?;
+    let day_offset = read_day_offset(owner_business_driver_code, reader)?;
+    Ok(BusinessDriverCodeRef {
+        business_driver_code,
         day_offset,
     })
 }
 
-fn read_kbi_code_text(
-    owner_kbi_code: &str,
+fn read_business_driver_code_text(
+    owner_business_driver_code: &str,
     reader: &mut FormulaReader,
 ) -> Result<String, ForecasterError> {
     let mut temp = String::new();
@@ -44,8 +44,8 @@ fn read_kbi_code_text(
     }
 
     if !found_bracket {
-        return Err(ForecasterError::KbiCompute {
-            kbi_code: owner_kbi_code.to_string(),
+        return Err(ForecasterError::BusinessDriverCompute {
+            business_driver_code: owner_business_driver_code.to_string(),
             message: "Unable to locate the day offset bracket.".to_string(),
         });
     }
@@ -53,7 +53,7 @@ fn read_kbi_code_text(
     Ok(temp)
 }
 
-fn read_day_offset(owner_kbi_code: &str, reader: &mut FormulaReader) -> Result<i32, ForecasterError> {
+fn read_day_offset(owner_business_driver_code: &str, reader: &mut FormulaReader) -> Result<i32, ForecasterError> {
     let mut temp = String::new();
     let mut found_bracket = false;
 
@@ -67,40 +67,40 @@ fn read_day_offset(owner_kbi_code: &str, reader: &mut FormulaReader) -> Result<i
     }
 
     if !found_bracket {
-        return Err(ForecasterError::KbiCompute {
-            kbi_code: owner_kbi_code.to_string(),
+        return Err(ForecasterError::BusinessDriverCompute {
+            business_driver_code: owner_business_driver_code.to_string(),
             message: "Unable to find the closing bracket for the day offset.".to_string(),
         });
     }
 
-    temp.parse::<i32>().map_err(|_| ForecasterError::KbiCompute {
-        kbi_code: owner_kbi_code.to_string(),
+    temp.parse::<i32>().map_err(|_| ForecasterError::BusinessDriverCompute {
+        business_driver_code: owner_business_driver_code.to_string(),
         message: format!("'{temp}' is not a valid day offset."),
     })
 }
 
-impl KbiCodeRef {
+impl BusinessDriverCodeRef {
     /// `KBICode.calculate(date, kbiReaderWriter, valueType)`.
     pub fn evaluate(
         &self,
-        owner_kbi_code: &str,
+        owner_business_driver_code: &str,
         date: LocalDate,
-        stat_type: KbiStatType,
+        value_type: BusinessDriverValueType,
         ctx: &dyn FormulaContext,
     ) -> Result<f64, ForecasterError> {
-        let kbi_id = ctx.kbi_id_for_code(&self.kbi_code)?.ok_or_else(|| {
-            ForecasterError::KbiCompute {
-                kbi_code: owner_kbi_code.to_string(),
+        let business_driver_id = ctx.business_driver_id_for_code(&self.business_driver_code)?.ok_or_else(|| {
+            ForecasterError::BusinessDriverCompute {
+                business_driver_code: owner_business_driver_code.to_string(),
                 message: format!(
-                    "Unable to find the KBI {} in the database.",
-                    self.kbi_code
+                    "Unable to find the business driver {} in the database.",
+                    self.business_driver_code
                 ),
             }
         })?;
 
         let date_to_read = date.plus_days(self.day_offset as i64);
 
-        ctx.read_kbi_stat_value(kbi_id, date_to_read, stat_type)
+        ctx.read_business_driver_stat_value(business_driver_id, date_to_read, value_type)
     }
 }
 
@@ -111,15 +111,15 @@ mod tests {
     #[test]
     fn parses_code_and_offset() {
         let mut reader = FormulaReader::new("ROOMS[-1]rest");
-        let kbi_code = parse_kbi_code_ref("OWNER", &mut reader).unwrap();
-        assert_eq!(kbi_code.kbi_code, "ROOMS");
-        assert_eq!(kbi_code.day_offset, -1);
+        let business_driver_code = parse_business_driver_code_ref("OWNER", &mut reader).unwrap();
+        assert_eq!(business_driver_code.business_driver_code, "ROOMS");
+        assert_eq!(business_driver_code.day_offset, -1);
         assert_eq!(reader.next(), 'r');
     }
 
     #[test]
     fn missing_bracket_is_an_error() {
         let mut reader = FormulaReader::new("ROOMS");
-        assert!(parse_kbi_code_ref("OWNER", &mut reader).is_err());
+        assert!(parse_business_driver_code_ref("OWNER", &mut reader).is_err());
     }
 }

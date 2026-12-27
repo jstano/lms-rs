@@ -8,8 +8,8 @@
 //! Phase 2 (`past_average`, backed by `PastAverageAnalyzer`); Phase 1 only defines the seam and
 //! exercises it with in-memory stubs in tests.
 //!
-//! `read_kbi_stat_value` deliberately backs three different Java call sites that all reduce to
-//! "read this KBI's override value, else its per-stat-type value, defaulting to 0.0 if both are
+//! `read_business_driver_stat_value` deliberately backs three different Java call sites that all reduce to
+//! "read this business driver's override value, else its per-stat-type value, defaulting to 0.0 if both are
 //! absent": `KBICode.calculate`, `ReadLaborKBIFunction.calculate` (whose `dataSlot` argument uses
 //! the same four codes as `KBIStatType`), and `SameDayLastMonthFunction.calculate`. Java re-derives
 //! this pattern three times (with `ReadLaborKBIFunction`/`SameDayLastMonthFunction` additionally
@@ -17,9 +17,9 @@
 //! `LaborKBIReaderWriter` — the only concrete reader/writer this engine ever runs with, per the
 //! plan) — one trait method is enough to cover all three here.
 
-use crate::kbi::KbiStatType;
+use crate::business_driver::BusinessDriverValueType;
 use crate::engine::ForecasterError;
-use crate::KbiId;
+use crate::BusinessDriverId;
 use joda_rs::LocalDate;
 
 /// `segment_types: ALL,TRANSIENT,GROUP,CONTRACT,CASINO` — the first argument to `ARRIVALSTTL`/
@@ -51,14 +51,14 @@ pub trait FormulaContext {
     /// `KBIList.getKBI(code)` with the SQL fallback in `KBICode.getKBIID`/`ReadLaborKBIFunction
     /// .getKBIID`/etc. collapsed in: every call site in Java either finds it in the in-memory list
     /// or falls back to `select ID from KBI where PropertyID = ? and Code = ?`.
-    fn kbi_id_for_code(&self, code: &str) -> Result<Option<KbiId>, ForecasterError>;
+    fn business_driver_id_for_code(&self, code: &str) -> Result<Option<BusinessDriverId>, ForecasterError>;
 
     /// See the module doc comment above.
-    fn read_kbi_stat_value(
+    fn read_business_driver_stat_value(
         &self,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         date: LocalDate,
-        stat_type: KbiStatType,
+        value_type: BusinessDriverValueType,
     ) -> Result<f64, ForecasterError>;
 
     /// `ArrivalsTotalFunction` / `MarketSegmentTotalFunction.getMarketSegmentTotal("A", ...)`.
@@ -67,7 +67,7 @@ pub trait FormulaContext {
         segment: MarketSegmentType,
         date: LocalDate,
         day_offset: i32,
-        stat_type: KbiStatType,
+        value_type: BusinessDriverValueType,
     ) -> Result<f64, ForecasterError>;
 
     /// `DeparturesTotalFunction` / `getMarketSegmentTotal("D", ...)`.
@@ -76,7 +76,7 @@ pub trait FormulaContext {
         segment: MarketSegmentType,
         date: LocalDate,
         day_offset: i32,
-        stat_type: KbiStatType,
+        value_type: BusinessDriverValueType,
     ) -> Result<f64, ForecasterError>;
 
     /// `GuestsTotalFunction` / `getMarketSegmentTotal("G", ...)`.
@@ -85,7 +85,7 @@ pub trait FormulaContext {
         segment: MarketSegmentType,
         date: LocalDate,
         day_offset: i32,
-        stat_type: KbiStatType,
+        value_type: BusinessDriverValueType,
     ) -> Result<f64, ForecasterError>;
 
     /// `RoomsTotalFunction` / `getMarketSegmentTotal("R", ...)`.
@@ -94,7 +94,7 @@ pub trait FormulaContext {
         segment: MarketSegmentType,
         date: LocalDate,
         day_offset: i32,
-        stat_type: KbiStatType,
+        value_type: BusinessDriverValueType,
     ) -> Result<f64, ForecasterError>;
 
     /// `RevenueTotalFunction`.
@@ -104,7 +104,7 @@ pub trait FormulaContext {
         units: &str,
         date: LocalDate,
         day_offset: i32,
-        stat_type: KbiStatType,
+        value_type: BusinessDriverValueType,
     ) -> Result<f64, ForecasterError>;
 
     /// `ConfigRoomsFunction` — `Property.getNumberRooms()`.
@@ -113,7 +113,7 @@ pub trait FormulaContext {
     /// `PastAverageFunction` — backed by `PastAverageAnalyzer` (Phase 2).
     fn past_average(
         &self,
-        kbi_id: KbiId,
+        business_driver_id: BusinessDriverId,
         number_data_points: i32,
         date: LocalDate,
     ) -> Result<f64, ForecasterError>;

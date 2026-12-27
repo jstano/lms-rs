@@ -5,36 +5,36 @@
 use joda_rs::LocalDate;
 
 use crate::engine::ForecasterError;
-use crate::kbi::Kbi;
-use crate::{KbiId, PropertyId, StandardSetId};
+use crate::business_driver::BusinessDriver;
+use crate::{BusinessDriverId, PropertyId, StandardSetId};
 
 /// `ForecastThread.getKbiSetIdForStandardSetId` + `KBIList.loadKBIs`/`KBI.createKBI`. There is no
 /// `TRecordset` equivalent in this crate (per `DATA_MODEL.md`'s "no persistence layer of its own"
-/// stance, same as `scheduler`), so `load_kbi_list` hands back fully-built `Kbi` domain objects
+/// stance, same as `scheduler`), so `load_business_driver_list` hands back fully-built `BusinessDriver` domain objects
 /// directly — the multi-table join (`KBI`/`KBIConfig`/`KBIBudgetConfig`/`KBILaborConfig`) plus each
 /// subtype's own load (`CalculatedKBI`'s `KBIConfigFormula` read, `StatisticalKBI`'s
 /// `KBIConfigStatistical`/`KBIConfigTAES`/`KBIConfigRegression` reads, `PercentOfBaseKBI`'s
-/// `KBIConfigPercent` read) and `KBI.load()`'s flag loading (`io::load_kbi_flags`) are all a real
+/// `KBIConfigPercent` read) and `KBI.load()`'s flag loading (`io::load_business_driver_flags`) are all a real
 /// implementation's concern, not this crate's. `KBIList.loadBasisForPercentOfBaseKBIs` needs no
 /// separate modeling: it only resolves each `PercentOfBaseKBI`'s `baseKBIID` into a `KBI` object
 /// reference for `PercentOfBaseKBIAnalyzer` to call back into, but the Rust port's
-/// `PercentOfBaseLookupPort::read_base_kbi_value` (Phase 2) already reads the base KBI's *value*
-/// directly rather than holding a reference to its domain object, so `PercentOfBaseKbiData
-/// ::base_kbi_id` is all `load_kbi_list` needs to populate.
-pub trait KbiSetPort {
+/// `PercentOfBaseLookupPort::read_base_business_driver_value` (Phase 2) already reads the base business driver's *value*
+/// directly rather than holding a reference to its domain object, so `PercentOfBaseBusinessDriverData
+/// ::base_business_driver_id` is all `load_business_driver_list` needs to populate.
+pub trait BusinessDriverSetPort {
     /// `ForecastThread.getKbiSetIdForStandardSetId` — `SELECT KBISetID FROM StandardSet WHERE ID
     /// = ?`. Java throws `IllegalStateException` when no row matches; that maps to
     /// `ForecasterError::DataAccess` here.
-    fn kbi_set_id_for_standard_set(&self, standard_set_id: StandardSetId) -> Result<i32, ForecasterError>;
+    fn business_driver_set_id_for_standard_set(&self, standard_set_id: StandardSetId) -> Result<i32, ForecasterError>;
 
     /// `KBIList.loadKBIs`, ordered by `KBI.Name` (`ORDER BY KBI.Name` in the Java query) so
     /// iteration order matches Java's.
-    fn load_kbi_list(&self, property_id: PropertyId, kbi_set_id: i32) -> Result<Vec<Kbi>, ForecasterError>;
+    fn load_business_driver_list(&self, property_id: PropertyId, business_driver_set_id: i32) -> Result<Vec<BusinessDriver>, ForecasterError>;
 }
 
 /// `ForecastThread.checkMarketSegments`'s `MarketSegment` enumeration. The `KBIStat`/
-/// `KBIStatOverride` reads that method also does are already covered by `io::KbiStatReaderPort`
-/// (`read_kbi_stat_data`'s `fst_value()` / `read_kbi_override_value`) — no separate port needed for
+/// `KBIStatOverride` reads that method also does are already covered by `io::BusinessDriverStatReaderPort`
+/// (`read_business_driver_stat_data`'s `fst_value()` / `read_business_driver_override_value`) — no separate port needed for
 /// those, they're the exact same row shapes Phase 3 already modeled.
 pub trait MarketSegmentCheckPort {
     fn market_segments(&self, property_id: PropertyId) -> Result<Vec<MarketSegmentRow>, ForecasterError>;
@@ -46,20 +46,20 @@ pub trait MarketSegmentCheckPort {
 /// guard being the *first* thing it does with each row).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MarketSegmentRow {
-    pub rooms_kbi_id: KbiId,
+    pub rooms_business_driver_id: BusinessDriverId,
     /// `arrivalsKBIID > 0 ? kbiList.getKBI(arrivalsKBIID) : null`.
-    pub arrivals_kbi_id: Option<KbiId>,
-    pub guests_kbi_id: Option<KbiId>,
-    pub departures_kbi_id: Option<KbiId>,
+    pub arrivals_business_driver_id: Option<BusinessDriverId>,
+    pub guests_business_driver_id: Option<BusinessDriverId>,
+    pub departures_business_driver_id: Option<BusinessDriverId>,
 }
 
 /// `ForecastThread.checkRevenueCenters`'s three query surfaces: the `RevenueCenter`/
 /// `RevenueCenterPeriod`/`RevenueCenterPeriodStandardSet` join, the `CalendarPlan`/
 /// `CalendarPlanDate` lookup, and `RevenueCenterPeriodDay`.
 pub trait RevenueCenterCheckPort {
-    /// The `revCenterRS` query: one row per revenue-center KBI in scope for this property/standard
+    /// The `revCenterRS` query: one row per revenue-center business driver in scope for this property/standard
     /// set.
-    fn revenue_center_kbis(&self, property_id: PropertyId, standard_set_id: StandardSetId) -> Result<Vec<RevenueCenterKbiRow>, ForecasterError>;
+    fn revenue_center_business_drivers(&self, property_id: PropertyId, standard_set_id: StandardSetId) -> Result<Vec<RevenueCenterBusinessDriverRow>, ForecasterError>;
 
     /// `CalendarPlan` lookup by id, plus its `Sun..SatOpen` flags (index 0 = Sunday, matching
     /// `daysOpen[date.dayOfWeek() - 1]`'s Sun-first convention). `None` when `calendarPlanID == 0`
@@ -76,8 +76,8 @@ pub trait RevenueCenterCheckPort {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RevenueCenterKbiRow {
-    pub kbi_id: KbiId,
+pub struct RevenueCenterBusinessDriverRow {
+    pub business_driver_id: BusinessDriverId,
     pub revenue_center_period_standard_set_id: i32,
     pub calendar_plan_id: i32,
 }
