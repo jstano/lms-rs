@@ -166,10 +166,10 @@ Drop the column unless the Rust code needs the table.
 ### 2i. `planner` concepts with no legacy table
 For each, design a table or mark it as not persisted.
 
-- [ ] `DistributionSchedule` / `DistributionPattern`
-- [ ] `DynamicSpreadStandard`
-- [ ] `BusinessDriverValues`
-- [ ] `Location` (likely the same as `property`)
+- [x] `DistributionSchedule` / `DistributionPattern`: `flow_plan` / `flow_pattern` and `flow_pattern_period`
+- [x] `DynamicSpreadStandard`: `dynamic_spread_standard`; observed volumes in `dynamic_spread_value`
+- [x] `BusinessDriverValues`: `business_driver_stat`
+- [x] `Location`: `property`
 
 ## Phase 3: Rename in Rust
 
@@ -178,6 +178,8 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 - [ ] `forecaster`: `Kbi*` to `BusinessDriver*` (types, traits, fields, modules). `StatKbiType` becomes `BusinessDriverStatType`; `KbiStatType` is a different concept and needs another name
 - [ ] `forecaster`: remove the unused `unit_id` field and `UnitId` (the column is gone)
 - [ ] `planner`: remove remaining "KBI" mentions outside Java references
+- [ ] `planner`: replace `Location` and `LocationId` with `PropertyId`
+- [ ] `planner`: `DistributionPattern` to `FlowPattern` and `DistributionSchedule` to `FlowPlan`, with their ID types and fields
 - [ ] `planner`: keep `Job` (it is the job level); check each `job_id` / `assignment_id` against the convention
 - [ ] `scheduler`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
 - [ ] `scheduler`: `job_parent_assignment_id` to a name that follows the convention
@@ -208,6 +210,8 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 - [ ] `employee_job_status.pay_type_code`: required in schema, optional in `scheduler`
 - [ ] `employee_job_status.contract_hours`: optional in schema and `workrules`, required in `scheduler`
 - [ ] `employee_shift_punch.rounded`: optional enum in schema, `bool` in `workrules`
+- [ ] `flow_pattern.total_actual`: decimal in schema, `i32` `total_units` in `planner`
+- [ ] `flow_plan.start_date`, `end_date`: required in schema, missing in `planner`
 - [ ] Audit every remaining Rust field against its column (only spot-checked so far)
 - [ ] Decide whether entities that differ between crates (`Employee`, `EmployeeShift`, `PlannedShift`, `Property`) stay per-crate or move to a shared crate
 - [ ] Check which date `workrules` means by `period_end_date`: `property.period_end_date` or `current_pp_end_date`
@@ -217,6 +221,7 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 - [ ] Compare indexes and min/max limits with legacy
 - [ ] Validate `schema.xml`: every relation target and enum type exists
 - [ ] Map every port trait method to the tables it reads or writes
+- [ ] Check which `business_driver_stat` value (estimate, forecast, adjusted, actual) fills `planner` `BusinessDriverValues`, and its decimal to `i32` conversion
 - [ ] Find where `time_clock_result.rs` belongs, or mark it as not persisted
 - [ ] Correct `PERSISTENCE_ENTITIES.md` (it says `Assignment` was renamed to `labor_structure` in the code; it maps `planner`'s `job.rs` to `MasterJob`, but `Job` is the job-level `labor_structure` node; it says `MasterJob` became table `job`, now removed)
 - [ ] `cargo test --workspace` passes
@@ -224,6 +229,13 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: `planner` concepts with no legacy table (2i)
+
+- All four map to existing tables; `schema.xml` is unchanged. Phase 2 is done.
+- Decided: `planner` takes the schema and Java names, `FlowPattern` and `FlowPlan` (Phase 3).
+- Confirmed: `business_driver.unit_id` stays removed, with no `unit` table.
+- Left: Phase 3 onward.
 
 ### 2026-12-27: optional ID columns (2h)
 
