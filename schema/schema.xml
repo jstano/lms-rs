@@ -19,8 +19,6 @@
          <column name="hire_date" type="date" required="true"/>
          <column name="seniority_date" type="date" required="true"/>
          <column name="work_class_id" type="uuid" required="true"/>
-         <column name="emp_class_id" type="uuid"/>
-         <column name="sec_emp_class_id" type="uuid"/>
          <column name="birth_date" type="date"/>
          <column name="alt_emp_id" type="varchar" length="25"/>
          <column name="payroll_emp_id" type="varchar" length="25"/>
@@ -35,7 +33,6 @@
          <column name="address" type="varchar" length="50"/>
          <column name="address2" type="varchar" length="50"/>
          <column name="city" type="varchar" length="50"/>
-         <column name="state_id" type="uuid"/>
          <column name="zip" type="varchar" length="25"/>
          <column name="home_phone" type="varchar" length="25"/>
          <column name="mobile_phone" type="varchar" length="25"/>
@@ -121,7 +118,6 @@
          <column name="emp_approved_dt" type="datetime"/>
          <column name="mgr_approved_dt" type="datetime"/>
          <column name="mgr_approved_by" type="uuid"/>
-         <column name="check_id" type="uuid"/>
          <column name="planned_shift_id" type="uuid"/>
          <column name="notes" type="varchar" length="400"/>
          <column name="overlap" type="boolean" required="true"/>
@@ -168,6 +164,40 @@
          <relation src="shift_category_id" table="shift_category" column="id" type="cascade"/>
          <relation src="planned_shift_id" table="planned_shift" column="id" type="setnull"/>
          <relation src="property_id" table="property" column="id" type="cascade"/>
+         <relation src="reallocated_from_adjustment_id" table="employee_shift_adjustment" column="id" type="cascade"/>
+      </relations>
+   </table>
+
+   <table name="employee_shift_adjustment" data="true" compress="true">
+      <columns>
+         <column name="id" type="uuid" required="true"/>
+         <column name="property_id" type="uuid" required="true"/>
+         <column name="employee_shift_id" type="uuid" required="true"/>
+         <column name="source" type="enum" length="1" required="true" enumType="ShiftAdjustSourceType"/>
+         <column name="adj_type" type="enum" length="1" required="true" enumType="ShiftAdjustType"/>
+         <column name="reason" type="varchar" length="100" required="true"/>
+         <column name="changed_on_dt" type="datetime"/>
+         <column name="changed_by_user_id" type="uuid"/>
+         <column name="adj_hours" type="decimal" length="9" scale="4"/>
+         <column name="rule_item_id" type="uuid"/>
+      </columns>
+      <keys>
+         <primary cluster="false">
+            <column name="id"/>
+         </primary>
+         <unique cluster="true">
+            <column name="property_id"/>
+            <column name="employee_shift_id"/>
+            <column name="id"/>
+         </unique>
+         <index include="id">
+            <column name="employee_shift_id"/>
+         </index>
+      </keys>
+      <relations>
+         <relation src="employee_shift_id" table="employee_shift" column="id" type="cascade"/>
+         <relation src="rule_item_id" table="rule_item" column="id" type="setnull"/>
+         <relation src="property_id" table="property" column="id" type="cascade"/>
       </relations>
    </table>
 
@@ -186,14 +216,12 @@
          <column name="home" type="boolean" required="true"/>
          <column name="start_date" type="date" required="true"/>
          <column name="end_date" type="date" required="true"/>
-         <column name="pay_rate_reason_id" type="uuid"/>
          <column name="hourly_rate" type="decimal" length="9" scale="4"/>
          <column name="annual_rate" type="decimal" length="19" scale="4"/>
          <column name="piece_rate" type="decimal" length="9" scale="4"/>
          <column name="salary_dist_id" type="uuid"/>
          <column name="contract_hours" type="decimal" length="9" scale="2"/>
          <column name="contract_days" type="decimal" length="9" scale="2"/>
-         <column name="reconcile_code_id" type="uuid"/>
       </columns>
       <keys>
          <primary cluster="false">
@@ -265,10 +293,6 @@
          <column name="analysis_standard_set_id" type="uuid"/>
          <column name="planning_period_end_date" type="date"/>
          <column name="calendar_plan_id" type="uuid"/>
-         <column name="state_id" type="uuid"/>
-         <column name="region_id" type="uuid"/>
-         <column name="brand_id" type="uuid"/>
-         <column name="portfolio_id" type="uuid"/>
          <column name="fte_factor" type="decimal" length="9" scale="2"/>
          <column name="ot_rate" type="decimal" length="9" scale="2"/>
          <column name="dt_rate" type="decimal" length="9" scale="2"/>
@@ -292,7 +316,6 @@
          <column name="market_segment_forecast_accuracy_moderate_threshold" type="short" required="true" default="10" minValue="1" maxValue="100"/>
          <column name="market_segment_forecast_accuracy_critical_threshold" type="short" required="true" default="20" minValue="1" maxValue="100"/>
          <column name="temperature_scale" type="enum" length="1" required="true" enumType="TemperatureScaleType" default="'F'"/>
-         <column name="client_id" type="uuid" required="false"/>
       </columns>
       <keys>
          <primary>
@@ -300,15 +323,12 @@
          </primary>
          <unique>
             <column name="name"/>
-            <column name="client_id"/>
          </unique>
          <unique>
             <column name="code"/>
-            <column name="client_id"/>
          </unique>
          <unique>
             <column name="alt_code"/>
-            <column name="client_id"/>
          </unique>
       </keys>
       <relations>
@@ -333,9 +353,7 @@
          <column name="duration" type="decimal" length="9" scale="4" required="true"/>
          <column name="source" type="enum" length="1" required="true" enumType="ShiftSourceType"/>
          <column name="labor_structure_id" type="uuid"/>
-         <column name="work_content_log_id" type="uuid"/>
          <column name="shift_category_id" type="uuid" required="true"/>
-         <column name="planned_event_id" type="uuid"/>
       </columns>
       <keys>
          <primary cluster="false">
@@ -349,9 +367,6 @@
             <column name="start_date_time"/>
             <column name="id"/>
          </unique>
-         <index>
-            <column name="planned_event_id"/>
-         </index>
       </keys>
       <relations>
          <relation src="job_id" table="labor_structure" column="id" type="cascade"/>
@@ -406,7 +421,6 @@
          <column name="is_job" type="boolean" required="true"/>
 
          <!-- misc columns -->
-         <column name="job_category_id" type="uuid"/>
          <column name="event_labor" type="boolean" required="true"/>
          <column name="exclude_from_payroll_export" type="boolean" required="true"/>
          <column name="last_published_date_time" type="datetime"/>
@@ -508,7 +522,6 @@
          <column name="uom" type="enum" length="1" required="true" enumType="UOMType"/>
          <column name="type" type="enum" length="1" required="true" enumType="EarningTypeType"/>
          <column name="accrual_frequency" type="enum" length="1" required="true" enumType="AccrualFrequencyType" default="'P'"/>
-         <column name="earning_category_id" type="uuid"/>
          <column name="include_in_ot_calcs" type="boolean" required="true"/>
          <column name="include_in_base_pay" type="boolean" required="true"/>
          <column name="include_in7_i" type="boolean"/>
@@ -569,10 +582,8 @@
          <column name="dollars" type="decimal" length="9" scale="2"/>
          <column name="total_dollars" type="decimal" length="9" scale="2"/>
          <column name="note" type="varchar" length="400"/>
-         <column name="check_id" type="uuid"/>
          <column name="shift_id" type="uuid"/>
          <column name="rule_item_id" type="uuid"/>
-         <column name="tip_sub_pool_id" type="uuid"/>
          <column name="tor_distribution_id" type="uuid"/>
          <column name="reallocated_from_adjustment_id" type="uuid"/>
          <column name="approval_level" type="byte"/>
@@ -596,12 +607,6 @@
             <column name="shift_id"/>
          </index>
          <index>
-            <column name="check_id"/>
-         </index>
-         <index>
-            <column name="tip_sub_pool_id"/>
-         </index>
-         <index>
             <column name="reallocated_from_adjustment_id"/>
          </index>
          <index>
@@ -616,6 +621,7 @@
          <relation src="shift_id" table="employee_shift" column="id" type="cascade"/>
          <relation src="rule_item_id" table="rule_item" column="id" type="setnull"/>
          <relation src="tor_distribution_id" table="tor_distribution" column="id" type="setnull"/>
+         <relation src="reallocated_from_adjustment_id" table="employee_shift_adjustment" column="id" type="cascade"/>
       </relations>
    </table>
 
@@ -1159,7 +1165,6 @@
          <column name="code" type="varchar" length="25" required="true"/>
          <column name="show_in_module" type="enum" length="1" required="true" enumType="ShowInModuleType"/>
          <column name="master_business_driver_code_id" type="uuid"/>
-         <column name="unit_id" type="uuid"/>
       </columns>
       <keys>
          <primary>
@@ -1527,7 +1532,6 @@
          <column name="period_no" type="short" required="true" minValue="1" maxValue="96"/>
          <column name="period_name" type="varchar" length="50" required="true"/>
          <column name="business_driver_id" type="uuid"/>
-         <column name="unit_id" type="uuid"/>
          <column name="forecast_accuracy_moderate_threshold" type="short" minValue="1" maxValue="100"/>
          <column name="forecast_accuracy_critical_threshold" type="short" minValue="1" maxValue="100"/>
       </columns>
@@ -1762,7 +1766,6 @@
          <column name="work_content_type" type="enum" length="1" required="true" enumType="WorkContentType"/>
          <column name="shift_type" type="enum" length="1" required="true" enumType="PlanType"/>
          <column name="shift_date" type="date" required="true"/>
-         <column name="work_content_log_id" type="uuid"/>
 
          <!-- window -->
          <!-- should these 2 columns be required? -->
@@ -1781,12 +1784,8 @@
          <column name="locked" type="boolean" required="true"/>
 
          <!-- only one of these is used at one time -->
-         <column name="task_standard_id" type="uuid"/>
-         <column name="setup_task_standard_id" type="uuid"/>
-         <column name="tear_down_task_standard_id" type="uuid"/>
 
          <!-- potentially used iff TaskStandardID is used -->
-         <column name="linked_task_standard_id" type="uuid"/>
 
          <column name="description" type="varchar" length="100"/>
          <column name="min_number_employees" type="int"/>
@@ -2214,7 +2213,6 @@
          <column name="status" type="enum" length="1" required="true" default="'P'" enumType="EmployeePointStatus"/>
          <column name="status_changed_by_user_id" type="uuid"/>
          <column name="status_changed_on" type="datetime"/>
-         <column name="reason_excused_id" type="uuid"/>
       </columns>
       <keys>
          <primary cluster="false">
@@ -2256,7 +2254,6 @@
          <column name="status" type="enum" length="1" required="true" default="'P'" enumType="EmployeeEventStatus"/>
          <column name="status_changed_by_user_id" type="uuid"/>
          <column name="status_changed_on" type="datetime"/>
-         <column name="reason_excused_id" type="uuid"/>
       </columns>
       <keys>
          <primary>
@@ -3231,7 +3228,6 @@
          <column name="entered_on" type="datetime" required="true"/>
          <column name="give_away_shift_id" type="uuid"/>
          <column name="planned_shift_id" type="uuid"/>
-         <column name="change_reason_id" type="uuid"/>
          <column name="employee_comments" type="text"/>
          <column name="status" type="enum" length="1" required="true" enumType="TimeOffStatusType"/>
          <column name="status_changed_on" type="datetime"/>
@@ -3244,7 +3240,6 @@
          <column name="hours_tardy" type="decimal" length="9" scale="2"/>
          <column name="auto_approve" type="boolean" required="true"/>
          <column name="expires_on" type="datetime"/>
-         <column name="original_change_reason_id" type="uuid"/>
       </columns>
       <keys>
          <primary>
@@ -3673,6 +3668,19 @@
       <value name="BY_JOB_SCHEDULE_ORDER" code="1"/>
       <value name="BY_SENIORITY" code="2"/>
       <value name="BY_EMPLOYEE_SET" code="3"/>
+   </enum>
+
+   <enum name="ShiftAdjustSourceType">
+      <value name="AUTO" code="A"/>
+      <value name="MANUAL" code="M"/>
+      <value name="RULE" code="R"/>
+   </enum>
+
+   <enum name="ShiftAdjustType">
+      <value name="WORKED" code="W"/>
+      <value name="OT" code="O"/>
+      <value name="DT" code="D"/>
+      <value name="BREAK" code="B"/>
    </enum>
 
    <enum name="ShiftSourceType">
