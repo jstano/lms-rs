@@ -63,8 +63,8 @@ mod java_parity_tests {
         let date = LocalDate::new(2013, 8, 26);
 
         WorkContent::fixed(
-            crate::workcontent::domain::job::JobId::new(),
-            crate::workcontent::domain::property::PropertyId::new(),
+            ids::JobId::new(),
+            ids::PropertyId::new(),
             PlanType::Forecast,
             date,
             &DateTimeRange::of(

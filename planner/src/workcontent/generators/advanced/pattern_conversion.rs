@@ -158,7 +158,7 @@ pub fn calculate_least_common_denominator(a: i32, b: i32) -> Result<i32, Generat
 mod tests {
     use super::*;
     use crate::workcontent::domain::flow_pattern::FlowPatternPeriod;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::PropertyId;
     use date_range_rs::DateTimeRange;
     use joda_rs::LocalDateTime;
     use rstest::rstest;

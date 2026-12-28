@@ -165,11 +165,8 @@ mod tests {
         #[case] expected_total: f64,
         #[case] period_with_work: Option<usize>,
     ) {
-        use crate::workcontent::domain::business_driver::BusinessDriverId;
-        use crate::workcontent::domain::job::JobId;
-        use crate::workcontent::domain::job_shift::JobShiftId;
+        use ids::{BusinessDriverId, JobId, JobShiftId, StandardSetId};
         use crate::workcontent::domain::shift_standard::ShiftStandardRange;
-        use crate::workcontent::domain::standard_set::StandardSetId;
         use crate::workcontent::domain::units::Units;
         use crate::workcontent::domain::work_type::WorkType;
 
@@ -210,11 +207,8 @@ mod tests {
 
     #[test]
     fn filling_gaps_is_reported_rather_than_silently_skipped() {
-        use crate::workcontent::domain::business_driver::BusinessDriverId;
-        use crate::workcontent::domain::job::JobId;
-        use crate::workcontent::domain::job_shift::JobShiftId;
+        use ids::{BusinessDriverId, JobId, JobShiftId, StandardSetId};
         use crate::workcontent::domain::shift_standard::ShiftStandardRange;
-        use crate::workcontent::domain::standard_set::StandardSetId;
         use crate::workcontent::domain::units::Units;
         use crate::workcontent::domain::work_type::WorkType;
 
@@ -244,11 +238,8 @@ mod tests {
 
     #[test]
     fn a_standard_with_no_shape_of_its_own_takes_the_plans_default() {
-        use crate::workcontent::domain::business_driver::BusinessDriverId;
-        use crate::workcontent::domain::job::JobId;
-        use crate::workcontent::domain::job_shift::JobShiftId;
+        use ids::{BusinessDriverId, JobId, JobShiftId, StandardSetId};
         use crate::workcontent::domain::shift_standard::ShiftStandardRange;
-        use crate::workcontent::domain::standard_set::StandardSetId;
         use crate::workcontent::domain::units::Units;
         use crate::workcontent::domain::work_type::WorkType;
 

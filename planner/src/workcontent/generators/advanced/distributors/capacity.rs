@@ -7,7 +7,7 @@
 
 use crate::workcontent::common::date_time_range_with_period_length::DateTimeRangeWithPeriodLength;
 use crate::workcontent::common::numbers;
-use crate::workcontent::domain::business_driver::BusinessDriverId;
+use ids::BusinessDriverId;
 use crate::workcontent::generators::advanced::distribution_item::DistributionItem;
 use crate::workcontent::generators::advanced::generator_parameters::GeneratorParameters;
 use crate::workcontent::generators::advanced::providers::RetentionCapacityProvider;
@@ -107,10 +107,9 @@ fn apply_capacity_to_item(
 mod tests {
     use super::*;
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{PropertyId, StandardSetId};
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_model::PlannerModel;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::generators::advanced::generator_parameters::fixtures::Context;
     use crate::workcontent::generators::advanced::providers::RetentionCapacityUtilization;
     use date_range_rs::{DateRange, DateTimeRange};

@@ -1,11 +1,10 @@
 use crate::workcontent::common::dates;
-use crate::workcontent::domain::business_driver::{BusinessDriver, BusinessDriverId};
+use crate::workcontent::domain::business_driver::BusinessDriver;
+use ids::{BusinessDriverId, PropertyId, StandardSetId};
 use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
 use crate::workcontent::domain::job::Job;
-use crate::workcontent::domain::property::PropertyId;
 use crate::workcontent::domain::plan_type::PlanType;
 use crate::workcontent::domain::planner_mode::PlannerMode;
-use crate::workcontent::domain::standard_set::StandardSetId;
 use date_range_rs::DateRange;
 use joda_rs::{DayOfWeek, LocalDate};
 use std::collections::HashMap;

@@ -5,7 +5,8 @@
 
 use crate::workcontent::common::break_length_calculator;
 use crate::workcontent::common::numbers;
-use crate::workcontent::domain::job_shift::{JobShiftDefinition, JobShiftId};
+use crate::workcontent::domain::job_shift::JobShiftDefinition;
+use ids::JobShiftId;
 use crate::workcontent::domain::planner_settings::PlannerSettings;
 use joda_rs::LocalDate;
 use joda_rs::constants::MINUTES_PER_HOUR;

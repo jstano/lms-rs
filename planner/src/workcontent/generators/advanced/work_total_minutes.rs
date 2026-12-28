@@ -63,12 +63,8 @@ pub fn shift_length_for_standards(params: &GeneratorParameters) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
-    use crate::workcontent::domain::environment::EnvironmentId;
-    use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::job_shift::JobShiftId;
+    use ids::{BusinessDriverId, EnvironmentId, JobId, JobShiftId, StandardSetId};
     use crate::workcontent::domain::shift_standard::{ShiftStandardRange, ShiftStandardValue};
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::domain::units::Units;
     use crate::workcontent::generators::advanced::generator_parameters::fixtures::Context;
     use crate::workcontent::generators::advanced::providers::EnvironmentResolver;

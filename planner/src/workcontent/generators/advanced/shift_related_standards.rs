@@ -143,17 +143,14 @@ fn driver_value_for(standard: &ShiftStandard, params: &GeneratorParameters) -> i
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
+    use ids::{BusinessDriverId, EnvironmentId, JobId, JobShiftId, PropertyId, StandardSetId};
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
-    use crate::workcontent::domain::environment::EnvironmentId;
-    use crate::workcontent::domain::job::{Job, JobId};
-    use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition, JobShiftId};
-    use crate::workcontent::domain::property::PropertyId;
+    use crate::workcontent::domain::job::Job;
+    use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition };
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_model::PlannerModel;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::shift_standard::{ShiftStandardRange, ShiftStandardValue};
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::domain::units::Units;
     use crate::workcontent::generators::advanced::providers::{
         BusinessDriverOpenness, EnvironmentResolver,

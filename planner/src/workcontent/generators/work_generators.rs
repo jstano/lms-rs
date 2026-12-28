@@ -1,4 +1,5 @@
-use crate::workcontent::domain::job::{Job, JobId};
+use crate::workcontent::domain::job::Job;
+use ids::JobId;
 use crate::workcontent::domain::labor_data::LaborData;
 use crate::workcontent::domain::planned_shift::PlannedShift;
 use crate::workcontent::domain::planner_model::PlannerModel;
@@ -92,7 +93,7 @@ pub fn create(standard_type: StandardType) -> Box<dyn WorkGenerator> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::job::JobId;
+    use ids::JobId;
     use crate::workcontent::domain::labor_data::LaborData;
     use crate::workcontent::domain::planned_shift::PlannedShift;
     use joda_rs::LocalDate;

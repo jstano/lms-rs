@@ -110,7 +110,7 @@ pub fn populate_min_max_distribution(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::environment::EnvironmentId;
+    use ids::EnvironmentId;
     use crate::workcontent::domain::job::Job;
     use crate::workcontent::domain::job_min_max_coverage::JobMinMaxCoverage;
     use crate::workcontent::generators::advanced::generator_parameters::fixtures::Context;

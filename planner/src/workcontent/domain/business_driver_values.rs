@@ -1,4 +1,4 @@
-use crate::workcontent::domain::business_driver::BusinessDriverId;
+use ids::BusinessDriverId;
 use joda_rs::LocalDate;
 use std::collections::HashMap;
 

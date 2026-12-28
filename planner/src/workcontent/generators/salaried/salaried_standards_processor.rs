@@ -111,14 +111,12 @@ impl SalariedStandardsProcessor for SalariedStandardsProcessorImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::job_shift::{JobShiftDefinition, JobShiftId};
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{JobId, JobShiftId, PropertyId, StandardSetId};
+    use crate::workcontent::domain::job_shift::JobShiftDefinition;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::salaried_standard::SalariedStandard;
     use crate::workcontent::domain::salary_mode::SalaryMode;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use date_range_rs::DateRange;
     use joda_rs::{DayOfWeek, LocalTime};
     use std::collections::HashMap;

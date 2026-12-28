@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn the_ceiling_wins_where_the_floor_and_ceiling_conflict() {
-        use crate::workcontent::domain::environment::EnvironmentId;
+        use ids::EnvironmentId;
         use crate::workcontent::domain::job::Job;
         use crate::workcontent::domain::job_min_max_coverage::JobMinMaxCoverage;
 

@@ -10,13 +10,11 @@
 //! expectations — the exact shift times — are kept, because those are the part
 //! that carries information.
 
-use crate::workcontent::domain::business_driver::BusinessDriverId;
+use ids::{BusinessDriverId, EnvironmentId, JobId, PropertyId, StandardSetId};
 use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
 use crate::workcontent::domain::distribution_method::DistributionMethod;
-use crate::workcontent::domain::environment::EnvironmentId;
-use crate::workcontent::domain::job::{Job, JobId};
+use crate::workcontent::domain::job::Job;
 use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition};
-use crate::workcontent::domain::property::PropertyId;
 use crate::workcontent::domain::non_flowed_distribution_method::NonFlowedDistributionMethod;
 use crate::workcontent::domain::non_meal_break::NonMealBreak;
 use crate::workcontent::domain::planned_shift::PlannedShift;
@@ -24,7 +22,6 @@ use crate::workcontent::domain::planner_mode::PlannerMode;
 use crate::workcontent::domain::planner_model::PlannerModel;
 use crate::workcontent::domain::planner_settings::PlannerSettings;
 use crate::workcontent::domain::shift_standard::{ShiftStandard, ShiftStandardRange};
-use crate::workcontent::domain::standard_set::StandardSetId;
 use crate::workcontent::domain::units::Units;
 use crate::workcontent::domain::work_type::WorkType;
 use crate::workcontent::generators::advanced::existing_planned_shift_matcher::ExistingPlannedShiftMatcher;

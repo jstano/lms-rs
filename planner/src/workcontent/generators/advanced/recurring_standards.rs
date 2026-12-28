@@ -99,18 +99,16 @@ fn variable_hours_for(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
+    use ids::{BusinessDriverId, JobId, JobShiftId, PropertyId, StandardSetId};
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
-    use crate::workcontent::domain::job::{Job, JobId};
-    use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition, JobShiftId};
-    use crate::workcontent::domain::property::PropertyId;
+    use crate::workcontent::domain::job::Job;
+    use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition };
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_model::PlannerModel;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::recurring_task_standard::{
         FrequencyType, MonthlyIntervalType, RecurringVariableWork,
     };
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::generators::advanced::providers::BusinessDriverOpenness;
     use date_range_rs::DateRange;
     use joda_rs::{DayOfWeek, LocalDate, LocalTime};

@@ -51,8 +51,7 @@ fn create_planned_shift(work_content: &WorkContent) -> PlannedShift {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{JobId, PropertyId};
     use crate::workcontent::domain::plan_type::PlanType;
     use date_range_rs::DateTimeRange;
     use joda_rs::{LocalDate, LocalTime};
@@ -145,8 +144,7 @@ mod tests {
 #[cfg(test)]
 mod java_parity_tests {
     use super::*;
-    use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{JobId, PropertyId};
     use crate::workcontent::domain::plan_type::PlanType;
     use date_range_rs::DateTimeRange;
     use joda_rs::{LocalDate, LocalTime};

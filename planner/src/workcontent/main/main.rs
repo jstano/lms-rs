@@ -25,9 +25,9 @@ pub fn generate_work_content(
 mod tests {
     use super::*;
     use crate::workcontent::domain::job::Job;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{PropertyId, StandardSetId};
     use crate::workcontent::domain::planner_mode::PlannerMode;
-    use crate::workcontent::domain::standard_set::{StandardSet, StandardSetId};
+    use crate::workcontent::domain::standard_set::StandardSet;
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
     use std::collections::HashMap;
@@ -65,9 +65,8 @@ mod tests {
     /// The generators are chosen per job, so one model can mix them.
     mod end_to_end {
         use super::*;
-        use crate::workcontent::domain::business_driver::BusinessDriverId;
+        use ids::{BusinessDriverId, JobId};
         use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
-        use crate::workcontent::domain::job::JobId;
         use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition};
         use crate::workcontent::domain::planner_settings::PlannerSettings;
         use crate::workcontent::domain::salaried_standard::SalariedStandard;

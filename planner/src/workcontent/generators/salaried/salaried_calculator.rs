@@ -63,9 +63,7 @@ fn weekly_hours(standard: &SalariedStandard, date: LocalDate) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::job_shift::JobShiftId;
-    use crate::workcontent::domain::standard_set::StandardSetId;
+    use ids::{JobId, JobShiftId, StandardSetId};
     use rstest::rstest;
 
     fn monthly_standard(hours_per_year: Option<f64>) -> SalariedStandard {

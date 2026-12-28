@@ -80,7 +80,7 @@ fn slots_per_period(period_length: i32) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::environment::EnvironmentId;
+    use ids::EnvironmentId;
     use date_range_rs::DateTimeRange;
     use joda_rs::LocalDateTime;
     use rstest::rstest;

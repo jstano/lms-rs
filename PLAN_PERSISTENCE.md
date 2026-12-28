@@ -192,7 +192,8 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 
 - [x] UUID version for new rows: v7
 - [x] `planner`: keep the ID newtypes; generate v7
-- [ ] Add a shared crate for the ID newtypes and move `planner`'s into it
+- [x] Add a shared crate `ids` for the ID newtypes and move `planner`'s into it. Add `from_uuid`,
+  `uuid` and `Ord`, so stored IDs can be loaded and sorted, and `LaborStructureId`
 - [ ] `forecaster`: `i32` newtypes and fields to the shared `Uuid` newtypes
 - [ ] `scheduler`: `i32` IDs to the shared newtypes
 - [ ] `workrules`: `i32` IDs to the shared newtypes
@@ -230,6 +231,16 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 4, `ids` crate
+
+- `ids` holds `planner`'s 16 newtypes and `LaborStructureId`. `planner` imports them as
+  `ids::JobId`; `domain/property.rs` held only an ID, so it is gone.
+- Every ID has `new` (v7), `from_uuid`, `uuid` and `Ord`. Each crate adds its own further IDs to
+  `ids` when it adopts it.
+- `JobId` and `LaborStructureId` have no conversion between them yet; add one where code treats a
+  job as any node.
+- Left: `forecaster` onward.
 
 ### 2026-12-27: Phase 4, newtypes kept
 

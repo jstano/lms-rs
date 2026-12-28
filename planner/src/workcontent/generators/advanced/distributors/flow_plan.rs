@@ -128,12 +128,9 @@ fn round_fractional_minutes(minutes: f64, params: &GeneratorParameters) -> f64 {
 mod tests {
     use super::*;
     use crate::workcontent::common::date_time_range_with_period_length::DateTimeRangeWithPeriodLength;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
+    use ids::{BusinessDriverId, JobId, JobShiftId, StandardSetId};
     use crate::workcontent::domain::distribution_method::DistributionMethod;
-    use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::job_shift::JobShiftId;
     use crate::workcontent::domain::shift_standard::ShiftStandardRange;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::domain::units::Units;
     use crate::workcontent::domain::work_type::WorkType;
     use crate::workcontent::generators::advanced::generator_parameters::fixtures::Context;

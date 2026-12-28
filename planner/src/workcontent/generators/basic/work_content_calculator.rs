@@ -102,7 +102,7 @@ impl<'a> WorkContentCalculator<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::job_shift::JobShiftId;
+    use ids::JobShiftId;
     use crate::workcontent::generators::basic::basic_calculator::{
         BasicCalculator, BasicCalculatorImpl,
     };
@@ -239,7 +239,7 @@ mod tests {
 #[cfg(test)]
 mod java_parity_tests {
     use super::*;
-    use crate::workcontent::domain::job_shift::JobShiftId;
+    use ids::JobShiftId;
     use joda_rs::{DayOfWeek, LocalDateTime, LocalTime};
     use rstest::rstest;
 

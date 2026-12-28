@@ -62,13 +62,11 @@ impl NonStaffResults {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
+    use ids::{BusinessDriverId, EnvironmentId, JobId, PropertyId, StandardSetId};
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
     use crate::workcontent::domain::distribution_method::DistributionMethod;
-    use crate::workcontent::domain::environment::EnvironmentId;
-    use crate::workcontent::domain::job::{Job, JobId};
+    use crate::workcontent::domain::job::Job;
     use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition};
-    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::non_flowed_distribution_method::NonFlowedDistributionMethod;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_model::PlannerModel;
@@ -79,7 +77,6 @@ mod tests {
     use crate::workcontent::domain::shift_standard::{
         ShiftStandard, ShiftStandardRange, ShiftStandardValue,
     };
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::domain::units::Units;
     use crate::workcontent::domain::work_type::WorkType;
     use crate::workcontent::generators::advanced::providers::EnvironmentResolver;

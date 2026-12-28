@@ -1,14 +1,5 @@
-use crate::id_type;
-use crate::workcontent::domain::business_driver::BusinessDriverId;
-use crate::workcontent::domain::environment::EnvironmentId;
-use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::job_shift::JobShiftId;
-use crate::workcontent::domain::standard_set::StandardSetId;
+use ids::{BusinessDriverId, DynamicSpreadStandardId, EnvironmentId, JobId, JobShiftId, SpreadStandardId, SpreadStandardValueId, StandardSetId};
 use crate::workcontent::domain::units::Units;
-
-id_type!(SpreadStandardId);
-id_type!(SpreadStandardValueId);
-id_type!(DynamicSpreadStandardId);
 
 /// Whether a spread standard's shape is configured up front or computed per
 /// plan from observed volumes.

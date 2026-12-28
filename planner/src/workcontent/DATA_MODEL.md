@@ -56,7 +56,7 @@ exists in Rust and only makes sense for the non-flowed path):
 ## 2. Entity Catalog
 
 Conventions used throughout:
-- IDs are newtype wrappers via the existing `id_type!` macro (`common/id_type.rs`), uuid-based.
+- IDs are newtype wrappers from the shared `ids` crate, uuid-based.
   Java's mixed `int`/`UUID` PKs are intentionally normalized to uuid everywhere.
 - Related entities are referenced **by id**, not embedded by value (see §4).
 - Dates/times use `joda_rs` (`LocalDate`, `LocalTime`, `LocalDateTime`, `DayOfWeek`) and
@@ -845,7 +845,7 @@ reference `PropertyId`/keep `PlanType`.
 |---|---|---|
 | `id` | `PlannedShiftId` | fixes current `i32` typing |
 | `job_id` | `Option<JobId>` | unchanged |
-| `labor_structure_id` | `Option<LaborStructureId>` | new; Rust has `Option<Uuid>` today |
+| `labor_structure_id` | `Option<LaborStructureId>` | the node below the job |
 | `property_id` | `Option<PropertyId>` | in place |
 | `shift_type` | `Option<PlanType>` | unchanged |
 | `shift_category_id` | `Option<ShiftCategoryId>` | new |
@@ -1004,8 +1004,8 @@ which stay the right shape for this design — only their implementations need t
 
 ## 4. Design Conventions
 
-- **ID strategy** — every new entity gets a newtype id via the existing `id_type!` macro
-  (`common/id_type.rs`), uuid v7. Java's mixed `int`/`UUID` primary keys are intentionally
+- **ID strategy** — every new entity gets a newtype id in the shared `ids` crate,
+  uuid v7. Java's mixed `int`/`UUID` primary keys are intentionally
   normalized to uuid everywhere in this design.
 - **Reference by id, not by value** — related entities are linked via their id type and looked up
   from the owning collection, never embedded by value. This is a deliberate fix, not a
@@ -1057,7 +1057,7 @@ which stay the right shape for this design — only their implementations need t
 - `PlannedShift.id` is `i32` even though the uuid-based `PlannedShiftId` exists and is imported but
   unused.
 - ~~`PlannedShift.assignment_id` is typed `Option<JobId>`~~ — **stale**; it is now
-  `labor_structure_id: Option<Uuid>`.
+  `labor_structure_id: Option<LaborStructureId>`.
 - `BusinessDriverValues` (`domain/business_driver_values.rs`) is unused/superseded by
   `PlannerModel.business_driver_values: HashMap<BusinessDriverId, u32>`; in this design, per-date
   business driver values belong on `BusinessDriverStat`/`DynamicSpreadValue` (§2.4) instead.

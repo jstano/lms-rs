@@ -96,7 +96,7 @@ impl Distributor for ShareWithDistributor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::job::JobId;
+    use ids::JobId;
     use crate::workcontent::generators::advanced::generator_parameters::fixtures::Context;
     use crate::workcontent::generators::advanced::providers::ShareWithScheduleProvider;
     use date_range_rs::DateTimeRange;

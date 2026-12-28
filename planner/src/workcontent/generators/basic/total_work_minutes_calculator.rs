@@ -120,15 +120,12 @@ pub fn calculate_work_minutes_per_unit(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
+    use ids::{BusinessDriverId, JobId, JobShiftId, PropertyId, StandardSetId};
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
-    use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::job_shift::{JobShiftDefinition, JobShiftId};
-    use crate::workcontent::domain::property::PropertyId;
+    use crate::workcontent::domain::job_shift::JobShiftDefinition;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::shift_standard::ShiftStandardRange;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::domain::work_type::WorkType;
     use date_range_rs::DateRange;
     use joda_rs::{DayOfWeek, LocalTime};
@@ -474,15 +471,12 @@ mod tests {
 #[cfg(test)]
 mod java_parity_tests {
     use super::*;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
+    use ids::{BusinessDriverId, JobId, JobShiftId, PropertyId, StandardSetId};
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
-    use crate::workcontent::domain::job::JobId;
-    use crate::workcontent::domain::job_shift::{JobShiftDefinition, JobShiftId};
-    use crate::workcontent::domain::property::PropertyId;
+    use crate::workcontent::domain::job_shift::JobShiftDefinition;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::shift_standard::ShiftStandardRange;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::domain::work_type::WorkType;
     use date_range_rs::DateRange;
     use joda_rs::{DayOfWeek, LocalTime};

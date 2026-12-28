@@ -1,5 +1,5 @@
 use joda_rs::LocalDate;
-use crate::workcontent::domain::job::JobId;
+use ids::JobId;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LaborData {

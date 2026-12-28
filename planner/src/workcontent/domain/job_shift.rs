@@ -1,10 +1,6 @@
-use crate::id_type;
-use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::standard_set::StandardSetId;
+use ids::{JobId, JobShiftId, StandardSetId};
 use date_range_rs::DateTimeRange;
 use joda_rs::{DayOfWeek, LocalDate, LocalTime};
-
-id_type!(JobShiftId);
 
 /// A shift template on a job: a named pattern of start and end times, one
 /// definition per day of week it runs on.

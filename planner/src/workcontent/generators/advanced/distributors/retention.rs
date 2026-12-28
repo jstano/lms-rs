@@ -6,7 +6,7 @@
 //! the array's total deliberately grows.
 
 use crate::workcontent::common::numbers;
-use crate::workcontent::domain::business_driver::BusinessDriverId;
+use ids::BusinessDriverId;
 use crate::workcontent::generators::advanced::distribution_item::DistributionItem;
 use crate::workcontent::generators::advanced::distribution_item_list_creator::{
     DistributionItemListCreator, DistributionItemListCreatorImpl,

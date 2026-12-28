@@ -8,7 +8,6 @@ pub mod job;
 pub mod job_min_max_coverage;
 pub mod job_shift;
 pub mod labor_data;
-pub mod property;
 pub mod meal_break;
 pub mod non_flowed_distribution_method;
 pub mod non_meal_break;

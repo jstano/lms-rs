@@ -1,12 +1,7 @@
-use uuid::Uuid;
-use crate::id_type;
-use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::property::PropertyId;
+use ids::{JobId, LaborStructureId, PlannedShiftId, PropertyId};
 use crate::workcontent::domain::plan_type::PlanType;
 use crate::workcontent::domain::shift_source::ShiftSource;
 use joda_rs::{LocalDate, LocalDateTime};
-
-id_type!(PlannedShiftId);
 
 /// A shift placed on the calendar, mirroring the work content it was created
 /// from.
@@ -23,7 +18,7 @@ pub struct PlannedShift {
     duration: f64,
     source: Option<ShiftSource>,
     /// The node below the job this shift is for; `None` for job-level work.
-    labor_structure_id: Option<Uuid>,
+    labor_structure_id: Option<LaborStructureId>,
 }
 
 impl Default for PlannedShift {
@@ -116,10 +111,10 @@ impl PlannedShift {
         self.source = source;
     }
 
-    pub fn labor_structure_id(&self) -> Option<Uuid> {
+    pub fn labor_structure_id(&self) -> Option<LaborStructureId> {
         self.labor_structure_id
     }
-    pub fn set_labor_structure_id(&mut self, labor_structure_id: Option<Uuid>) {
+    pub fn set_labor_structure_id(&mut self, labor_structure_id: Option<LaborStructureId>) {
         self.labor_structure_id = labor_structure_id;
     }
 }

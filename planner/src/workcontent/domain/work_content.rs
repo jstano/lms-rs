@@ -1,11 +1,7 @@
-use crate::id_type;
-use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::property::PropertyId;
+use ids::{JobId, PropertyId, WorkContentId};
 use crate::workcontent::domain::plan_type::PlanType;
 use date_range_rs::DateTimeRange;
 use joda_rs::{LocalDate, LocalDateTime};
-
-id_type!(WorkContentId);
 
 /// A block of work to be covered on a date.
 ///

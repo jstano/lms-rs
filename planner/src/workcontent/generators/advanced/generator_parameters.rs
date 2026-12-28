@@ -10,7 +10,7 @@ use crate::workcontent::domain::job::Job;
 use crate::workcontent::domain::job_shift::{JobShift, JobShiftDefinition};
 use crate::workcontent::domain::planner_model::PlannerModel;
 use crate::workcontent::domain::planner_settings::PlannerSettings;
-use crate::workcontent::domain::standard_set::StandardSetId;
+use ids::StandardSetId;
 use date_range_rs::DateTimeRange;
 use joda_rs::LocalDate;
 use joda_rs::constants::{HOURS_PER_DAY, MINUTES_PER_HOUR};
@@ -122,9 +122,8 @@ impl<'a> GeneratorParameters<'a> {
 #[cfg(test)]
 pub(crate) mod fixtures {
     use super::*;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{PropertyId, StandardSetId};
     use crate::workcontent::domain::planner_mode::PlannerMode;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use date_range_rs::DateRange;
     use joda_rs::{DayOfWeek, LocalTime};
     use std::collections::HashMap;

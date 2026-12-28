@@ -96,11 +96,9 @@ fn fixed_work_content(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::job_shift::JobShiftId;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{JobShiftId, PropertyId, StandardSetId};
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::generators::basic::basic_calculator::{
         BasicCalculator, BasicCalculatorImpl,
     };
@@ -339,11 +337,9 @@ mod tests {
 #[cfg(test)]
 mod java_parity_tests {
     use super::*;
-    use crate::workcontent::domain::job_shift::JobShiftId;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{JobShiftId, PropertyId, StandardSetId};
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use date_range_rs::DateRange;
     use joda_rs::{DayOfWeek, LocalDateTime, LocalTime};
     use rstest::rstest;

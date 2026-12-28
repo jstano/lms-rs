@@ -1,7 +1,5 @@
-use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::job_shift::JobShiftId;
+use ids::{JobId, JobShiftId, StandardSetId};
 use crate::workcontent::domain::salary_mode::SalaryMode;
-use crate::workcontent::domain::standard_set::StandardSetId;
 
 /// The salaried hours entitlement for one shift of a job.
 ///

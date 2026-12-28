@@ -1,10 +1,6 @@
-use crate::id_type;
-use crate::workcontent::domain::flow_pattern::FlowPatternId;
-use crate::workcontent::domain::property::PropertyId;
+use ids::{FlowPatternId, FlowPlanId, PropertyId};
 use joda_rs::{DayOfWeek, LocalDate};
 use std::collections::HashMap;
-
-id_type!(FlowPlanId);
 
 /// Which intraday curve applies on which day of the week.
 ///

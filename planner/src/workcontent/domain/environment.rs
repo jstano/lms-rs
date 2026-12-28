@@ -1,6 +1,4 @@
-use crate::id_type;
-
-id_type!(EnvironmentId);
+use ids::EnvironmentId;
 
 /// An operating condition a property distinguishes its standards by — a
 /// seasonal mode, a service level, and so on.

@@ -10,9 +10,7 @@
 //! Every trait ships a do-nothing implementation for tests and for callers that
 //! have no such data configured.
 
-use crate::workcontent::domain::business_driver::BusinessDriverId;
-use crate::workcontent::domain::environment::EnvironmentId;
-use crate::workcontent::domain::job::JobId;
+use ids::{BusinessDriverId, EnvironmentId, JobId};
 use crate::workcontent::domain::shift_standard::ShiftStandard;
 use crate::workcontent::common::date_time_range_with_period_length::DateTimeRangeWithPeriodLength;
 use crate::workcontent::generators::advanced::distribution_item::DistributionItem;

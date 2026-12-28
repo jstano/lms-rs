@@ -1,18 +1,13 @@
-use crate::id_type;
-use crate::workcontent::domain::environment::EnvironmentId;
+use ids::{EnvironmentId, JobId, JobShiftId, PropertyId, StandardSetId};
 use crate::workcontent::domain::job_min_max_coverage::JobMinMaxCoverage;
-use crate::workcontent::domain::job_shift::{JobShift, JobShiftId};
-use crate::workcontent::domain::property::PropertyId;
+use crate::workcontent::domain::job_shift::JobShift;
 use crate::workcontent::domain::planner_settings::PlannerSettings;
 use crate::workcontent::domain::recurring_task_standard::RecurringTaskStandard;
 use crate::workcontent::domain::salaried_standard::SalariedStandard;
 use crate::workcontent::domain::shift_standard::ShiftStandard;
 use crate::workcontent::domain::spread_standard::SpreadStandard;
-use crate::workcontent::domain::standard_set::StandardSetId;
 use crate::workcontent::domain::work_type::WorkType;
 use joda_rs::{DayOfWeek, LocalDate};
-
-id_type!(JobId);
 
 pub struct Job {
     id: JobId,
@@ -219,7 +214,7 @@ impl Job {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
+    use ids::BusinessDriverId;
     use crate::workcontent::domain::job_min_max_coverage::JobMinMaxCoverage;
     use crate::workcontent::domain::recurring_task_standard::{
         DurationType, FrequencyType, MonthlyIntervalType,

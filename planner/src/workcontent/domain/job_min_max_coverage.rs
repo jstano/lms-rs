@@ -1,9 +1,4 @@
-use crate::id_type;
-use crate::workcontent::domain::environment::EnvironmentId;
-use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::standard_set::StandardSetId;
-
-id_type!(JobMinMaxCoverageId);
+use ids::{EnvironmentId, JobId, JobMinMaxCoverageId, StandardSetId};
 
 /// Staffing floors and ceilings for a job, at five-minute granularity.
 ///

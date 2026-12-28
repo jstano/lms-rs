@@ -1,6 +1,4 @@
-use crate::id_type;
-
-id_type!(StandardSetId);
+use ids::StandardSetId;
 
 pub struct StandardSet {
     id: StandardSetId

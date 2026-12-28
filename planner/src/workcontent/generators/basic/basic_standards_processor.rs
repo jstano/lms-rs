@@ -145,15 +145,12 @@ impl BasicStandardsProcessor for BasicStandardsProcessorImpl {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::business_driver::BusinessDriverId;
+    use ids::{BusinessDriverId, JobId, PropertyId, StandardSetId};
     use crate::workcontent::domain::business_driver_values::BusinessDriverValues;
-    use crate::workcontent::domain::job::JobId;
     use crate::workcontent::domain::job_shift::JobShiftDefinition;
-    use crate::workcontent::domain::property::PropertyId;
     use crate::workcontent::domain::planner_mode::PlannerMode;
     use crate::workcontent::domain::planner_settings::PlannerSettings;
     use crate::workcontent::domain::shift_standard::{ShiftStandard, ShiftStandardRange};
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use crate::workcontent::domain::units::Units;
     use crate::workcontent::domain::work_type::WorkType;
     use date_range_rs::DateRange;
@@ -196,7 +193,7 @@ mod tests {
     /// A standard yielding `minutes` of work per unit of driver volume.
     fn standard(
         standard_set_id: StandardSetId,
-        job_shift_id: crate::workcontent::domain::job_shift::JobShiftId,
+        job_shift_id: ids::JobShiftId,
         business_driver_id: BusinessDriverId,
         minutes_per_unit: f64,
     ) -> ShiftStandard {

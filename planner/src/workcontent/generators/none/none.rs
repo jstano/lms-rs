@@ -34,9 +34,8 @@ impl WorkGenerator for NoneWorkGenerator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::workcontent::domain::property::PropertyId;
+    use ids::{PropertyId, StandardSetId};
     use crate::workcontent::domain::planner_mode::PlannerMode;
-    use crate::workcontent::domain::standard_set::StandardSetId;
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
     use std::collections::HashMap;

@@ -1,17 +1,9 @@
-use crate::id_type;
-use crate::workcontent::domain::business_driver::BusinessDriverId;
+use ids::{BusinessDriverId, EnvironmentId, FlowPlanId, JobId, JobShiftId, ShiftStandardId, StandardSetId};
 use crate::workcontent::domain::distribution_method::DistributionMethod;
-use crate::workcontent::domain::flow_plan::FlowPlanId;
-use crate::workcontent::domain::environment::EnvironmentId;
-use crate::workcontent::domain::job::JobId;
-use crate::workcontent::domain::job_shift::JobShiftId;
 use crate::workcontent::domain::non_flowed_distribution_method::NonFlowedDistributionMethod;
-use crate::workcontent::domain::standard_set::StandardSetId;
 use crate::workcontent::domain::units::Units;
 use crate::workcontent::domain::work_type::WorkType;
 use joda_rs::LocalTime;
-
-id_type!(ShiftStandardId);
 
 /// A standard attached to one shift of one job, saying how much work a given
 /// volume of a business driver generates.
