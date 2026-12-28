@@ -20,7 +20,7 @@ use joda_rs::LocalDate;
 use crate::analyzers::BusinessDriverPercent;
 use crate::engine::ForecasterError;
 use crate::io::{FnyPeriod, BusinessDriverStatData};
-use crate::{BusinessDriverConfigId, BusinessDriverId, PropertyId, StandardSetId};
+use ids::{BusinessDriverConfigId, BusinessDriverId, PropertyId, RevenueCenterPeriodId, StandardSetId};
 
 /// `KBI.load()`'s `setRoomsFlags`/`setRevenueFlags`/`loadDaysOpen`, plus
 /// `KBIReaderWriter.loadKBIPercents` (also a business-driver-config load, keyed off `kbiConfigId` rather than
@@ -33,13 +33,13 @@ pub trait BusinessDriverLoaderPort {
 
     /// `KBI.setRevenueFlags`'s `RevenueCenterPeriod` lookup — the period id, if this business driver has one
     /// (there is only ever at most one `RevenueCenterPeriod` per business driver).
-    fn revenue_center_period_id(&self, business_driver_id: BusinessDriverId) -> Result<Option<i32>, ForecasterError>;
+    fn revenue_center_period_id(&self, business_driver_id: BusinessDriverId) -> Result<Option<RevenueCenterPeriodId>, ForecasterError>;
 
     /// `KBI.loadDaysOpen` — keyed by `RevenueCenterPeriodDay.DayNo`.
     fn days_open(
         &self,
         property_id: PropertyId,
-        period_id: i32,
+        period_id: RevenueCenterPeriodId,
         standard_set_id: StandardSetId,
     ) -> Result<HashMap<i32, bool>, ForecasterError>;
 

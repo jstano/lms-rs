@@ -20,6 +20,11 @@ macro_rules! id_type {
                     Self(uuid)
                 }
 
+                /// A fixed ID, for tests and seed data.
+                pub const fn from_u128(value: u128) -> Self {
+                    Self(Uuid::from_u128(value))
+                }
+
                 pub const fn uuid(self) -> Uuid {
                     self.0
                 }
@@ -29,7 +34,10 @@ macro_rules! id_type {
 }
 
 id_type!(
+    BusinessDriverConfigId,
     BusinessDriverId,
+    BusinessDriverSetId,
+    CalendarPlanId,
     DynamicSpreadStandardId,
     EnvironmentId,
     FlowPatternId,
@@ -43,6 +51,9 @@ id_type!(
     PlannedShiftId,
     PropertyId,
     RecurringTaskStandardId,
+    RevenueCenterPeriodId,
+    RevenueCenterPeriodStandardSetId,
+    SeasonId,
     ShiftStandardId,
     SpreadStandardId,
     SpreadStandardValueId,

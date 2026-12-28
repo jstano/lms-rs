@@ -4,7 +4,7 @@
 use joda_rs::LocalDate;
 
 use crate::business_driver::BusinessDriverValueType;
-use crate::BusinessDriverId;
+use ids::BusinessDriverId;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BusinessDriverStatData {
@@ -126,19 +126,19 @@ mod tests {
 
     #[test]
     fn has_data_false_when_all_columns_empty() {
-        assert!(!BusinessDriverStatData::new(BusinessDriverId(1), date()).has_data());
+        assert!(!BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date()).has_data());
     }
 
     #[test]
     fn has_data_true_when_any_column_set() {
-        let mut data = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        let mut data = BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date());
         data.set_adj_value(Some(3.0));
         assert!(data.has_data());
     }
 
     #[test]
     fn has_been_edited_when_fst_and_adj_differ() {
-        let mut data = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        let mut data = BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date());
         data.set_fst_value(Some(10.0));
         data.set_adj_value(Some(12.0));
         assert!(data.has_been_edited());
@@ -146,14 +146,14 @@ mod tests {
 
     #[test]
     fn has_not_been_edited_when_fst_or_adj_missing() {
-        let mut data = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        let mut data = BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date());
         data.set_fst_value(Some(10.0));
         assert!(!data.has_been_edited());
     }
 
     #[test]
     fn value_and_set_value_round_trip_per_value_type() {
-        let mut data = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        let mut data = BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date());
         data.set_value(BusinessDriverValueType::Actual, Some(5.0));
         assert_eq!(data.value(BusinessDriverValueType::Actual), Some(5.0));
         assert_eq!(data.value(BusinessDriverValueType::Forecasted), None);
@@ -161,8 +161,8 @@ mod tests {
 
     #[test]
     fn values_equal_rounds_to_two_decimal_places() {
-        let mut a = BusinessDriverStatData::new(BusinessDriverId(1), date());
-        let mut b = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        let mut a = BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date());
+        let mut b = BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date());
         a.set_act_value(Some(1.001));
         b.set_act_value(Some(1.004));
         assert!(a.values_equal(&b));

@@ -207,7 +207,7 @@ pub fn evaluate(
 mod tests {
     use super::*;
     use crate::formula::context::MarketSegmentType;
-    use crate::BusinessDriverId;
+    use ids::BusinessDriverId;
     use std::cell::RefCell;
     use std::collections::HashMap;
 
@@ -224,8 +224,8 @@ mod tests {
             }
         }
 
-        fn with_business_driver(mut self, code: &str, id: i32) -> Self {
-            self.business_driver_ids_by_code.insert(code.to_string(), BusinessDriverId(id));
+        fn with_business_driver(mut self, code: &str, id: u128) -> Self {
+            self.business_driver_ids_by_code.insert(code.to_string(), BusinessDriverId::from_u128(id));
             self
         }
 

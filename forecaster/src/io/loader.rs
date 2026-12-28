@@ -11,7 +11,7 @@ use joda_rs::LocalDate;
 
 use crate::engine::ForecasterError;
 use crate::io::{FinancialYearPeriodPort, FnyPeriod, BusinessDriverLoaderPort};
-use crate::{BusinessDriverId, PropertyId, StandardSetId};
+use ids::{BusinessDriverId, PropertyId, StandardSetId};
 
 /// `KBI.isRoomsKBI`/`isDeparturesKBI`/`isRevenueCenterKBI`/`daysOpen`, as computed by
 /// `setRoomsFlags`/`setRevenueFlags`/`loadDaysOpen`.
@@ -84,10 +84,11 @@ pub fn find_period_for_date(port: &dyn FinancialYearPeriodPort, date: LocalDate)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ids::RevenueCenterPeriodId;
 
     struct FakeLoader {
         rooms: (bool, bool),
-        revenue_period_id: Option<i32>,
+        revenue_period_id: Option<RevenueCenterPeriodId>,
         days_open: HashMap<i32, bool>,
     }
 
@@ -96,18 +97,18 @@ mod tests {
             Ok(self.rooms)
         }
 
-        fn revenue_center_period_id(&self, _business_driver_id: BusinessDriverId) -> Result<Option<i32>, ForecasterError> {
+        fn revenue_center_period_id(&self, _business_driver_id: BusinessDriverId) -> Result<Option<RevenueCenterPeriodId>, ForecasterError> {
             Ok(self.revenue_period_id)
         }
 
-        fn days_open(&self, _property_id: PropertyId, _period_id: i32, _standard_set_id: StandardSetId) -> Result<HashMap<i32, bool>, ForecasterError> {
+        fn days_open(&self, _property_id: PropertyId, _period_id: RevenueCenterPeriodId, _standard_set_id: StandardSetId) -> Result<HashMap<i32, bool>, ForecasterError> {
             Ok(self.days_open.clone())
         }
 
         fn load_business_driver_percents(
             &self,
             _business_driver_id: BusinessDriverId,
-            _business_driver_config_id: crate::BusinessDriverConfigId,
+            _business_driver_config_id: ids::BusinessDriverConfigId,
             _business_driver_mode_code: &str,
         ) -> Result<Vec<crate::analyzers::BusinessDriverPercent>, ForecasterError> {
             Ok(vec![])
@@ -118,10 +119,10 @@ mod tests {
     fn rooms_business_driver_skips_the_revenue_center_lookup_entirely() {
         let loader = FakeLoader {
             rooms: (true, false),
-            revenue_period_id: Some(99),
+            revenue_period_id: Some(RevenueCenterPeriodId::from_u128(99)),
             days_open: HashMap::new(),
         };
-        let flags = load_business_driver_flags(&loader, BusinessDriverId(1), PropertyId(1), StandardSetId(1)).unwrap();
+        let flags = load_business_driver_flags(&loader, BusinessDriverId::from_u128(1), PropertyId::from_u128(1), StandardSetId::from_u128(1)).unwrap();
         assert!(flags.is_rooms_business_driver);
         assert!(!flags.is_revenue_center_business_driver);
         assert!(flags.days_open.is_empty());
@@ -133,10 +134,10 @@ mod tests {
         days_open.insert(1, false);
         let loader = FakeLoader {
             rooms: (false, false),
-            revenue_period_id: Some(7),
+            revenue_period_id: Some(RevenueCenterPeriodId::from_u128(7)),
             days_open: days_open.clone(),
         };
-        let flags = load_business_driver_flags(&loader, BusinessDriverId(1), PropertyId(1), StandardSetId(1)).unwrap();
+        let flags = load_business_driver_flags(&loader, BusinessDriverId::from_u128(1), PropertyId::from_u128(1), StandardSetId::from_u128(1)).unwrap();
         assert!(!flags.is_rooms_business_driver);
         assert!(flags.is_revenue_center_business_driver);
         assert_eq!(flags.days_open, days_open);
@@ -149,7 +150,7 @@ mod tests {
             revenue_period_id: None,
             days_open: HashMap::new(),
         };
-        let flags = load_business_driver_flags(&loader, BusinessDriverId(1), PropertyId(1), StandardSetId(1)).unwrap();
+        let flags = load_business_driver_flags(&loader, BusinessDriverId::from_u128(1), PropertyId::from_u128(1), StandardSetId::from_u128(1)).unwrap();
         assert!(!flags.is_rooms_business_driver);
         assert!(!flags.is_revenue_center_business_driver);
     }

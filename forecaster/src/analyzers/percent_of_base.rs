@@ -14,7 +14,7 @@
 use joda_rs::LocalDate;
 
 use crate::engine::ForecasterError;
-use crate::BusinessDriverId;
+use ids::BusinessDriverId;
 
 /// `KBIPercent.java` — one business driver's per-day-of-week percentages for a given period.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -101,7 +101,7 @@ mod tests {
     }
 
     fn percents_with(day_index: usize, value: f64) -> BusinessDriverPercent {
-        let mut p = BusinessDriverPercent::new(BusinessDriverId(2), 1);
+        let mut p = BusinessDriverPercent::new(BusinessDriverId::from_u128(2), 1);
         p.percents[day_index] = value;
         p
     }
@@ -113,7 +113,7 @@ mod tests {
         let result = PercentOfBaseBusinessDriverAnalyzer::compute_value(
             &port,
             "PCT",
-            BusinessDriverId(1),
+            BusinessDriverId::from_u128(1),
             None,
             &percents,
             1,
@@ -130,8 +130,8 @@ mod tests {
         let result = PercentOfBaseBusinessDriverAnalyzer::compute_value(
             &port,
             "PCT",
-            BusinessDriverId(1),
-            Some(BusinessDriverId(1)),
+            BusinessDriverId::from_u128(1),
+            Some(BusinessDriverId::from_u128(1)),
             &percents,
             1,
             LocalDate::of(2026, 1, 4),
@@ -147,8 +147,8 @@ mod tests {
         let result = PercentOfBaseBusinessDriverAnalyzer::compute_value(
             &port,
             "PCT",
-            BusinessDriverId(1),
-            Some(BusinessDriverId(2)),
+            BusinessDriverId::from_u128(1),
+            Some(BusinessDriverId::from_u128(2)),
             &percents,
             1,
             LocalDate::of(2026, 1, 4),
@@ -164,8 +164,8 @@ mod tests {
         let result = PercentOfBaseBusinessDriverAnalyzer::compute_value(
             &port,
             "PCT",
-            BusinessDriverId(1),
-            Some(BusinessDriverId(2)),
+            BusinessDriverId::from_u128(1),
+            Some(BusinessDriverId::from_u128(2)),
             &percents,
             1,
             LocalDate::of(2026, 1, 4),

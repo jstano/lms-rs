@@ -2,7 +2,7 @@
 //! a `StatisticalKBI` computes its value: either TAES against one related business driver, or a regression
 //! against a list of related business drivers (each `Independent`/`Add`/`Subtract`).
 
-use crate::BusinessDriverId;
+use ids::BusinessDriverId;
 use crate::business_driver::StatOpType;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -84,9 +84,9 @@ mod tests {
 
     #[test]
     fn taes_constructor_wraps_single_independent_related_business_driver() {
-        let stat = StatBusinessDriver::taes(BusinessDriverId(42));
+        let stat = StatBusinessDriver::taes(BusinessDriverId::from_u128(42));
         assert_eq!(stat.stat_type, BusinessDriverStatType::Taes);
-        assert_eq!(stat.related_business_drivers, vec![StatRelatedBusinessDriver::new(BusinessDriverId(42), StatOpType::Independent)]);
+        assert_eq!(stat.related_business_drivers, vec![StatRelatedBusinessDriver::new(BusinessDriverId::from_u128(42), StatOpType::Independent)]);
     }
 
     #[test]

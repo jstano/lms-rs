@@ -11,7 +11,7 @@
 //! method exists (Phase 2), rather than wired into `evaluate()` prematurely.
 
 use crate::engine::ForecasterError;
-use crate::BusinessDriverId;
+use ids::BusinessDriverId;
 
 #[derive(Debug, Default)]
 pub struct FormulaGuard {
@@ -52,7 +52,7 @@ mod tests {
     #[test]
     fn detects_direct_recursion() {
         let mut guard = FormulaGuard::new();
-        let business_driver = BusinessDriverId(1);
+        let business_driver = BusinessDriverId::from_u128(1);
         guard.try_enter(business_driver, "ROOMS").unwrap();
         let err = guard.try_enter(business_driver, "ROOMS").unwrap_err();
         assert_eq!(
@@ -67,7 +67,7 @@ mod tests {
     #[test]
     fn leaving_allows_re_entry() {
         let mut guard = FormulaGuard::new();
-        let business_driver = BusinessDriverId(1);
+        let business_driver = BusinessDriverId::from_u128(1);
         guard.try_enter(business_driver, "ROOMS").unwrap();
         guard.leave(business_driver);
         assert!(guard.try_enter(business_driver, "ROOMS").is_ok());
@@ -76,7 +76,7 @@ mod tests {
     #[test]
     fn unrelated_business_drivers_do_not_collide() {
         let mut guard = FormulaGuard::new();
-        guard.try_enter(BusinessDriverId(1), "ROOMS").unwrap();
-        assert!(guard.try_enter(BusinessDriverId(2), "ARRIVALS").is_ok());
+        guard.try_enter(BusinessDriverId::from_u128(1), "ROOMS").unwrap();
+        assert!(guard.try_enter(BusinessDriverId::from_u128(2), "ARRIVALS").is_ok());
     }
 }

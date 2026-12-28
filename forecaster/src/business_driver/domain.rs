@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 
 use crate::business_driver::{BusinessDriverType, StatBusinessDriver};
-use crate::{BusinessDriverConfigId, BusinessDriverId, PropertyId};
+use ids::{BusinessDriverConfigId, BusinessDriverId, PropertyId};
 
 /// Fields every `KBI` subtype carries — `KBI.java`'s protected fields (minus the two transient
 /// `kbiReaderWriter`/`kbiList` collaborators, which belong to the I/O boundary, not the domain
@@ -114,11 +114,11 @@ mod tests {
 
     fn record(business_driver_type: BusinessDriverType, is_rooms: bool, is_revenue: bool) -> BusinessDriverRecord {
         BusinessDriverRecord {
-            id: BusinessDriverId(1),
-            property_id: PropertyId(1),
+            id: BusinessDriverId::from_u128(1),
+            property_id: PropertyId::from_u128(1),
             name: "Rooms".to_string(),
             code: "RMS".to_string(),
-            business_driver_config_id: BusinessDriverConfigId(1),
+            business_driver_config_id: BusinessDriverConfigId::from_u128(1),
             business_driver_type,
             primary: false,
             is_rooms_business_driver: is_rooms,
@@ -183,7 +183,7 @@ mod tests {
     fn is_taes_business_driver_checks_the_configured_day_of_week() {
         let mut stat_days: [StatBusinessDriver; 7] =
             std::array::from_fn(|_| StatBusinessDriver::of_type(BusinessDriverStatType::Regression));
-        stat_days[2] = StatBusinessDriver::taes(BusinessDriverId(7));
+        stat_days[2] = StatBusinessDriver::taes(BusinessDriverId::from_u128(7));
         let data = StatisticalBusinessDriverData {
             base: record(BusinessDriverType::Statistical, true, false),
             stat_days,
@@ -195,7 +195,7 @@ mod tests {
     #[test]
     fn stat_related_business_driver_add_still_constructs() {
         // sanity check the imports above are actually exercised end-to-end
-        let related = StatRelatedBusinessDriver::new(BusinessDriverId(9), StatOpType::Add);
-        assert_eq!(related.business_driver_id, BusinessDriverId(9));
+        let related = StatRelatedBusinessDriver::new(BusinessDriverId::from_u128(9), StatOpType::Add);
+        assert_eq!(related.business_driver_id, BusinessDriverId::from_u128(9));
     }
 }

@@ -18,12 +18,12 @@ use joda_rs::LocalDate;
 use crate::engine::ForecasterError;
 use crate::io::{ForecastMode, BusinessDriverStatData};
 use crate::business_driver::{BusinessDriver, BusinessDriverValueType, BusinessDriverType};
-use crate::PropertyId;
+use ids::{BusinessDriverId, PropertyId};
 
 pub struct BusinessDriverReaderWriter {
     forecast_mode: ForecastMode,
     default_value_type: BusinessDriverValueType,
-    cache: HashMap<(i32, LocalDate), BusinessDriverStatData>,
+    cache: HashMap<(BusinessDriverId, LocalDate), BusinessDriverStatData>,
 }
 
 impl BusinessDriverReaderWriter {
@@ -37,8 +37,8 @@ impl BusinessDriverReaderWriter {
         }
     }
 
-    fn cache_key(business_driver: &BusinessDriver, date: LocalDate) -> (i32, LocalDate) {
-        (business_driver.record().id.0, date)
+    fn cache_key(business_driver: &BusinessDriver, date: LocalDate) -> (BusinessDriverId, LocalDate) {
+        (business_driver.record().id, date)
     }
 
     /// `getKBIStatData(KBI, TDate)` — cache-only lookup, no DB.
@@ -48,7 +48,7 @@ impl BusinessDriverReaderWriter {
 
     /// `putKBIStatData`.
     fn put(&mut self, data: BusinessDriverStatData) {
-        self.cache.insert((data.business_driver_id.0, data.date), data);
+        self.cache.insert((data.business_driver_id, data.date), data);
     }
 
     /// `LaborKBIReaderWriter.readKBIStatData(KBI, TDate)` — cache-then-DB read, caching the
@@ -213,17 +213,17 @@ impl BusinessDriverReaderWriter {
 mod tests {
     use super::*;
     use crate::business_driver::{BusinessDriverType, StatBusinessDriver, BusinessDriverStatType};
-    use crate::{BusinessDriverConfigId, BusinessDriverId, PropertyId};
+    use ids::{BusinessDriverConfigId, BusinessDriverId, PropertyId};
     use std::cell::RefCell;
     use std::collections::HashMap as Map;
 
     fn business_driver(business_driver_type: BusinessDriverType, is_rooms: bool) -> BusinessDriver {
         let record = crate::business_driver::BusinessDriverRecord {
-            id: BusinessDriverId(1),
-            property_id: PropertyId(1),
+            id: BusinessDriverId::from_u128(1),
+            property_id: PropertyId::from_u128(1),
             name: "Rooms".to_string(),
             code: "RMS".to_string(),
-            business_driver_config_id: BusinessDriverConfigId(1),
+            business_driver_config_id: BusinessDriverConfigId::from_u128(1),
             business_driver_type,
             primary: false,
             is_rooms_business_driver: is_rooms,
@@ -241,7 +241,7 @@ mod tests {
     }
 
     struct FakePort {
-        stat_data: RefCell<HashMap<(i32, LocalDate), BusinessDriverStatData>>,
+        stat_data: RefCell<HashMap<(BusinessDriverId, LocalDate), BusinessDriverStatData>>,
     }
 
     impl crate::io::BusinessDriverStatReaderPort for FakePort {
@@ -249,7 +249,7 @@ mod tests {
             Ok(self
                 .stat_data
                 .borrow()
-                .get(&(business_driver_id.0, date))
+                .get(&(business_driver_id, date))
                 .copied()
                 .unwrap_or_else(|| BusinessDriverStatData::new(business_driver_id, date)))
         }
@@ -267,15 +267,15 @@ mod tests {
     fn rooms_mode_reads_adj_value_when_before_range() {
         let mut rw = BusinessDriverReaderWriter::new(ForecastMode::Rooms);
         let k = business_driver(BusinessDriverType::Input, true);
-        let mut stored = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        let mut stored = BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date());
         stored.set_adj_value(Some(42.0));
         let mut map = HashMap::new();
-        map.insert((1, date()), stored);
+        map.insert((BusinessDriverId::from_u128(1), date()), stored);
         let port = FakePort { stat_data: RefCell::new(map) };
 
         let before_range = date().plus_days(1);
         let result = rw
-            .read_business_driver_value(&port, &k, date(), None, 2, before_range, PropertyId(1), |_| {
+            .read_business_driver_value(&port, &k, date(), None, 2, before_range, PropertyId::from_u128(1), |_| {
                 panic!("should not need to compute")
             })
             .unwrap();
@@ -292,14 +292,14 @@ mod tests {
         k_record.days_open.insert(2, false);
         let k = BusinessDriver::Input(k_record);
 
-        let mut stored = BusinessDriverStatData::new(BusinessDriverId(1), date());
+        let mut stored = BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date());
         stored.set_adj_value(Some(42.0));
         let mut map = HashMap::new();
-        map.insert((1, date()), stored);
+        map.insert((BusinessDriverId::from_u128(1), date()), stored);
         let port = FakePort { stat_data: RefCell::new(map) };
 
         let result = rw
-            .read_business_driver_value(&port, &k, date(), None, 2, date().plus_days(1), PropertyId(1), |_| panic!("no compute"))
+            .read_business_driver_value(&port, &k, date(), None, 2, date().plus_days(1), PropertyId::from_u128(1), |_| panic!("no compute"))
             .unwrap();
         assert_eq!(result, Some(0.0));
     }
@@ -314,7 +314,7 @@ mod tests {
 
         // date is not before range_start, so no read happens and compute is required.
         let result = rw
-            .read_business_driver_value(&port, &k, date(), None, 2, date(), PropertyId(1), |value_type| {
+            .read_business_driver_value(&port, &k, date(), None, 2, date(), PropertyId::from_u128(1), |value_type| {
                 assert_eq!(value_type, BusinessDriverValueType::Adjusted);
                 Ok(Some(7.0))
             })
@@ -323,7 +323,7 @@ mod tests {
 
         // second call hits the cache and does not invoke compute again.
         let result2 = rw
-            .read_business_driver_value(&port, &k, date(), None, 2, date(), PropertyId(1), |_| panic!("cached, should not recompute"))
+            .read_business_driver_value(&port, &k, date(), None, 2, date(), PropertyId::from_u128(1), |_| panic!("cached, should not recompute"))
             .unwrap();
         assert_eq!(result2, Some(7.0));
     }
@@ -340,7 +340,7 @@ mod tests {
         // regression with zero independent variables); `readKBIValue`'s own return is nullable
         // `Double` in Java, so this must surface as `None`, not `Some(0.0)`.
         let result = rw
-            .read_business_driver_value(&port, &k, date(), None, 2, date(), PropertyId(1), |_| Ok(None))
+            .read_business_driver_value(&port, &k, date(), None, 2, date(), PropertyId::from_u128(1), |_| Ok(None))
             .unwrap();
         assert_eq!(result, None);
     }
@@ -354,7 +354,7 @@ mod tests {
         };
 
         let result = rw
-            .read_business_driver_value(&port, &k, date(), Some(BusinessDriverValueType::Actual), 2, date(), PropertyId(1), |_| {
+            .read_business_driver_value(&port, &k, date(), Some(BusinessDriverValueType::Actual), 2, date(), PropertyId::from_u128(1), |_| {
                 panic!("should short-circuit before compute")
             })
             .unwrap();
@@ -381,7 +381,7 @@ mod tests {
         };
         let writer = FakeWriter { written: RefCell::new(vec![]) };
 
-        rw.write_business_driver_value(&writer, &reader, &k, date(), Some(10.0), None, PropertyId(1)).unwrap();
+        rw.write_business_driver_value(&writer, &reader, &k, date(), Some(10.0), None, PropertyId::from_u128(1)).unwrap();
 
         let written = writer.written.borrow();
         assert_eq!(written.len(), 1);
@@ -398,7 +398,7 @@ mod tests {
         };
         let writer = FakeWriter { written: RefCell::new(vec![]) };
 
-        rw.write_business_driver_value(&writer, &reader, &k, date(), Some(10.0), None, PropertyId(1)).unwrap();
+        rw.write_business_driver_value(&writer, &reader, &k, date(), Some(10.0), None, PropertyId::from_u128(1)).unwrap();
 
         let written = writer.written.borrow();
         assert_eq!(written[0].fst_value(), None);

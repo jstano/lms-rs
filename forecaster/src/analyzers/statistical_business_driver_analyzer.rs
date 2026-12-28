@@ -60,7 +60,7 @@ impl StatisticalBusinessDriverAnalyzer {
 mod tests {
     use super::*;
     use crate::business_driver::StatOpType;
-    use crate::BusinessDriverId;
+    use ids::BusinessDriverId;
 
     struct FixedIndex(usize);
 
@@ -73,13 +73,13 @@ mod tests {
     #[test]
     fn dispatches_to_taes_for_a_taes_configured_day() {
         let mut stat_days: [StatBusinessDriver; 7] = std::array::from_fn(|_| StatBusinessDriver::of_type(BusinessDriverStatType::Regression));
-        stat_days[2] = StatBusinessDriver::taes(BusinessDriverId(11));
+        stat_days[2] = StatBusinessDriver::taes(BusinessDriverId::from_u128(11));
 
         let result = StatisticalBusinessDriverAnalyzer::dispatch(&FixedIndex(2), &stat_days, LocalDate::of(2026, 1, 1)).unwrap();
         assert_eq!(
             result,
             StatisticalDispatchResult::Taes {
-                related_business_driver: StatRelatedBusinessDriver::new(BusinessDriverId(11), StatOpType::Independent)
+                related_business_driver: StatRelatedBusinessDriver::new(BusinessDriverId::from_u128(11), StatOpType::Independent)
             }
         );
     }
@@ -87,16 +87,16 @@ mod tests {
     #[test]
     fn dispatches_to_regression_with_full_related_list() {
         let mut stat_days: [StatBusinessDriver; 7] = std::array::from_fn(|_| StatBusinessDriver::of_type(BusinessDriverStatType::Regression));
-        stat_days[0].add_related_business_driver(StatRelatedBusinessDriver::new(BusinessDriverId(5), StatOpType::Independent));
-        stat_days[0].add_related_business_driver(StatRelatedBusinessDriver::new(BusinessDriverId(6), StatOpType::Add));
+        stat_days[0].add_related_business_driver(StatRelatedBusinessDriver::new(BusinessDriverId::from_u128(5), StatOpType::Independent));
+        stat_days[0].add_related_business_driver(StatRelatedBusinessDriver::new(BusinessDriverId::from_u128(6), StatOpType::Add));
 
         let result = StatisticalBusinessDriverAnalyzer::dispatch(&FixedIndex(0), &stat_days, LocalDate::of(2026, 1, 1)).unwrap();
         assert_eq!(
             result,
             StatisticalDispatchResult::Regression {
                 related_business_drivers: vec![
-                    StatRelatedBusinessDriver::new(BusinessDriverId(5), StatOpType::Independent),
-                    StatRelatedBusinessDriver::new(BusinessDriverId(6), StatOpType::Add),
+                    StatRelatedBusinessDriver::new(BusinessDriverId::from_u128(5), StatOpType::Independent),
+                    StatRelatedBusinessDriver::new(BusinessDriverId::from_u128(6), StatOpType::Add),
                 ]
             }
         );

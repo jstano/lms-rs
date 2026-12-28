@@ -23,7 +23,7 @@ use crate::formula::FormulaContext;
 use crate::analyzers::{PercentOfBaseLookupPort, RegressionLookupPort, StatisticalDispatch, TaesLookupPort};
 use crate::io::{ForecastMode, BusinessDriverLoaderPort, BusinessDriverReaderWriter, BusinessDriverStatReaderPort, BusinessDriverStatWriterPort};
 use crate::business_driver::{BusinessDriver, BusinessDriverMode, BusinessDriverValueType, BusinessDriverType};
-use crate::{BusinessDriverId, PropertyId, StandardSetId};
+use ids::{BusinessDriverId, PropertyId, StandardSetId};
 
 /// `ForecastThread`'s constructor arguments (`mode`/`startDate`/`endDate`/`standardSetId`/
 /// `kbiIds`), plus `property_id`/`business_driver_mode`/`period_start_year` — values `IWatsonData`/`Property`
@@ -216,7 +216,7 @@ fn check_market_segments(
 ) -> Result<(), ForecasterError> {
     for row in market_segments.market_segments(property_id)? {
         let rooms_business_driver = business_driver_list.get(row.rooms_business_driver_id).ok_or_else(|| ForecasterError::DataAccess {
-            message: format!("MarketSegment rooms business driver {} not found in the loaded business driver list", row.rooms_business_driver_id.0),
+            message: format!("MarketSegment rooms business driver {} not found in the loaded business driver list", row.rooms_business_driver_id.uuid()),
         })?;
         // `arrivalsKBIID > 0 ? kbiList.getKBI(arrivalsKBIID) : null` — a configured id that isn't
         // in the loaded list also resolves to `null` in Java (a plain `Map` miss), so a missing
@@ -304,12 +304,12 @@ fn check_revenue_centers(
 
     for row in revenue_centers.revenue_center_business_drivers(property_id, standard_set_id)? {
         let business_driver = business_driver_list.get(row.business_driver_id).ok_or_else(|| ForecasterError::DataAccess {
-            message: format!("RevenueCenterPeriod business driver {} not found in the loaded business driver list", row.business_driver_id.0),
+            message: format!("RevenueCenterPeriod business driver {} not found in the loaded business driver list", row.business_driver_id.uuid()),
         })?;
 
-        if row.calendar_plan_id != 0 {
-            if let Some(plan) = revenue_centers.calendar_plan(row.calendar_plan_id)? {
-                let calendar_dates = revenue_centers.calendar_plan_dates(row.calendar_plan_id)?;
+        if let Some(calendar_plan_id) = row.calendar_plan_id {
+            if let Some(plan) = revenue_centers.calendar_plan(calendar_plan_id)? {
+                let calendar_dates = revenue_centers.calendar_plan_dates(calendar_plan_id)?;
 
                 let mut date = start_date;
                 while date <= end_date {
@@ -357,20 +357,21 @@ fn check_revenue_centers(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ids::{BusinessDriverSetId, CalendarPlanId, EnvironmentId, RevenueCenterPeriodId, RevenueCenterPeriodStandardSetId, SeasonId};
     use crate::engine::ports::{CalendarPlan, CalendarPlanDateRange, MarketSegmentRow, RevenueCenterBusinessDriverRow};
     use crate::io::BusinessDriverStatData;
     use crate::business_driver::{BusinessDriverRecord, BusinessDriverType};
-    use crate::{BusinessDriverConfigId};
+    use ids::{BusinessDriverConfigId};
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    fn record(id: i32, business_driver_type: BusinessDriverType, is_rooms: bool, is_revenue: bool) -> BusinessDriverRecord {
+    fn record(id: u128, business_driver_type: BusinessDriverType, is_rooms: bool, is_revenue: bool) -> BusinessDriverRecord {
         BusinessDriverRecord {
-            id: BusinessDriverId(id),
-            property_id: PropertyId(1),
+            id: BusinessDriverId::from_u128(id),
+            property_id: PropertyId::from_u128(1),
             name: format!("K{id}"),
             code: format!("K{id}"),
-            business_driver_config_id: BusinessDriverConfigId(1),
+            business_driver_config_id: BusinessDriverConfigId::from_u128(1),
             business_driver_type,
             primary: false,
             is_rooms_business_driver: is_rooms,
@@ -381,8 +382,8 @@ mod tests {
     }
 
     struct FakeStore {
-        stat_data: RefCell<HashMap<(i32, LocalDate), BusinessDriverStatData>>,
-        overrides: HashMap<(i32, LocalDate), f64>,
+        stat_data: RefCell<HashMap<(BusinessDriverId, LocalDate), BusinessDriverStatData>>,
+        overrides: HashMap<(BusinessDriverId, LocalDate), f64>,
         written: RefCell<Vec<BusinessDriverStatData>>,
     }
 
@@ -395,10 +396,10 @@ mod tests {
             }
         }
 
-        fn with_fst(self, business_driver_id: i32, date: LocalDate, value: f64) -> Self {
-            let mut data = BusinessDriverStatData::new(BusinessDriverId(business_driver_id), date);
+        fn with_fst(self, business_driver_id: u128, date: LocalDate, value: f64) -> Self {
+            let mut data = BusinessDriverStatData::new(BusinessDriverId::from_u128(business_driver_id), date);
             data.set_fst_value(Some(value));
-            self.stat_data.borrow_mut().insert((business_driver_id, date), data);
+            self.stat_data.borrow_mut().insert((BusinessDriverId::from_u128(business_driver_id), date), data);
             self
         }
     }
@@ -408,20 +409,20 @@ mod tests {
             Ok(self
                 .stat_data
                 .borrow()
-                .get(&(business_driver_id.0, date))
+                .get(&(business_driver_id, date))
                 .copied()
                 .unwrap_or_else(|| BusinessDriverStatData::new(business_driver_id, date)))
         }
 
         fn read_business_driver_override_value(&self, business_driver_id: BusinessDriverId, date: LocalDate) -> Result<Option<f64>, ForecasterError> {
-            Ok(self.overrides.get(&(business_driver_id.0, date)).copied())
+            Ok(self.overrides.get(&(business_driver_id, date)).copied())
         }
     }
 
     impl BusinessDriverStatWriterPort for FakeStore {
         fn write_business_driver_stat_data(&self, data: &BusinessDriverStatData, _property_id: PropertyId) -> Result<(), ForecasterError> {
             self.written.borrow_mut().push(*data);
-            self.stat_data.borrow_mut().insert((data.business_driver_id.0, data.date), *data);
+            self.stat_data.borrow_mut().insert((data.business_driver_id, data.date), *data);
             Ok(())
         }
     }
@@ -457,22 +458,22 @@ mod tests {
         ]);
 
         let market_segments = FakeMarketSegments(vec![MarketSegmentRow {
-            rooms_business_driver_id: BusinessDriverId(1),
-            arrivals_business_driver_id: Some(BusinessDriverId(3)),
+            rooms_business_driver_id: BusinessDriverId::from_u128(1),
+            arrivals_business_driver_id: Some(BusinessDriverId::from_u128(3)),
             guests_business_driver_id: None,
-            departures_business_driver_id: Some(BusinessDriverId(4)),
+            departures_business_driver_id: Some(BusinessDriverId::from_u128(4)),
         }]);
 
         let mut reader_writer = BusinessDriverReaderWriter::new(ForecastMode::Rooms);
-        check_market_segments(&mut reader_writer, &business_driver_list, &store, &store, &market_segments, PropertyId(1), date, date).unwrap();
+        check_market_segments(&mut reader_writer, &business_driver_list, &store, &store, &market_segments, PropertyId::from_u128(1), date, date).unwrap();
 
         // rooms/arrivals are only re-written inside the `departs < 0.0` branch, which doesn't
         // fire here (recomputed departs = 8-10+10 = 8 >= 0) — but the departures business driver's write at
         // the bottom of `checkMarketSegments` is unconditional whenever a departures business driver exists,
         // so it still gets the recapped value (8.0).
         let written = store.written.borrow();
-        assert!(written.iter().all(|d| d.business_driver_id != BusinessDriverId(1) && d.business_driver_id != BusinessDriverId(3)));
-        let departs_write = written.iter().find(|d| d.business_driver_id == BusinessDriverId(4)).unwrap();
+        assert!(written.iter().all(|d| d.business_driver_id != BusinessDriverId::from_u128(1) && d.business_driver_id != BusinessDriverId::from_u128(3)));
+        let departs_write = written.iter().find(|d| d.business_driver_id == BusinessDriverId::from_u128(4)).unwrap();
         assert_eq!(departs_write.fst_value(), Some(8.0));
     }
 
@@ -496,18 +497,18 @@ mod tests {
         ]);
 
         let market_segments = FakeMarketSegments(vec![MarketSegmentRow {
-            rooms_business_driver_id: BusinessDriverId(1),
-            arrivals_business_driver_id: Some(BusinessDriverId(3)),
+            rooms_business_driver_id: BusinessDriverId::from_u128(1),
+            arrivals_business_driver_id: Some(BusinessDriverId::from_u128(3)),
             guests_business_driver_id: None,
-            departures_business_driver_id: Some(BusinessDriverId(4)),
+            departures_business_driver_id: Some(BusinessDriverId::from_u128(4)),
         }]);
 
         let mut reader_writer = BusinessDriverReaderWriter::new(ForecastMode::Rooms);
-        check_market_segments(&mut reader_writer, &business_driver_list, &store, &store, &market_segments, PropertyId(1), date, date).unwrap();
+        check_market_segments(&mut reader_writer, &business_driver_list, &store, &store, &market_segments, PropertyId::from_u128(1), date, date).unwrap();
 
         let written = store.written.borrow();
-        let rooms_write = written.iter().find(|d| d.business_driver_id == BusinessDriverId(1)).unwrap();
-        let arrivals_write = written.iter().find(|d| d.business_driver_id == BusinessDriverId(3)).unwrap();
+        let rooms_write = written.iter().find(|d| d.business_driver_id == BusinessDriverId::from_u128(1)).unwrap();
+        let arrivals_write = written.iter().find(|d| d.business_driver_id == BusinessDriverId::from_u128(3)).unwrap();
         assert_eq!(rooms_write.fst_value(), Some(5.0));
         assert_eq!(arrivals_write.fst_value(), Some(0.0));
     }
@@ -524,15 +525,15 @@ mod tests {
             Ok(self.rows.clone())
         }
 
-        fn calendar_plan(&self, _calendar_plan_id: i32) -> Result<Option<CalendarPlan>, ForecasterError> {
+        fn calendar_plan(&self, _calendar_plan_id: CalendarPlanId) -> Result<Option<CalendarPlan>, ForecasterError> {
             Ok(self.plan)
         }
 
-        fn calendar_plan_dates(&self, _calendar_plan_id: i32) -> Result<Vec<CalendarPlanDateRange>, ForecasterError> {
+        fn calendar_plan_dates(&self, _calendar_plan_id: CalendarPlanId) -> Result<Vec<CalendarPlanDateRange>, ForecasterError> {
             Ok(self.dates.clone())
         }
 
-        fn revenue_center_period_days(&self, _revenue_center_period_standard_set_id: i32) -> Result<Vec<(i32, bool)>, ForecasterError> {
+        fn revenue_center_period_days(&self, _revenue_center_period_standard_set_id: RevenueCenterPeriodStandardSetId) -> Result<Vec<(i32, bool)>, ForecasterError> {
             Ok(self.period_days.clone())
         }
     }
@@ -548,9 +549,9 @@ mod tests {
 
         let revenue_centers = FakeRevenueCenters {
             rows: vec![RevenueCenterBusinessDriverRow {
-                business_driver_id: BusinessDriverId(9),
-                revenue_center_period_standard_set_id: 1,
-                calendar_plan_id: 42,
+                business_driver_id: BusinessDriverId::from_u128(9),
+                revenue_center_period_standard_set_id: RevenueCenterPeriodStandardSetId::from_u128(1),
+                calendar_plan_id: Some(CalendarPlanId::from_u128(42)),
             }],
             plan: Some(CalendarPlan { days_open: [true; 7] }),
             dates: vec![CalendarPlanDateRange {
@@ -569,8 +570,8 @@ mod tests {
             &store,
             &store,
             &revenue_centers,
-            PropertyId(1),
-            StandardSetId(1),
+            PropertyId::from_u128(1),
+            StandardSetId::from_u128(1),
             date,
             date,
             2026,
@@ -596,9 +597,9 @@ mod tests {
 
         let revenue_centers = FakeRevenueCenters {
             rows: vec![RevenueCenterBusinessDriverRow {
-                business_driver_id: BusinessDriverId(9),
-                revenue_center_period_standard_set_id: 1,
-                calendar_plan_id: 0,
+                business_driver_id: BusinessDriverId::from_u128(9),
+                revenue_center_period_standard_set_id: RevenueCenterPeriodStandardSetId::from_u128(1),
+                calendar_plan_id: None,
             }],
             plan: None,
             dates: vec![],
@@ -612,8 +613,8 @@ mod tests {
             &store,
             &store,
             &revenue_centers,
-            PropertyId(1),
-            StandardSetId(1),
+            PropertyId::from_u128(1),
+            StandardSetId::from_u128(1),
             first_monday,
             second_monday,
             2026,
@@ -630,7 +631,7 @@ mod tests {
     use crate::formula::MarketSegmentType;
     use crate::io::{FinancialYearPeriodPort, FnyPeriod, BusinessDriverLoaderPort};
     use crate::business_driver::CalculatedBusinessDriverData;
-    use crate::BusinessDriverId as Kid;
+    use ids::BusinessDriverId as Kid;
 
     /// No-op stand-ins for the port traits `compute_business_driver_value` only reaches for `Statistical`/
     /// `PercentOfBase` business drivers or formula functions that hit the network — none of which these tests
@@ -677,16 +678,16 @@ mod tests {
         fn days_out(&self) -> Result<i32, ForecasterError> {
             Ok(0)
         }
-        fn find_season_id(&self, _date: LocalDate) -> Result<i32, ForecasterError> {
-            Ok(0)
+        fn find_season_id(&self, _date: LocalDate) -> Result<Option<SeasonId>, ForecasterError> {
+            Ok(None)
         }
-        fn find_environment_id(&self, _business_driver_id: Kid, _date: LocalDate, _actual_env: bool) -> Result<i32, ForecasterError> {
-            Ok(0)
+        fn find_environment_id(&self, _business_driver_id: Kid, _date: LocalDate, _actual_env: bool) -> Result<Option<EnvironmentId>, ForecasterError> {
+            Ok(None)
         }
         fn is_global_environment(&self, _date: LocalDate) -> Result<bool, ForecasterError> {
             Ok(false)
         }
-        fn ignore_environment_dow(&self, _environment_id: i32) -> Result<bool, ForecasterError> {
+        fn ignore_environment_dow(&self, _environment_id: EnvironmentId) -> Result<bool, ForecasterError> {
             Ok(false)
         }
         fn min_stat_date(&self, _business_driver_id: Kid) -> Result<LocalDate, ForecasterError> {
@@ -732,10 +733,10 @@ mod tests {
         fn rooms_and_departures_flags(&self, _business_driver_id: Kid) -> Result<(bool, bool), ForecasterError> {
             Ok((false, false))
         }
-        fn revenue_center_period_id(&self, _business_driver_id: Kid) -> Result<Option<i32>, ForecasterError> {
+        fn revenue_center_period_id(&self, _business_driver_id: Kid) -> Result<Option<RevenueCenterPeriodId>, ForecasterError> {
             Ok(None)
         }
-        fn days_open(&self, _property_id: PropertyId, _period_id: i32, _standard_set_id: StandardSetId) -> Result<HashMap<i32, bool>, ForecasterError> {
+        fn days_open(&self, _property_id: PropertyId, _period_id: RevenueCenterPeriodId, _standard_set_id: StandardSetId) -> Result<HashMap<i32, bool>, ForecasterError> {
             Ok(HashMap::new())
         }
         fn load_business_driver_percents(&self, _business_driver_id: Kid, _business_driver_config_id: BusinessDriverConfigId, _business_driver_mode_code: &str) -> Result<Vec<crate::analyzers::BusinessDriverPercent>, ForecasterError> {
@@ -753,20 +754,20 @@ mod tests {
     }
 
     struct FakeBusinessDriverSet {
-        business_driver_set_id: i32,
+        business_driver_set_id: BusinessDriverSetId,
         business_drivers: Vec<BusinessDriver>,
     }
 
     impl BusinessDriverSetPort for FakeBusinessDriverSet {
-        fn business_driver_set_id_for_standard_set(&self, _standard_set_id: StandardSetId) -> Result<i32, ForecasterError> {
+        fn business_driver_set_id_for_standard_set(&self, _standard_set_id: StandardSetId) -> Result<BusinessDriverSetId, ForecasterError> {
             Ok(self.business_driver_set_id)
         }
-        fn load_business_driver_list(&self, _property_id: PropertyId, _business_driver_set_id: i32) -> Result<Vec<BusinessDriver>, ForecasterError> {
+        fn load_business_driver_list(&self, _property_id: PropertyId, _business_driver_set_id: BusinessDriverSetId) -> Result<Vec<BusinessDriver>, ForecasterError> {
             Ok(self.business_drivers.clone())
         }
     }
 
-    fn calculated(id: i32, is_rooms: bool, is_revenue: bool) -> BusinessDriver {
+    fn calculated(id: u128, is_rooms: bool, is_revenue: bool) -> BusinessDriver {
         BusinessDriver::Calculated(CalculatedBusinessDriverData {
             base: record(id, BusinessDriverType::Calculated, is_rooms, is_revenue),
             formula_text: None,
@@ -781,8 +782,8 @@ mod tests {
     fn skip_respects_an_optional_business_driver_id_filter() {
         let business_driver = BusinessDriver::Input(record(1, BusinessDriverType::Input, false, false));
         assert!(!skip_if_business_driver_is_not_supposed_to_be_generated(&business_driver, None));
-        assert!(!skip_if_business_driver_is_not_supposed_to_be_generated(&business_driver, Some(&[BusinessDriverId(1), BusinessDriverId(2)])));
-        assert!(skip_if_business_driver_is_not_supposed_to_be_generated(&business_driver, Some(&[BusinessDriverId(2)])));
+        assert!(!skip_if_business_driver_is_not_supposed_to_be_generated(&business_driver, Some(&[BusinessDriverId::from_u128(1), BusinessDriverId::from_u128(2)])));
+        assert!(skip_if_business_driver_is_not_supposed_to_be_generated(&business_driver, Some(&[BusinessDriverId::from_u128(2)])));
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -811,7 +812,7 @@ mod tests {
 
     fn noop_business_driver_set() -> &'static FakeBusinessDriverSet {
         // Only needed by `run_forecast`, not `process_business_drivers` — leaked once per test binary is fine.
-        Box::leak(Box::new(FakeBusinessDriverSet { business_driver_set_id: 1, business_drivers: vec![] }))
+        Box::leak(Box::new(FakeBusinessDriverSet { business_driver_set_id: BusinessDriverSetId::from_u128(1), business_drivers: vec![] }))
     }
 
     fn empty_market_segments() -> FakeMarketSegments {
@@ -837,11 +838,11 @@ mod tests {
         ]);
         let mut reader_writer = BusinessDriverReaderWriter::new(ForecastMode::Rooms);
 
-        process_business_drivers(&business_driver_list, &mut reader_writer, ForecastMode::Rooms, date, date, None, PropertyId(1), BusinessDriverMode::Labor, &p).unwrap();
+        process_business_drivers(&business_driver_list, &mut reader_writer, ForecastMode::Rooms, date, date, None, PropertyId::from_u128(1), BusinessDriverMode::Labor, &p).unwrap();
 
         let written = store.written.borrow();
         assert_eq!(written.len(), 1);
-        assert_eq!(written[0].business_driver_id, BusinessDriverId(1));
+        assert_eq!(written[0].business_driver_id, BusinessDriverId::from_u128(1));
     }
 
     #[test]
@@ -860,11 +861,11 @@ mod tests {
         ]);
         let mut reader_writer = BusinessDriverReaderWriter::new(ForecastMode::Revenue);
 
-        process_business_drivers(&business_driver_list, &mut reader_writer, ForecastMode::Revenue, date, date, None, PropertyId(1), BusinessDriverMode::Labor, &p).unwrap();
+        process_business_drivers(&business_driver_list, &mut reader_writer, ForecastMode::Revenue, date, date, None, PropertyId::from_u128(1), BusinessDriverMode::Labor, &p).unwrap();
 
         let written = store.written.borrow();
-        let processed: std::collections::HashSet<i32> = written.iter().map(|d| d.business_driver_id.0).collect();
-        assert_eq!(processed, std::collections::HashSet::from([1, 2]));
+        let processed: std::collections::HashSet<BusinessDriverId> = written.iter().map(|d| d.business_driver_id).collect();
+        assert_eq!(processed, std::collections::HashSet::from([BusinessDriverId::from_u128(1), BusinessDriverId::from_u128(2)]));
     }
 
     #[test]
@@ -887,10 +888,10 @@ mod tests {
             let store = FakeStore::new();
             let p = ports(&store, &store, &market_segments, &revenue_centers, &noop);
             let mut reader_writer = BusinessDriverReaderWriter::new(mode);
-            process_business_drivers(&business_driver_list, &mut reader_writer, mode, date, date, None, PropertyId(1), BusinessDriverMode::Labor, &p).unwrap();
+            process_business_drivers(&business_driver_list, &mut reader_writer, mode, date, date, None, PropertyId::from_u128(1), BusinessDriverMode::Labor, &p).unwrap();
             let written = store.written.borrow();
-            let processed: std::collections::HashSet<i32> = written.iter().map(|d| d.business_driver_id.0).collect();
-            assert_eq!(processed, std::collections::HashSet::from([1, 2]), "mode {mode:?}");
+            let processed: std::collections::HashSet<BusinessDriverId> = written.iter().map(|d| d.business_driver_id).collect();
+            assert_eq!(processed, std::collections::HashSet::from([BusinessDriverId::from_u128(1), BusinessDriverId::from_u128(2)]), "mode {mode:?}");
         }
     }
 
@@ -915,11 +916,11 @@ mod tests {
         ]);
         let mut reader_writer = BusinessDriverReaderWriter::new(ForecastMode::Actual);
 
-        process_business_drivers(&business_driver_list, &mut reader_writer, ForecastMode::Actual, date, date, None, PropertyId(1), BusinessDriverMode::Labor, &p).unwrap();
+        process_business_drivers(&business_driver_list, &mut reader_writer, ForecastMode::Actual, date, date, None, PropertyId::from_u128(1), BusinessDriverMode::Labor, &p).unwrap();
 
         let written = store.written.borrow();
-        let processed: Vec<i32> = written.iter().map(|d| d.business_driver_id.0).collect();
-        assert_eq!(processed, vec![1]);
+        let processed: Vec<BusinessDriverId> = written.iter().map(|d| d.business_driver_id).collect();
+        assert_eq!(processed, vec![BusinessDriverId::from_u128(1)]);
     }
 
     #[test]
@@ -940,8 +941,8 @@ mod tests {
             ForecastMode::Rooms,
             date,
             date,
-            Some(&[BusinessDriverId(2)]),
-            PropertyId(1),
+            Some(&[BusinessDriverId::from_u128(2)]),
+            PropertyId::from_u128(1),
             BusinessDriverMode::Labor,
             &p,
         )
@@ -949,7 +950,7 @@ mod tests {
 
         let written = store.written.borrow();
         assert_eq!(written.len(), 1);
-        assert_eq!(written[0].business_driver_id, BusinessDriverId(2));
+        assert_eq!(written[0].business_driver_id, BusinessDriverId::from_u128(2));
     }
 
     #[test]
@@ -960,7 +961,7 @@ mod tests {
         let market_segments = empty_market_segments();
         let revenue_centers = empty_revenue_centers();
         let business_driver_set = FakeBusinessDriverSet {
-            business_driver_set_id: 7,
+            business_driver_set_id: BusinessDriverSetId::from_u128(7),
             business_drivers: vec![calculated(1, false, false)],
         };
 
@@ -968,8 +969,8 @@ mod tests {
             mode: ForecastMode::Actual,
             start_date: date,
             end_date: date,
-            standard_set_id: StandardSetId(1),
-            property_id: PropertyId(1),
+            standard_set_id: StandardSetId::from_u128(1),
+            property_id: PropertyId::from_u128(1),
             business_driver_mode: BusinessDriverMode::Labor,
             business_driver_ids: None,
             period_start_year: 2026,

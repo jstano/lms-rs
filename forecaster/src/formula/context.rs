@@ -19,7 +19,7 @@
 
 use crate::business_driver::BusinessDriverValueType;
 use crate::engine::ForecasterError;
-use crate::BusinessDriverId;
+use ids::BusinessDriverId;
 use joda_rs::LocalDate;
 
 /// `segment_types: ALL,TRANSIENT,GROUP,CONTRACT,CASINO` — the first argument to `ARRIVALSTTL`/

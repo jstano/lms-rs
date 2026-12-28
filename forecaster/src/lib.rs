@@ -10,19 +10,3 @@ pub mod engine;
 pub mod formula;
 pub mod io;
 pub mod business_driver;
-
-/// `KBI.id` — legacy Hibernate `int` primary key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct BusinessDriverId(pub i32);
-
-/// `KBI.propertyID` / `Property.getId()`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct PropertyId(pub i32);
-
-/// `KBI.kbiConfigId`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct BusinessDriverConfigId(pub i32);
-
-/// Standard-set id used by `getKbiSetIdForStandardSetId` / `ForecastThread`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct StandardSetId(pub i32);

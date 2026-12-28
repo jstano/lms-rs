@@ -7,29 +7,13 @@
 
 ## 1. Id strategy
 
-Confirmed by reading `KBI.java` directly: every id here is a legacy Hibernate/DB `int` primary key
-(`KBI.id`, `KBI.propertyID`, `KBI.unitID`, `KBI.kbiConfigId`), matching `scheduler`'s precedent, not
-`planner`'s `id_type!` uuid macro.
+Every ID is a UUID newtype from the shared `ids` crate, so that one kind of ID can't be passed as
+another. `forecaster` routinely holds several kinds side by side in the same call, such as a
+property, a business driver and a standard set.
 
-**Decision: thin non-uuid newtypes, not bare `i32`.** This diverges from `scheduler`
-([[scheduler-uses-plain-i32-ids-not-id-type]]), which settled on bare `i32`. The reason: `scheduler`
-mostly threads a single id kind (job/employee id) through any one function. `forecaster` routinely
-holds several different id kinds side by side in the same call — `KBICode.getKBIID(int propertyID,
-String kbiCode)` takes a `PropertyId` and returns a `BusinessDriverId`; `KBI` itself carries `id`, `propertyID`,
-`unitID`, and `kbiConfigId` as four different sibling `int` fields. A bare-`i32` port makes exactly
-the kind of transposition bug that class of code invites, and the formula engine (Phase 1) will add
-a fifth kind (`StandardSetId`) resolved from a completely different lookup path
-(`getKbiSetIdForStandardSetId`). Newtypes cost one `#[derive]` line each and buy real safety here.
-
-```rust
-pub struct BusinessDriverId(pub i32);
-pub struct PropertyId(pub i32);
-pub struct BusinessDriverConfigId(pub i32);
-pub struct StandardSetId(pub i32);
-```
-
-All `#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]`, each a single-field tuple struct wrapping
-`i32`, no `uuid`, no `id_type!` macro (that macro is uuid-only — see `planner::common::id_type`).
+Where Java uses the ID `0` for "none" (environment, season, calendar plan), the Rust type is an
+`Option`. `KBI.propertyID`, `KBI.kbiConfigId` and the other Java `int` keys named in this document
+map to these types.
 
 ## 2. Enum translations
 

@@ -22,7 +22,7 @@ use joda_rs::LocalDate;
 
 use crate::analyzers::{RStats, RowData, Stats, DateEnvIdPair, MAXCOL, MAXSAM};
 use crate::engine::ForecasterError;
-use crate::BusinessDriverId;
+use ids::{BusinessDriverId, EnvironmentId, SeasonId};
 use crate::business_driver::{BusinessDriverValueType, StatOpType, StatRelatedBusinessDriver};
 
 /// `KBIStatData.java`'s four value columns, as read by `readKBIStatData`.
@@ -38,11 +38,11 @@ pub struct BusinessDriverStatSnapshot {
 pub trait RegressionLookupPort {
     /// `Property.getDaysOut()` (Java then adds the constant 7-day pad itself at each call site).
     fn days_out(&self) -> Result<i32, ForecasterError>;
-    fn find_season_id(&self, date: LocalDate) -> Result<i32, ForecasterError>;
-    fn find_environment_id(&self, business_driver_id: BusinessDriverId, date: LocalDate, actual_env: bool) -> Result<i32, ForecasterError>;
+    fn find_season_id(&self, date: LocalDate) -> Result<Option<SeasonId>, ForecasterError>;
+    fn find_environment_id(&self, business_driver_id: BusinessDriverId, date: LocalDate, actual_env: bool) -> Result<Option<EnvironmentId>, ForecasterError>;
     fn is_global_environment(&self, date: LocalDate) -> Result<bool, ForecasterError>;
     /// `LaborKBIReaderWriter.ignoreEnvironmentDOW(environmentID)`.
-    fn ignore_environment_dow(&self, environment_id: i32) -> Result<bool, ForecasterError>;
+    fn ignore_environment_dow(&self, environment_id: EnvironmentId) -> Result<bool, ForecasterError>;
     fn min_stat_date(&self, business_driver_id: BusinessDriverId) -> Result<LocalDate, ForecasterError>;
 
     /// `RowData.readKBIValue` — `value_type: None` means the act→adj→est fallback chain;
@@ -412,13 +412,15 @@ impl RegressionAnalyzer {
         let mut current_date = date.minus_days(days_out as i64);
 
         let fst_env_id = date_env_id_list[0].env_id();
-        let season_id = 0;
+        let season_id = None;
         let mut days_back: i64 = -7;
 
         let limit_date = port.min_stat_date(business_driver_id)?;
 
-        if fst_env_id != 0 && port.ignore_environment_dow(fst_env_id)? {
-            days_back = -1;
+        if let Some(env_id) = fst_env_id {
+            if port.ignore_environment_dow(env_id)? {
+                days_back = -1;
+            }
         }
 
         let mut count = 0usize;
@@ -518,7 +520,7 @@ impl RegressionAnalyzer {
                 }
 
                 let env_id = port.find_environment_id(business_driver_id, current_date, true)?;
-                if env_id != fst_env_id && env_id != 0 {
+                if env_id != fst_env_id && env_id.is_some() {
                     date_env_id_list[i].set_valid(false);
                     i += 1;
                     continue;
@@ -569,7 +571,7 @@ mod tests {
         dependent_values: HashMap<i64, f64>,
         independent_values: HashMap<i64, f64>,
         min_date: LocalDate,
-        env_id: i32,
+        env_id: Option<EnvironmentId>,
     }
 
     fn epoch(date: LocalDate) -> i64 {
@@ -581,11 +583,11 @@ mod tests {
             Ok(0)
         }
 
-        fn find_season_id(&self, _date: LocalDate) -> Result<i32, ForecasterError> {
-            Ok(0)
+        fn find_season_id(&self, _date: LocalDate) -> Result<Option<SeasonId>, ForecasterError> {
+            Ok(None)
         }
 
-        fn find_environment_id(&self, _business_driver_id: BusinessDriverId, _date: LocalDate, _actual_env: bool) -> Result<i32, ForecasterError> {
+        fn find_environment_id(&self, _business_driver_id: BusinessDriverId, _date: LocalDate, _actual_env: bool) -> Result<Option<EnvironmentId>, ForecasterError> {
             Ok(self.env_id)
         }
 
@@ -593,7 +595,7 @@ mod tests {
             Ok(false)
         }
 
-        fn ignore_environment_dow(&self, _environment_id: i32) -> Result<bool, ForecasterError> {
+        fn ignore_environment_dow(&self, _environment_id: EnvironmentId) -> Result<bool, ForecasterError> {
             Ok(false)
         }
 
@@ -607,7 +609,7 @@ mod tests {
             date: LocalDate,
             _value_type: Option<BusinessDriverValueType>,
         ) -> Result<Option<f64>, ForecasterError> {
-            let map = if business_driver_id == BusinessDriverId(1) { &self.dependent_values } else { &self.independent_values };
+            let map = if business_driver_id == BusinessDriverId::from_u128(1) { &self.dependent_values } else { &self.independent_values };
             Ok(map.get(&epoch(date)).copied())
         }
 
@@ -657,11 +659,11 @@ mod tests {
             dependent_values,
             independent_values,
             min_date: LocalDate::of(2000, 1, 1),
-            env_id: 0,
+            env_id: None,
         };
 
-        let business_driver = RegressionBusinessDriver { id: BusinessDriverId(1), is_rooms_business_driver: false };
-        let related = [StatRelatedBusinessDriver::new(BusinessDriverId(2), StatOpType::Independent)];
+        let business_driver = RegressionBusinessDriver { id: BusinessDriverId::from_u128(1), is_rooms_business_driver: false };
+        let related = [StatRelatedBusinessDriver::new(BusinessDriverId::from_u128(2), StatOpType::Independent)];
 
         let result = RegressionAnalyzer::calculate(&port, business_driver, &related, date).unwrap();
         let value = result.expect("regression should produce a forecast");
@@ -677,9 +679,9 @@ mod tests {
             dependent_values: HashMap::new(),
             independent_values: HashMap::new(),
             min_date: LocalDate::of(2000, 1, 1),
-            env_id: 0,
+            env_id: None,
         };
-        let business_driver = RegressionBusinessDriver { id: BusinessDriverId(1), is_rooms_business_driver: false };
+        let business_driver = RegressionBusinessDriver { id: BusinessDriverId::from_u128(1), is_rooms_business_driver: false };
         let result = RegressionAnalyzer::calculate(&port, business_driver, &[], LocalDate::of(2026, 6, 1)).unwrap();
         assert_eq!(result, None);
     }

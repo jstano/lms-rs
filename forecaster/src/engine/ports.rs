@@ -6,7 +6,7 @@ use joda_rs::LocalDate;
 
 use crate::engine::ForecasterError;
 use crate::business_driver::BusinessDriver;
-use crate::{BusinessDriverId, PropertyId, StandardSetId};
+use ids::{BusinessDriverId, BusinessDriverSetId, CalendarPlanId, PropertyId, RevenueCenterPeriodStandardSetId, StandardSetId};
 
 /// `ForecastThread.getKbiSetIdForStandardSetId` + `KBIList.loadKBIs`/`KBI.createKBI`. There is no
 /// `TRecordset` equivalent in this crate (per `DATA_MODEL.md`'s "no persistence layer of its own"
@@ -25,11 +25,11 @@ pub trait BusinessDriverSetPort {
     /// `ForecastThread.getKbiSetIdForStandardSetId` — `SELECT KBISetID FROM StandardSet WHERE ID
     /// = ?`. Java throws `IllegalStateException` when no row matches; that maps to
     /// `ForecasterError::DataAccess` here.
-    fn business_driver_set_id_for_standard_set(&self, standard_set_id: StandardSetId) -> Result<i32, ForecasterError>;
+    fn business_driver_set_id_for_standard_set(&self, standard_set_id: StandardSetId) -> Result<BusinessDriverSetId, ForecasterError>;
 
     /// `KBIList.loadKBIs`, ordered by `KBI.Name` (`ORDER BY KBI.Name` in the Java query) so
     /// iteration order matches Java's.
-    fn load_business_driver_list(&self, property_id: PropertyId, business_driver_set_id: i32) -> Result<Vec<BusinessDriver>, ForecasterError>;
+    fn load_business_driver_list(&self, property_id: PropertyId, business_driver_set_id: BusinessDriverSetId) -> Result<Vec<BusinessDriver>, ForecasterError>;
 }
 
 /// `ForecastThread.checkMarketSegments`'s `MarketSegment` enumeration. The `KBIStat`/
@@ -62,24 +62,24 @@ pub trait RevenueCenterCheckPort {
     fn revenue_center_business_drivers(&self, property_id: PropertyId, standard_set_id: StandardSetId) -> Result<Vec<RevenueCenterBusinessDriverRow>, ForecasterError>;
 
     /// `CalendarPlan` lookup by id, plus its `Sun..SatOpen` flags (index 0 = Sunday, matching
-    /// `daysOpen[date.dayOfWeek() - 1]`'s Sun-first convention). `None` when `calendarPlanID == 0`
-    /// or no `CalendarPlan` row exists — the caller skips the whole calendar-date check in either
-    /// case, matching Java's `if (calendarPlanID != 0) { ... if (calendarRS.next()) { ... } }`.
-    fn calendar_plan(&self, calendar_plan_id: i32) -> Result<Option<CalendarPlan>, ForecasterError>;
+    /// `daysOpen[date.dayOfWeek() - 1]`'s Sun-first convention). `None` when no
+    /// `CalendarPlan` row exists — the caller skips the whole calendar-date check then, and when the
+    /// row has no plan id, matching Java's `if (calendarPlanID != 0) { ... if (calendarRS.next()) { ... } }`.
+    fn calendar_plan(&self, calendar_plan_id: CalendarPlanId) -> Result<Option<CalendarPlan>, ForecasterError>;
 
     /// `CalendarPlanDate` rows for a plan — `(start_month, start_day, end_month, end_day)`, the
     /// month/day components Java re-derives into `TDate`s per rebase year in the `years[]` loop.
-    fn calendar_plan_dates(&self, calendar_plan_id: i32) -> Result<Vec<CalendarPlanDateRange>, ForecasterError>;
+    fn calendar_plan_dates(&self, calendar_plan_id: CalendarPlanId) -> Result<Vec<CalendarPlanDateRange>, ForecasterError>;
 
     /// `RevenueCenterPeriodDay` rows for a `RevenueCenterPeriodStandardSetID` — `(DayNo, IsOpen)`.
-    fn revenue_center_period_days(&self, revenue_center_period_standard_set_id: i32) -> Result<Vec<(i32, bool)>, ForecasterError>;
+    fn revenue_center_period_days(&self, revenue_center_period_standard_set_id: RevenueCenterPeriodStandardSetId) -> Result<Vec<(i32, bool)>, ForecasterError>;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RevenueCenterBusinessDriverRow {
     pub business_driver_id: BusinessDriverId,
-    pub revenue_center_period_standard_set_id: i32,
-    pub calendar_plan_id: i32,
+    pub revenue_center_period_standard_set_id: RevenueCenterPeriodStandardSetId,
+    pub calendar_plan_id: Option<CalendarPlanId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -178,8 +178,8 @@ pub trait TaesLookupPort {
     /// recent statDate among them, or `None` if there is no data.
     fn recent_actuals(
         &self,
-        business_driver_id: crate::BusinessDriverId,
-        property_id: crate::PropertyId,
+        business_driver_id: ids::BusinessDriverId,
+        property_id: ids::PropertyId,
         requested_date: LocalDate,
     ) -> Result<Option<(Vec<i32>, LocalDate)>, ForecasterError>;
 
@@ -187,7 +187,7 @@ pub trait TaesLookupPort {
     fn should_log_taes_calculation(&self) -> bool;
 
     /// `insertTAESCalculationLog`.
-    fn insert_taes_calculation_log(&self, business_driver_id: crate::BusinessDriverId, date: LocalDate, message: &str);
+    fn insert_taes_calculation_log(&self, business_driver_id: ids::BusinessDriverId, date: LocalDate, message: &str);
 }
 
 pub struct TaesAnalyzer;
@@ -196,8 +196,8 @@ impl TaesAnalyzer {
     /// `TAESAnalyzer.calculate(TDate requestedDate)`.
     pub fn calculate(
         port: &dyn TaesLookupPort,
-        business_driver_id: crate::BusinessDriverId,
-        property_id: crate::PropertyId,
+        business_driver_id: ids::BusinessDriverId,
+        property_id: ids::PropertyId,
         requested_date: LocalDate,
     ) -> Result<Option<f64>, ForecasterError> {
         let Some((actuals, most_recent_date)) = port.recent_actuals(business_driver_id, property_id, requested_date)? else {

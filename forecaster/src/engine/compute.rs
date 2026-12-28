@@ -21,7 +21,7 @@ use crate::engine::ForecasterError;
 use crate::formula::{self, FormulaContext};
 use crate::io::{find_period_for_date, FinancialYearPeriodPort, BusinessDriverLoaderPort, BusinessDriverStatReaderPort};
 use crate::business_driver::{BusinessDriver, BusinessDriverMode, BusinessDriverValueType};
-use crate::PropertyId;
+use ids::PropertyId;
 
 /// `TDate.dayOfWeek()` — Sunday = 1 .. Saturday = 7 — from `joda_rs::LocalDate::day_of_week()`,
 /// which is ISO-based (Monday = 1 .. Sunday = 7). `RevenueCenterPeriodDay`/`CalendarPlan`'s
@@ -134,11 +134,12 @@ fn compute_percent_of_base(data: &crate::business_driver::PercentOfBaseBusinessD
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ids::{EnvironmentId, RevenueCenterPeriodId, SeasonId};
     use crate::analyzers::{StatisticalDispatch, TaesLookupPort};
     use crate::formula::MarketSegmentType;
     use crate::io::{FnyPeriod, BusinessDriverLoaderPort};
     use crate::business_driver::{CalculatedBusinessDriverData, BusinessDriverRecord, BusinessDriverType, PercentOfBaseBusinessDriverData, StatBusinessDriver, BusinessDriverStatType, StatisticalBusinessDriverData};
-    use crate::{BusinessDriverConfigId, BusinessDriverId};
+    use ids::{BusinessDriverConfigId, BusinessDriverId};
     use std::collections::HashMap;
 
     #[test]
@@ -151,13 +152,13 @@ mod tests {
         assert_eq!(java_day_of_week(LocalDate::of(2026, 1, 10)), 7);
     }
 
-    fn record(id: i32, business_driver_type: BusinessDriverType) -> BusinessDriverRecord {
+    fn record(id: u128, business_driver_type: BusinessDriverType) -> BusinessDriverRecord {
         BusinessDriverRecord {
-            id: BusinessDriverId(id),
-            property_id: PropertyId(1),
+            id: BusinessDriverId::from_u128(id),
+            property_id: PropertyId::from_u128(1),
             name: format!("K{id}"),
             code: format!("K{id}"),
-            business_driver_config_id: BusinessDriverConfigId(1),
+            business_driver_config_id: BusinessDriverConfigId::from_u128(1),
             business_driver_type,
             primary: false,
             is_rooms_business_driver: false,
@@ -169,7 +170,7 @@ mod tests {
 
     #[derive(Default)]
     struct Stub {
-        stat_data: HashMap<(i32, LocalDate), crate::io::BusinessDriverStatData>,
+        stat_data: HashMap<(BusinessDriverId, LocalDate), crate::io::BusinessDriverStatData>,
         fny: Option<FnyPeriod>,
         fny_period_count: i32,
         percents: Vec<crate::analyzers::BusinessDriverPercent>,
@@ -182,7 +183,7 @@ mod tests {
         fn read_business_driver_stat_data(&self, business_driver_id: BusinessDriverId, date: LocalDate, _property_id: PropertyId) -> Result<crate::io::BusinessDriverStatData, ForecasterError> {
             Ok(self
                 .stat_data
-                .get(&(business_driver_id.0, date))
+                .get(&(business_driver_id, date))
                 .copied()
                 .unwrap_or_else(|| crate::io::BusinessDriverStatData::new(business_driver_id, date)))
         }
@@ -207,11 +208,11 @@ mod tests {
             Ok((false, false))
         }
 
-        fn revenue_center_period_id(&self, _business_driver_id: BusinessDriverId) -> Result<Option<i32>, ForecasterError> {
+        fn revenue_center_period_id(&self, _business_driver_id: BusinessDriverId) -> Result<Option<RevenueCenterPeriodId>, ForecasterError> {
             Ok(None)
         }
 
-        fn days_open(&self, _property_id: PropertyId, _period_id: i32, _standard_set_id: crate::StandardSetId) -> Result<HashMap<i32, bool>, ForecasterError> {
+        fn days_open(&self, _property_id: PropertyId, _period_id: RevenueCenterPeriodId, _standard_set_id: ids::StandardSetId) -> Result<HashMap<i32, bool>, ForecasterError> {
             Ok(HashMap::new())
         }
 
@@ -242,16 +243,16 @@ mod tests {
         fn days_out(&self) -> Result<i32, ForecasterError> {
             Ok(0)
         }
-        fn find_season_id(&self, _date: LocalDate) -> Result<i32, ForecasterError> {
-            Ok(0)
+        fn find_season_id(&self, _date: LocalDate) -> Result<Option<SeasonId>, ForecasterError> {
+            Ok(None)
         }
-        fn find_environment_id(&self, _business_driver_id: BusinessDriverId, _date: LocalDate, _actual_env: bool) -> Result<i32, ForecasterError> {
-            Ok(0)
+        fn find_environment_id(&self, _business_driver_id: BusinessDriverId, _date: LocalDate, _actual_env: bool) -> Result<Option<EnvironmentId>, ForecasterError> {
+            Ok(None)
         }
         fn is_global_environment(&self, _date: LocalDate) -> Result<bool, ForecasterError> {
             Ok(false)
         }
-        fn ignore_environment_dow(&self, _environment_id: i32) -> Result<bool, ForecasterError> {
+        fn ignore_environment_dow(&self, _environment_id: EnvironmentId) -> Result<bool, ForecasterError> {
             Ok(false)
         }
         fn min_stat_date(&self, _business_driver_id: BusinessDriverId) -> Result<LocalDate, ForecasterError> {
@@ -320,7 +321,7 @@ mod tests {
 
     fn ctx(stub: &Stub) -> ComputeContext<'_> {
         ComputeContext {
-            property_id: PropertyId(1),
+            property_id: PropertyId::from_u128(1),
             business_driver_mode: BusinessDriverMode::Labor,
             stat_reader: stub,
             formula_ctx: stub,
@@ -336,10 +337,10 @@ mod tests {
     #[test]
     fn input_business_driver_reads_the_requested_stat_column_defaulting_to_zero() {
         let date = LocalDate::of(2026, 1, 5);
-        let mut data = crate::io::BusinessDriverStatData::new(BusinessDriverId(1), date);
+        let mut data = crate::io::BusinessDriverStatData::new(BusinessDriverId::from_u128(1), date);
         data.set_fst_value(Some(42.0));
         let mut stub = Stub::default();
-        stub.stat_data.insert((1, date), data);
+        stub.stat_data.insert((BusinessDriverId::from_u128(1), date), data);
 
         let business_driver = BusinessDriver::Input(record(1, BusinessDriverType::Input));
         let value = compute_business_driver_value(&business_driver, date, BusinessDriverValueType::Forecasted, &ctx(&stub)).unwrap();
@@ -376,7 +377,7 @@ mod tests {
     fn statistical_business_driver_dispatches_to_taes_and_returns_none_without_actuals() {
         let stub = Stub { taes_actuals: None, ..Default::default() };
         let mut stat_days: [StatBusinessDriver; 7] = std::array::from_fn(|_| StatBusinessDriver::of_type(BusinessDriverStatType::Regression));
-        stat_days[0] = StatBusinessDriver::taes(BusinessDriverId(9));
+        stat_days[0] = StatBusinessDriver::taes(BusinessDriverId::from_u128(9));
         let business_driver = BusinessDriver::Statistical(StatisticalBusinessDriverData {
             base: record(1, BusinessDriverType::Statistical),
             stat_days,
@@ -404,7 +405,7 @@ mod tests {
         let stub = Stub { fny: None, ..Default::default() };
         let business_driver = BusinessDriver::PercentOfBase(PercentOfBaseBusinessDriverData {
             base: record(1, BusinessDriverType::PercentOfBase),
-            base_business_driver_id: Some(BusinessDriverId(2)),
+            base_business_driver_id: Some(BusinessDriverId::from_u128(2)),
         });
         let value = compute_business_driver_value(&business_driver, LocalDate::of(2026, 1, 5), BusinessDriverValueType::Forecasted, &ctx(&stub)).unwrap();
         assert_eq!(value, Some(0.0));
@@ -426,7 +427,7 @@ mod tests {
 
         let business_driver = BusinessDriver::PercentOfBase(PercentOfBaseBusinessDriverData {
             base: record(1, BusinessDriverType::PercentOfBase),
-            base_business_driver_id: Some(BusinessDriverId(2)),
+            base_business_driver_id: Some(BusinessDriverId::from_u128(2)),
         });
         let value = compute_business_driver_value(&business_driver, date, BusinessDriverValueType::Forecasted, &ctx(&stub)).unwrap();
         // The fallback builds one all-zero `BusinessDriverPercent` per financial-year period; its day-of-week
@@ -437,7 +438,7 @@ mod tests {
     #[test]
     fn percent_of_base_business_driver_uses_the_loaded_percent_for_the_matching_period() {
         let date = LocalDate::of(2026, 1, 4); // Sunday -> day_of_week 1 -> percents index 0
-        let mut percent = crate::analyzers::BusinessDriverPercent::new(BusinessDriverId(1), 0);
+        let mut percent = crate::analyzers::BusinessDriverPercent::new(BusinessDriverId::from_u128(1), 0);
         percent.percents[0] = 50.0;
         let stub = Stub {
             fny: Some(FnyPeriod {
@@ -455,7 +456,7 @@ mod tests {
 
         let business_driver = BusinessDriver::PercentOfBase(PercentOfBaseBusinessDriverData {
             base: record(1, BusinessDriverType::PercentOfBase),
-            base_business_driver_id: Some(BusinessDriverId(2)),
+            base_business_driver_id: Some(BusinessDriverId::from_u128(2)),
         });
         let value = compute_business_driver_value(&business_driver, date, BusinessDriverValueType::Forecasted, &ctx(&stub)).unwrap();
         assert_eq!(value, Some(100.0));

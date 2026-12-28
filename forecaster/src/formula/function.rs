@@ -237,7 +237,7 @@ fn resolve_business_driver_id(
     owner_business_driver_code: &str,
     referenced_business_driver_code: &str,
     ctx: &dyn FormulaContext,
-) -> Result<crate::BusinessDriverId, ForecasterError> {
+) -> Result<ids::BusinessDriverId, ForecasterError> {
     ctx.business_driver_id_for_code(referenced_business_driver_code)?
         .ok_or_else(|| ForecasterError::BusinessDriverCompute {
             business_driver_code: owner_business_driver_code.to_string(),
@@ -628,7 +628,7 @@ fn parse_past_average(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::BusinessDriverId;
+    use ids::BusinessDriverId;
     use std::cell::RefCell;
     use std::collections::HashMap;
 
@@ -919,14 +919,14 @@ mod tests {
     #[test]
     fn read_labor_business_driver_resolves_the_referenced_business_driver_and_offsets_the_date() {
         let mut ctx = StubContext { read_business_driver_stat_value_result: 42.0, ..Default::default() };
-        ctx.business_driver_ids_by_code.insert("K2".to_string(), BusinessDriverId(7));
+        ctx.business_driver_ids_by_code.insert("K2".to_string(), BusinessDriverId::from_u128(7));
 
         let call = parse("READKBI(#K2,3,ADJ)").unwrap();
         assert_eq!(eval(&call, &ctx).unwrap(), 42.0);
 
         let calls = ctx.read_business_driver_stat_value_calls.borrow();
         assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0], (BusinessDriverId(7), LocalDate::of(2026, 3, 12), BusinessDriverValueType::Adjusted));
+        assert_eq!(calls[0], (BusinessDriverId::from_u128(7), LocalDate::of(2026, 3, 12), BusinessDriverValueType::Adjusted));
     }
 
     #[test]
@@ -940,37 +940,37 @@ mod tests {
     #[test]
     fn read_budget_business_driver_reads_at_the_given_date_with_the_ambient_value_type() {
         let mut ctx = StubContext { read_business_driver_stat_value_result: 9.0, ..Default::default() };
-        ctx.business_driver_ids_by_code.insert("K3".to_string(), BusinessDriverId(11));
+        ctx.business_driver_ids_by_code.insert("K3".to_string(), BusinessDriverId::from_u128(11));
 
         let call = parse("READBUDGETKBI(#K3,ADJ)").unwrap();
         assert_eq!(eval(&call, &ctx).unwrap(), 9.0);
 
         let calls = ctx.read_business_driver_stat_value_calls.borrow();
-        assert_eq!(calls[0], (BusinessDriverId(11), LocalDate::of(2026, 3, 15), BusinessDriverValueType::Forecasted));
+        assert_eq!(calls[0], (BusinessDriverId::from_u128(11), LocalDate::of(2026, 3, 15), BusinessDriverValueType::Forecasted));
     }
 
     #[test]
     fn same_day_last_month_offsets_the_date_by_days_then_a_month() {
         let mut ctx = StubContext { read_business_driver_stat_value_result: 5.0, ..Default::default() };
-        ctx.business_driver_ids_by_code.insert("K4".to_string(), BusinessDriverId(3));
+        ctx.business_driver_ids_by_code.insert("K4".to_string(), BusinessDriverId::from_u128(3));
 
         let call = parse("SDLM(#K4,2)").unwrap();
         assert_eq!(eval(&call, &ctx).unwrap(), 5.0);
 
         let calls = ctx.read_business_driver_stat_value_calls.borrow();
         // 2026-03-15 minus 2 days = 2026-03-13, minus 1 month = 2026-02-13.
-        assert_eq!(calls[0], (BusinessDriverId(3), LocalDate::of(2026, 2, 13), BusinessDriverValueType::Forecasted));
+        assert_eq!(calls[0], (BusinessDriverId::from_u128(3), LocalDate::of(2026, 2, 13), BusinessDriverValueType::Forecasted));
     }
 
     #[test]
     fn past_average_delegates_with_the_resolved_business_driver_id_and_point_count() {
         let mut ctx = StubContext { past_average_result: 77.0, ..Default::default() };
-        ctx.business_driver_ids_by_code.insert("ABC".to_string(), BusinessDriverId(4));
+        ctx.business_driver_ids_by_code.insert("ABC".to_string(), BusinessDriverId::from_u128(4));
 
         let call = parse("PAVG(5,#ABC[99])").unwrap();
         assert_eq!(eval(&call, &ctx).unwrap(), 77.0);
 
         let calls = ctx.past_average_calls.borrow();
-        assert_eq!(calls[0], (BusinessDriverId(4), 5, LocalDate::of(2026, 3, 15)));
+        assert_eq!(calls[0], (BusinessDriverId::from_u128(4), 5, LocalDate::of(2026, 3, 15)));
     }
 }

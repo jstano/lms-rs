@@ -194,7 +194,7 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 - [x] `planner`: keep the ID newtypes; generate v7
 - [x] Add a shared crate `ids` for the ID newtypes and move `planner`'s into it. Add `from_uuid`,
   `uuid` and `Ord`, so stored IDs can be loaded and sorted, and `LaborStructureId`
-- [ ] `forecaster`: `i32` newtypes and fields to the shared `Uuid` newtypes
+- [x] `forecaster`: `i32` newtypes and fields to the shared `Uuid` newtypes
 - [ ] `scheduler`: `i32` IDs to the shared newtypes
 - [ ] `workrules`: `i32` IDs to the shared newtypes
 - [ ] Check for logic that relies on integer IDs: ordering, tie-breaks, `0` or `-1` sentinels
@@ -231,6 +231,15 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 4, `forecaster`
+
+- All IDs are now `ids` newtypes, including the former bare `i32` ones. Added
+  `BusinessDriverConfigId`, `BusinessDriverSetId`, `CalendarPlanId`, `RevenueCenterPeriodId`,
+  `RevenueCenterPeriodStandardSetId`, `SeasonId`, and `from_u128` for fixed test IDs.
+- The `0` "none" values for environment, season and calendar plan are now `Option`. A persistence
+  layer maps a missing row or NULL to `None`.
+- Left: `scheduler` onward.
 
 ### 2026-12-27: Phase 4, `ids` crate
 

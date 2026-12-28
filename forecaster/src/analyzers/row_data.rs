@@ -7,6 +7,7 @@
 //! `weight`) is ported here; `RegressionAnalyzer`'s port trait (once written) is what will
 //! populate a `RowData` the way `loadDependentData`/`loadIndependentData` do today.
 
+use ids::EnvironmentId;
 use joda_rs::LocalDate;
 
 /// `RegressionAnalyzer.MAXSAM`/`MAXCOL` — the Java constants live on `RegressionAnalyzer`, but
@@ -56,13 +57,13 @@ impl Default for RowData {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DateEnvIdPair {
     date: Option<LocalDate>,
-    env_id: i32,
+    env_id: Option<EnvironmentId>,
     valid: bool,
 }
 
 impl DateEnvIdPair {
     /// `DateEnvIDPair(int envID)`.
-    pub fn new(env_id: i32) -> Self {
+    pub fn new(env_id: Option<EnvironmentId>) -> Self {
         DateEnvIdPair {
             date: None,
             env_id,
@@ -71,7 +72,7 @@ impl DateEnvIdPair {
     }
 
     /// `DateEnvIDPair(TDate date, int envID)`.
-    pub fn with_date(date: LocalDate, env_id: i32) -> Self {
+    pub fn with_date(date: LocalDate, env_id: Option<EnvironmentId>) -> Self {
         DateEnvIdPair {
             date: Some(date),
             env_id,
@@ -79,21 +80,18 @@ impl DateEnvIdPair {
         }
     }
 
-    /// `setDate`: also flips `valid` true once `envID >= 0` (which is always true for a
-    /// non-negative env id; the Java default-constructed `envID = -1` sentinel is the only value
-    /// that keeps this false).
+    /// `setDate`: also flips `valid` true. Java skips that for its default-constructed `envID = -1`,
+    /// which this port never creates.
     pub fn set_date(&mut self, date: LocalDate) {
         self.date = Some(date);
-        if self.env_id >= 0 {
-            self.valid = true;
-        }
+        self.valid = true;
     }
 
     pub fn date(&self) -> Option<LocalDate> {
         self.date
     }
 
-    pub fn env_id(&self) -> i32 {
+    pub fn env_id(&self) -> Option<EnvironmentId> {
         self.env_id
     }
 
@@ -127,14 +125,14 @@ mod tests {
 
     #[test]
     fn default_env_id_pair_starts_invalid() {
-        let pair = DateEnvIdPair::new(5);
+        let pair = DateEnvIdPair::new(Some(EnvironmentId::from_u128(5)));
         assert!(!pair.is_valid());
-        assert_eq!(pair.env_id(), 5);
+        assert_eq!(pair.env_id(), Some(EnvironmentId::from_u128(5)));
     }
 
     #[test]
-    fn set_date_marks_valid_for_non_negative_env_id() {
-        let mut pair = DateEnvIdPair::new(0);
+    fn set_date_marks_the_pair_valid() {
+        let mut pair = DateEnvIdPair::new(None);
         assert!(!pair.is_valid());
         pair.set_date(LocalDate::of(2026, 1, 1));
         assert!(pair.is_valid());
