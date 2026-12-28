@@ -319,7 +319,7 @@ mod tests {
     }
 
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PROPERTY,
             "",
@@ -773,7 +773,7 @@ mod java_parity_tests {
     }
 
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PROPERTY,
             "",

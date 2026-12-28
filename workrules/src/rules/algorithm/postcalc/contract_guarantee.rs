@@ -265,7 +265,7 @@ mod tests {
                 home,
             )
         };
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -275,7 +275,7 @@ mod tests {
                 status(EmployeeJobStatusId::from_u128(3), THIRD_JOB, 9.0, false),
             ],
         )
-        .with_dates(Some(day(1).minus_years(2)), None, None)
+        .with_hire_date(day(1).minus_years(2))
     }
     fn shift(id: EmployeeShiftId, job: JobId, d: i32, hour: i32, hours: f64) -> EmployeeShift {
         let start = LocalDateTime::of(2013, 3, d, hour, 0, 0);

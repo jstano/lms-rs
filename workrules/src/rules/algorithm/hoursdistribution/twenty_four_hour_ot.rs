@@ -501,7 +501,7 @@ mod tests {
     }
 
     pub(super) fn employee_with(job_statuses: Vec<EmployeeJobStatus>) -> Employee {
-        Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "", job_statuses)
+        Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "", job_statuses)
     }
 
     /// The spec's one home job status: hourly, 8.50, covering the work week.

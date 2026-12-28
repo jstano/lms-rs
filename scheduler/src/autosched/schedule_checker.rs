@@ -722,7 +722,7 @@ mod tests {
             WorkClass::new(40.0, true),
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             Vec::new(),
             Vec::new(),
         )
@@ -809,7 +809,7 @@ mod tests {
             WorkClass::new(40.0, true),
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             Vec::new(),
             vec![crate::entity::employee_job_status::EmployeeJobStatus::new(
                 JobId::from_u128(1), None, date, date, true, 0, date, 0.0, false, 0,
@@ -942,7 +942,7 @@ mod tests {
             WorkClass::new(40.0, true),
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             Vec::new(),
             vec![crate::entity::employee_job_status::EmployeeJobStatus::new(
                 JobId::from_u128(1), None, date, date, true, 0, date, 0.0, false, 0,
@@ -998,7 +998,7 @@ mod tests {
             WorkClass::new(40.0, true),
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(1), 1, 0, true)],
             Vec::new(),
         )
@@ -1056,7 +1056,7 @@ mod tests {
             WorkClass::new(40.0, true),
             Some(6.0),
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             Vec::new(),
             Vec::new(),
         )

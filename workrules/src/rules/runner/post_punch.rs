@@ -253,7 +253,7 @@ mod tests {
             calls: calls.clone(),
             answers_for,
         });
-        let card = TimeCardData::new().with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses));
+        let card = TimeCardData::new().with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses));
         let asked = RefCell::new(Vec::new());
         let results =
             PostPunchRuleRunner::new(&registry, Jobs).run_rules(&card, punches, |job, date| {
@@ -418,7 +418,7 @@ mod tests {
             calls: Rc::default(),
             answers_for: vec![],
         });
-        let card = TimeCardData::new().with_employee(Employee::new(
+        let card = TimeCardData::new().with_employee(Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

@@ -273,7 +273,7 @@ mod tests {
     }
 
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -573,7 +573,7 @@ mod tests {
 
     #[test]
     fn a_day_with_no_home_job_is_skipped() {
-        let no_home = Employee::new(
+        let no_home = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

@@ -214,7 +214,7 @@ mod tests {
         pay: f64,
         saves: usize,
     ) {
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -458,7 +458,7 @@ mod tests {
 
     #[test]
     fn a_non_hours_earning_type_pays_dollars() {
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

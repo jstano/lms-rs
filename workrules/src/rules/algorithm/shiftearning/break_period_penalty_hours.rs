@@ -158,7 +158,7 @@ mod tests {
         .with_net_hours(net)
     }
     fn run(s: &EmployeeShift) -> TimeCardData {
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

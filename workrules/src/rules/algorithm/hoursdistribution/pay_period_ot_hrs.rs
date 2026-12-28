@@ -258,7 +258,7 @@ mod tests {
             EmployeeJobStatus::new(id, EmployeeId::from_u128(1), job, day(-30), day(30), pay_type, 0.0, true)
         };
 
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "",
@@ -635,7 +635,7 @@ mod java_parity_tests {
     }
 
     fn employee(pay_type: EmployeePayType) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "",

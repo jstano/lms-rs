@@ -403,7 +403,7 @@ pub(crate) mod fixtures {
     /// An hourly employee with a home job at `rate`, active across `today`.
     pub fn employee(rate: f64, status: EmployeeStatusType) -> Employee {
         let day = today();
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

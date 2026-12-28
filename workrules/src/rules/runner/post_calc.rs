@@ -335,7 +335,7 @@ mod tests {
         let status = |id, job, from, to, home| {
             EmployeeJobStatus::new(id, EmployeeId::from_u128(1), job, from, to, EmployeePayType::Hourly, 10.0, home)
         };
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -508,7 +508,7 @@ mod tests {
     fn a_range_with_no_home_job_runs_no_weekly_or_pay_period_rules() {
         let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr)]);
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![]))
+            .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![]))
             .with_shifts(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)])
             .with_current_pay_period(DateRange::new(d(4), d(17)))
             .with_calculation_start_date(d(4));
@@ -523,7 +523,7 @@ mod tests {
         let asked = RefCell::new(Vec::new());
         let rs = set("RS", vec![]);
         // Home job ends the 12th: the 11-17 week resolves on the 12th, the period too.
-        let emp = Employee::new(
+        let emp = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

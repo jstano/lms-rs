@@ -587,7 +587,7 @@ mod tests {
         } else {
             vec![]
         };
-        Employee::new(EmployeeId::from_u128(19), PROPERTY, "emp", jobs).with_statuses(statuses)
+        Employee::test(EmployeeId::from_u128(19), PROPERTY, "emp", jobs).with_statuses(statuses)
     }
     /// Groovy `shift(hoursWorked, dayOffset)`: 22:00 on the day to 02:00 the next, job 4.
     fn shift(hours: f64, day_offset: i64) -> EmployeeShift {
@@ -761,7 +761,7 @@ mod tests {
         )
         .with_net_hours(6.0);
         // The groovy mocks the employee active on every date and job.
-        let active = Employee::new(
+        let active = Employee::test(
             EmployeeId::from_u128(19),
             PROPERTY,
             "emp",
@@ -878,7 +878,7 @@ mod tests {
         .with_selected_response(PostPunchResponseDto::from_response(answer))
     }
     fn plain_card() -> TimeCardData {
-        TimeCardData::new().with_employee(Employee::new(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
+        TimeCardData::new().with_employee(Employee::test(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
     }
 
     #[test]
@@ -955,7 +955,7 @@ mod tests {
     ) {
         for (use_shift_date, at, kind, expected) in rows {
             let c = TimeCardData::new()
-                .with_employee(Employee::new(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
+                .with_employee(Employee::test(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
                 .with_shifts(vec![dated_shift(errors)])
                 .with_calculation_start_date(ld(1, 1));
             let data = Data {
@@ -1041,7 +1041,7 @@ mod tests {
             ..Raw::default()
         };
         let c = TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
+            .with_employee(Employee::test(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
             .with_shifts(vec![EmployeeShift::new(
                 EmployeeShiftId::from_u128(1),
                 EmployeeId::from_u128(19),
@@ -1095,7 +1095,7 @@ mod tests {
     /// Java reads the rejected IN's date even when it found none: a null pointer.
     #[test]
     fn with_no_rejected_in_either_the_home_job_or_an_error() {
-        let home = Employee::new(
+        let home = Employee::test(
             EmployeeId::from_u128(19),
             PROPERTY,
             "emp",

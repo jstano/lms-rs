@@ -207,7 +207,7 @@ pub(crate) mod fixtures {
     }
 
     pub fn employee() -> Employee {
-        Employee::new(EmployeeId::from_u128(1111), PropertyId::from_u128(1), "Pat", Vec::new())
+        Employee::test(EmployeeId::from_u128(1111), PropertyId::from_u128(1), "Pat", Vec::new())
     }
 
     pub fn card(employee: Employee) -> TimeCardData {

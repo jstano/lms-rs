@@ -262,7 +262,7 @@ mod tests {
     }
     fn employee(rate: f64) -> Employee {
         let day = LocalDate::of(2012, 11, 22);
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

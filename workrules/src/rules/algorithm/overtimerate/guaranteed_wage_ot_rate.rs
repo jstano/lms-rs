@@ -233,7 +233,7 @@ mod tests {
         #[test]
         fn the_correct_ot_rate_is_set_for_shifts() {
             let shift_date = LocalDate::of(1999, 12, 31);
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -336,7 +336,7 @@ mod tests {
         #[test]
         fn the_correct_ot_rate_is_set_for_earnings() {
             let earning_date = LocalDate::of(2000, 12, 31);
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",

@@ -368,7 +368,7 @@ mod tests {
         shift2().with_adj_hours(-1.5)
     }
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

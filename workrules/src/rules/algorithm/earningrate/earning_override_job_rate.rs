@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn delegates_to_the_default_factor_rule_when_the_job_meets_minimum_wage() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
@@ -185,7 +185,7 @@ mod tests {
     #[test]
     fn uses_the_override_rate_when_the_job_underpays_minimum_wage() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 5.0)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 5.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
@@ -212,7 +212,7 @@ mod tests {
 
         fn setup() -> (Employee, EmployeeEarning) {
             let today = LocalDate::of(2020, 6, 1);
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -254,7 +254,7 @@ mod tests {
         fn no_change_to_the_earning_rate_if_the_employee_makes_minimum_wage() {
             let today = LocalDate::of(2020, 6, 1);
             let minimum_wage = 10.0; // Groovy spec declares `static int minimumWage = 10.55`, truncated to 10 by its int type
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -298,7 +298,7 @@ mod tests {
             let minimum_wage = 10.0; // Groovy spec declares `static int minimumWage = 10.55`, truncated to 10 by its int type
 
             for (pay_min_wage, expected_rate) in [(true, minimum_wage), (false, 9.99)] {
-                let employee = Employee::new(
+                let employee = Employee::test(
                     EmployeeId::from_u128(100),
                     PropertyId::from_u128(1),
                     "",
@@ -365,7 +365,7 @@ mod tests {
         fn earnings_with_employees_who_have_a_rate_greater_than_the_minimum_wage_are_not_affected()
         {
             let today = LocalDate::of(2020, 6, 1);
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -405,7 +405,7 @@ mod tests {
         fn rates_are_multiplied_by_the_factor_when_there_are_selected_earnings() {
             let today = LocalDate::of(2020, 6, 1);
             let minimum_wage = 10.0; // Groovy spec declares `static int minimumWage = 10.55`, truncated to 10 by its int type
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",

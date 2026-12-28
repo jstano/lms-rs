@@ -131,7 +131,7 @@ mod tests {
     #[test]
     fn the_weekly_flsa_rate_is_scaled_by_the_factor() {
         let today = LocalDate::of(2020, 6, 5);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let week_end = WeeklyDateRange::with_end_date(today)
             .range_containing_date(today)
             .end_date();
@@ -158,7 +158,7 @@ mod tests {
         #[test]
         fn should_not_adjust_for_short_fall_rate_should_be_flsa_rate_times_factor() {
             let today = LocalDate::of(2020, 6, 5);
-            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(6), "", Vec::new());
+            let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(6), "", Vec::new());
             let week_end = WeeklyDateRange::with_end_date(today)
                 .range_containing_date(today)
                 .end_date();
@@ -186,7 +186,7 @@ mod tests {
         #[test]
         fn use_the_pay_period_flsa_data_rate_should_be_flsa_pay_period_rate_times_factor() {
             let today = LocalDate::of(2020, 6, 5);
-            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(6), "", Vec::new());
+            let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(6), "", Vec::new());
             let pay_period = date_range_rs::DateRange::new(
                 LocalDate::of(2020, 6, 1),
                 LocalDate::of(2020, 6, 30),

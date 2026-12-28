@@ -91,7 +91,7 @@ pub(super) mod tests {
         .with_hours_requested(hours)
     }
     pub fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -176,7 +176,7 @@ pub(super) mod tests {
         assert_eq!(r.tor_distributions().len(), 3);
         assert_eq!(r.tor_distributions()[0].date(), d(7));
         // No home job at all: nothing, though the employee is active.
-        let no_job = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![]).with_statuses(vec![EmployeeStatus::new(
+        let no_job = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![]).with_statuses(vec![EmployeeStatus::new(
             d(1).minus_years(1),
             d(1).plus_years(1),
             EmployeeStatusType::Active,

@@ -116,7 +116,7 @@ mod tests {
         RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "x", RuleClass::AccrualBalanceSchAddnm, params.or_nil_id(super::ACCRUAL_PROP))
     }
     fn employee() -> Employee {
-        Employee::new(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new())
+        Employee::test(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new())
     }
     fn period() -> DateRange {
         DateRange::new(today(), today().plus_days(7))

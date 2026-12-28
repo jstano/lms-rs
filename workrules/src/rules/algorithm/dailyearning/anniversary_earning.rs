@@ -67,8 +67,8 @@ pub(crate) fn date_for_type(
     date: LocalDate,
 ) -> Option<LocalDate> {
     let base = match kind {
-        AnniversaryDateTypes::HireDate => employee.hire_date(),
-        AnniversaryDateTypes::SeniorityDate => employee.seniority_date(),
+        AnniversaryDateTypes::HireDate => Some(employee.hire_date()),
+        AnniversaryDateTypes::SeniorityDate => Some(employee.seniority_date()),
         AnniversaryDateTypes::Birthday => employee.birth_date(),
     }?;
     Some(with_year_clamped(base, date.year()))
@@ -203,7 +203,7 @@ mod tests {
         dates: (Option<LocalDate>, Option<LocalDate>, Option<LocalDate>),
     ) -> Employee {
         let d = earning_date();
-        Employee::new(
+        let mut employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -223,7 +223,14 @@ mod tests {
             LocalDate::of(9999, 12, 31),
             status,
         )])
-        .with_dates(dates.0, dates.1, dates.2)
+        .with_birth_date(dates.2);
+        if let Some(hire_date) = dates.0 {
+            employee = employee.with_hire_date(hire_date);
+        }
+        if let Some(seniority_date) = dates.1 {
+            employee = employee.with_seniority_date(seniority_date);
+        }
+        employee
     }
 
     fn active(dates: (Option<LocalDate>, Option<LocalDate>, Option<LocalDate>)) -> Employee {

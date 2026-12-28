@@ -128,7 +128,7 @@ mod java_parity_tests {
             WorkClass::new(75.0, true),
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             Vec::new(),
             vec![job_status],
         );

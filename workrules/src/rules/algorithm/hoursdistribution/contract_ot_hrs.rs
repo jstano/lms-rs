@@ -792,7 +792,7 @@ mod tests {
     }
 
     pub(super) fn employee() -> Employee {
-        Employee::new(EmployeeId::from_u128(1), PROPERTY, "", vec![job_status(JOB, true)])
+        Employee::test(EmployeeId::from_u128(1), PROPERTY, "", vec![job_status(JOB, true)])
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
@@ -947,7 +947,7 @@ mod tests {
     #[test]
     fn a_salaried_exempt_shift_is_not_eligible() {
         let mut card = card(vec![shift(EmployeeShiftId::from_u128(1), JOB, jan(1), vec![regular(jan(1), 20.0)])])
-            .with_employee(Employee::new(
+            .with_employee(Employee::test(
                 EmployeeId::from_u128(1),
                 PROPERTY,
                 "",
@@ -1305,7 +1305,7 @@ mod java_parity_tests {
             shift(EmployeeShiftId::from_u128(1), JOB, jan(2), vec![regular(jan(2), 10.0)]),
             shift(EmployeeShiftId::from_u128(2), SECONDARY_JOB, jan(3), vec![regular(jan(3), 5.0)]),
         ])
-        .with_employee(Employee::new(
+        .with_employee(Employee::test(
             EmployeeId::from_u128(1),
             PROPERTY,
             "",

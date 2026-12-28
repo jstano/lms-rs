@@ -182,7 +182,7 @@ mod tests {
     }
     /// Active over `[from, to]`; terminated the day after the **period** (the spec fixes that in setup, before it moves the active status).
     fn employee(from: LocalDate, to: LocalDate) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

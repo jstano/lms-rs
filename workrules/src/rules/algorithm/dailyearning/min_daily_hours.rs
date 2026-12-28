@@ -310,7 +310,7 @@ mod tests {
     fn no_home_job_pays_nothing() {
         let mut c = TimeCardData::new()
             .with_employee(
-                crate::entity::employee::Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(
+                crate::entity::employee::Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(
                     vec![crate::entity::employee_status::EmployeeStatus::new(
                         today(),
                         today(),

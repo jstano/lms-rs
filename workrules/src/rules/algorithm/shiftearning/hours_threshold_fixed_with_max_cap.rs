@@ -143,7 +143,7 @@ mod tests {
     }
     fn card(s: &EmployeeShift, calc_start: LocalDate) -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
+            .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(vec![s.clone()])
             .with_calculation_start_date(calc_start)
     }

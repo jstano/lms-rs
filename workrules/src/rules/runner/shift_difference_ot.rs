@@ -94,7 +94,7 @@ mod tests {
         LocalDate::of(2014, 5, 6)
     }
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -225,7 +225,7 @@ mod tests {
         let rule_set = set();
         let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), today(), ShiftType::Actual, Vec::new());
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
+            .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(vec![shift])
             .with_calculation_start_date(today());
         ShiftDifferenceOTRunner::new(&registry, SavedEarnings::default()).run_rules(

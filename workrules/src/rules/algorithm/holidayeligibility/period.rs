@@ -70,8 +70,7 @@ pub fn start_from_date(
 /// chosen period type, clipped so it never starts before the hire date.
 ///
 /// `None` is Java's empty `Optional`/null: the hire date falls after the window
-/// ends, there is not enough worked history, or (divergence 155) the employee
-/// has no hire date, where Java dereferences null.
+/// ends, or there is not enough worked history.
 pub fn calculation_period(
     period_type: HolidayCalculationPeriodType,
     start_from: StartCalculationFromType,
@@ -81,7 +80,7 @@ pub fn calculation_period(
     holiday_date: LocalDate,
     data: &dyn HolidayDataPort,
 ) -> Option<DateRange> {
-    let hire_date = employee.hire_date()?;
+    let hire_date = employee.hire_date();
     let raw = match period_type {
         HolidayCalculationPeriodType::AnniversaryYear => {
             anniversary_year(hire_date, calendar, holiday_date)
@@ -217,7 +216,7 @@ mod tests {
     }
 
     fn employee(hire: LocalDate) -> Employee {
-        Employee::new(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", Vec::new()).with_dates(Some(hire), None, None)
+        Employee::test(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", Vec::new()).with_hire_date(hire)
     }
 
     #[test]

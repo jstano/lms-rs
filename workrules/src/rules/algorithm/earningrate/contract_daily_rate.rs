@@ -148,7 +148,7 @@ mod tests {
     #[test]
     fn the_daily_rate_divides_contract_hours_by_contract_days() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(10.0, 40.0, 5.0)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(10.0, 40.0, 5.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
@@ -171,7 +171,7 @@ mod tests {
     #[test]
     fn zero_contract_days_prices_the_earning_at_zero() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(10.0, 40.0, 0.0)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(10.0, 40.0, 0.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn no_home_job_status_prices_the_earning_at_zero() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);

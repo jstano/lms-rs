@@ -162,7 +162,7 @@ mod tests {
         regular_rate: f64,
         regular_rate_min_wage: f64,
     ) -> TimeCardData {
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let mut flsa_data_map = HashMap::new();
         flsa_data_map.insert(
             week_end_date,

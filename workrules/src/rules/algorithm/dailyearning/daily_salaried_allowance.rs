@@ -166,7 +166,7 @@ mod tests {
 
     fn employee(pay_type: EmployeePayType) -> Employee {
         let d = today();
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -301,7 +301,7 @@ mod tests {
     #[test]
     fn an_inactive_employee_is_skipped() {
         let mut c = card(
-            Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()),
+            Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()),
             vec![shift_with_hours(today(), 4.0)],
         );
         assert!(run(&mut c, &item(TUESDAY, "8")).0.borrow().is_empty());
@@ -320,7 +320,7 @@ mod tests {
         pay_type: EmployeePayType,
     ) -> Employee {
         let d = monday();
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

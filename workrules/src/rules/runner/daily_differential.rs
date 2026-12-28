@@ -235,7 +235,7 @@ mod tests {
 
     fn employee() -> Employee {
         let tomorrow = today().plus_days(1);
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

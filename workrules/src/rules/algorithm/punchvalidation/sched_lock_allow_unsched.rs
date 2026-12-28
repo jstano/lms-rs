@@ -253,7 +253,7 @@ mod tests {
     }
 
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Alex Kim",
@@ -360,7 +360,7 @@ mod java_parity_tests {
     /// `Mock(Employee) { getEmployeeJobStatus(_, today) >> new EmployeeJobStatus() }`
     /// — any job resolves.
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Mock",

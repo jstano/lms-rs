@@ -587,7 +587,7 @@ mod tests {
         let status = |id, rate, from: LocalDate, to: LocalDate| {
             EmployeeJobStatus::new(id, EmployeeId::from_u128(1), JOB, from, to, EmployeePayType::Hourly, rate, true)
         };
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

@@ -42,6 +42,7 @@ mod java_parity_tests {
     use ids::EmployeeId;
     use super::*;
     use crate::entity::employee::Employee;
+    use joda_rs::LocalDate;
     use crate::entity::employee_type::EmployeeType;
     use crate::entity::work_class::WorkClass;
 
@@ -57,7 +58,7 @@ mod java_parity_tests {
             work_class,
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             Vec::new(),
             Vec::new(),
         );
@@ -69,7 +70,7 @@ mod java_parity_tests {
             work_class,
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             Vec::new(),
             Vec::new(),
         );

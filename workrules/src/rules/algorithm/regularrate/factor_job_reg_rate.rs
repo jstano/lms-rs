@@ -111,7 +111,7 @@ mod tests {
             8.0,
             false,
         );
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status]);
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_net_hours(8.0);
@@ -127,7 +127,7 @@ mod tests {
     #[test]
     #[should_panic]
     fn a_missing_job_status_panics() {
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let dataset = TimeCardData::new().with_employee(employee);
         let shift_date = LocalDate::of(2016, 6, 1);
         let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
@@ -159,7 +159,7 @@ mod tests {
                 8.0,
                 false,
             );
-            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status]);
+            let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status]);
             let dataset = TimeCardData::new().with_employee(employee);
             let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                 .with_net_hours(8.0);

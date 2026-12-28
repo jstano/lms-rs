@@ -284,7 +284,7 @@ mod tests {
     }
 
     fn employee_in_job(job_id: JobId) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Alex Kim",

@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn the_commission_rate_is_earnings_over_hours_times_the_factor() {
         let date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let shift =
             EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
         let mut commission =
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn the_minimum_commission_rate_floors_a_low_commission() {
         let date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let shift =
             EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
         let mut commission =
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn a_non_premium_earning_type_is_left_alone() {
         let date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning = EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(5), date, 4.0, 3.0, EarningSource::Rule);
         let item = rule_item(RuleItemId::from_u128(1), rule_params! { PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000063\"]" });

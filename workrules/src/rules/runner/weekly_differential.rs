@@ -168,7 +168,7 @@ mod tests {
     }
 
     fn employee(job_start: LocalDate, job_end: LocalDate) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -250,7 +250,7 @@ mod tests {
         let runner =
             WeeklyDifferentialRunner::new(&registry, SavedEarnings::default(), WeekEndsOn(today()));
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
+            .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_calculation_start_date(today())
             .with_earnings(vec![
                 EmployeeEarning::new(

@@ -88,9 +88,7 @@ impl<H: HolidayDataPort, E: EarningTypePort, M: MinWagePort> EarningRateRule
             .range_containing_date(earning_date);
         let calc_period_end_date = week.start_date().minus_days(1);
 
-        let hired_before_window_ends = employee
-            .hire_date()
-            .is_some_and(|hire_date| hire_date.is_on_or_before(calc_period_end_date));
+        let hired_before_window_ends = employee.hire_date().is_on_or_before(calc_period_end_date);
 
         if hired_before_window_ends {
             let start_date = self.holiday_data.week_start_of_nth_past_worked_week(
@@ -214,8 +212,8 @@ mod tests {
     #[test]
     fn the_average_day_rate_divides_net_hours_by_date_count() {
         let earning_date = LocalDate::of(2020, 6, 10);
-        let mut employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(20.0)]);
-        employee = employee.with_dates(Some(LocalDate::of(2000, 1, 1)), None, None);
+        let mut employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(20.0)]);
+        employee = employee.with_hire_date(LocalDate::of(2000, 1, 1));
         let dataset = dataset(employee, earning_date);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 8.0, 0.0, EarningSource::Rule);
@@ -248,8 +246,8 @@ mod tests {
     #[test]
     fn hired_after_the_window_prices_the_earning_at_zero() {
         let earning_date = LocalDate::of(2020, 6, 10);
-        let mut employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(20.0)]);
-        employee = employee.with_dates(Some(LocalDate::of(2020, 6, 9)), None, None);
+        let mut employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(20.0)]);
+        employee = employee.with_hire_date(LocalDate::of(2020, 6, 9));
         let dataset = dataset(employee, earning_date);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 8.0, 0.0, EarningSource::Rule);

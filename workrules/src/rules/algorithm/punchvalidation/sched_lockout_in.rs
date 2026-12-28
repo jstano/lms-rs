@@ -286,7 +286,7 @@ mod tests {
     }
 
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Alex Kim",
@@ -480,7 +480,7 @@ mod java_parity_tests {
     /// `employee = Mock(Employee) { getEmployeeJobStatus(_, today) >> new EmployeeJobStatus() }`
     /// — any job resolves, so the invalid-job branch is not taken.
     fn employee_with_any_job(job_id: JobId) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Mock",

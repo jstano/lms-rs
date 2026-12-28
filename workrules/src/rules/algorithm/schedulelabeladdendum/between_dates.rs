@@ -127,7 +127,7 @@ mod tests {
     #[test]
     fn execute_returns_an_empty_map_if_no_labels_are_passed_in() {
         let rule = BetweenDatesScheduleLabelCountRule::new(CountingLabels::default());
-        let employee = Employee::new(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new());
         let out = rule.execute(
             &employee,
             &DateRange::new(date(), date()),
@@ -144,7 +144,7 @@ mod tests {
             REFERENCE_DATE_START_PROP => "2017-04-15",
             REFERENCE_DATE_END_PROP => "2018-04-12"
         };
-        let employee = Employee::new(EmployeeId::from_u128(102), PropertyId::from_u128(1), "x", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(102), PropertyId::from_u128(1), "x", Vec::new());
         let period = DateRange::new(date(), LocalDate::of(2017, 4, 30));
         let labels = vec![
             label(ScheduleLabelId::from_u128(2), date(), "label"),
@@ -195,7 +195,7 @@ mod tests {
             SCHEDULE_LABEL_PROP => "VAC", REFERENCE_DATE_START_PROP => "2017-04-01",
             REFERENCE_DATE_END_PROP => "2018-03-31"
         };
-        let employee = Employee::new(EmployeeId::from_u128(102), PropertyId::from_u128(1), "x", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(102), PropertyId::from_u128(1), "x", Vec::new());
         let period = DateRange::new(date(), LocalDate::of(2017, 4, 30));
         let labels = vec![
             label(ScheduleLabelId::from_u128(1), date().plus_days(5), "vac"),

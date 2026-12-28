@@ -769,7 +769,7 @@ mod tests {
 
     pub(super) fn card(shifts: Vec<EmployeeShift>) -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(
+            .with_employee(Employee::test(
                 EmployeeId::from_u128(1),
                 PropertyId::from_u128(1),
                 "",

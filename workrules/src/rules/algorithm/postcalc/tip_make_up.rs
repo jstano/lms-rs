@@ -98,7 +98,7 @@ pub(super) mod tests {
         DateRange::new(d(2014, 5, 4), d(2014, 5, 10))
     }
     pub fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(27),
             PropertyId::from_u128(1),
             "Pat",

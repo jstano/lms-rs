@@ -355,7 +355,7 @@ mod tests {
             rate,
             true,
         );
-        Employee::new(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", vec![status])
+        Employee::test(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", vec![status])
     }
 
     #[test]
@@ -373,7 +373,7 @@ mod tests {
     #[test]
     fn rate_is_zero_without_a_home_job() {
         let p = params(&[(RATE_FACTOR, "1")]);
-        let nobody = Employee::new(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", Vec::new());
+        let nobody = Employee::test(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", Vec::new());
         assert_eq!(rate(&nobody, day(1), &p, &Wage(10.0)), 0.0);
     }
 }

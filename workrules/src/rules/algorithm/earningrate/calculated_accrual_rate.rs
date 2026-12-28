@@ -468,7 +468,7 @@ mod tests {
         fn rate_and_note_is_properly_set() {
             let pay_period_end_date = LocalDate::of(2020, 6, 15);
             let home_job_rate = 18.75;
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(2),
                 PropertyId::from_u128(1),
                 "",
@@ -521,7 +521,7 @@ mod tests {
         fn blended_rates_are_properly_set() {
             let later = LocalDate::of(2020, 6, 15);
             let earlier = LocalDate::of(2020, 5, 15);
-            let employee = Employee::new(EmployeeId::from_u128(2), PropertyId::from_u128(1), "", Vec::new());
+            let employee = Employee::test(EmployeeId::from_u128(2), PropertyId::from_u128(1), "", Vec::new());
             let dataset = TimeCardData::new().with_employee(employee.clone());
             let hours_id = EarningTypeId::from_u128(3);
             let cost_id = EarningTypeId::from_u128(4);
@@ -559,7 +559,7 @@ mod tests {
             let secondary_job = JobId::from_u128(102);
             let home_job_rate = 15.0;
             let secondary_job_rate = 10.0;
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(2),
                 PropertyId::from_u128(1),
                 "",

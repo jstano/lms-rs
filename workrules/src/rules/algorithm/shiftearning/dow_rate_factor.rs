@@ -161,7 +161,7 @@ mod tests {
         ];
         for (s, calc_start, dow) in rows {
             let mut card = TimeCardData::new()
-                .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
+                .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
                 .with_shifts(vec![s.clone()])
                 .with_calculation_start_date(calc_start);
             let saved = SavedEarnings::default();
@@ -194,7 +194,7 @@ mod tests {
             let s = shift()
                 .with_net_hours(8.0)
                 .with_reallocated_to_earning_hours(adj);
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(1),
                 PropertyId::from_u128(1),
                 "Pat",
@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn the_factor_scales_the_rate_and_the_dollars() {
         let s = shift().with_net_hours(8.0);
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -301,7 +301,7 @@ mod tests {
                 home,
             )
         };
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

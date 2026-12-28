@@ -1,10 +1,7 @@
 //! Port of `com.unifocus.watson.server.scheduler.engine.process.comparators.HireDateComparator`.
 //!
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/process/comparators/
-//! HireDateComparator.java`. `Employee::hire_date()` is `Option<LocalDate>` here — Java's
-//! `getHireDate().compareTo(...)` would NPE on a null hire date; `Option`'s `Ord` (`None` sorts
-//! first) is a safe default rather than a confirmed match for whatever Java does elsewhere with a
-//! missing hire date.
+//! HireDateComparator.java`.
 
 use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::process::comparators::seniority_comparator::SeniorityComparator;

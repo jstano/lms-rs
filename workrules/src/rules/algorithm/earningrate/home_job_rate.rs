@@ -123,7 +123,7 @@ mod tests {
     #[test]
     fn no_home_job_prices_the_earning_at_zero() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0, false)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0, false)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
@@ -145,7 +145,7 @@ mod tests {
     #[test]
     fn the_home_job_rate_is_scaled_by_the_factor() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0, true)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0, true)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);

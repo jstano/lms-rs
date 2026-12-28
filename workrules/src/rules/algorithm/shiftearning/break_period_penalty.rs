@@ -256,7 +256,7 @@ mod tests {
         RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), NOTE, RuleClass::BreakPeriodPenaltyDif, p)
     }
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

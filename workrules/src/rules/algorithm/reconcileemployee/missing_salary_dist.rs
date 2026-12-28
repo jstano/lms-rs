@@ -135,7 +135,7 @@ mod tests {
         rule_params! { SALARY_DIST_ID => default, SECONDARY_SALARY_DIST_ID => secondary }
     }
     fn run(statuses: Vec<EmployeeJobStatus>, p: RuleParams) -> Vec<(EmployeeJobStatusId, Option<SalaryDistId>)> {
-        let mut e = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses);
+        let mut e = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses);
         MissingSalaryDistRule::new(Dists).execute(&mut e, &p, d(0));
         e.employee_job_statuses()
             .iter()
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn the_rates_are_rederived_from_the_new_distribution() {
-        let mut e = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 100, false, None)]);
+        let mut e = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 100, false, None)]);
         // Annual-based with a 40 hour week: 104,000 / 52 / 40.
         e.employee_job_statuses_mut()[0].set_annual_based(true);
         MissingSalaryDistRule::new(Dists).execute(&mut e, &params("00000000-0000-0000-0000-000000000003", "00000000-0000-0000-0000-000000000004"), d(0));

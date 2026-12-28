@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn a_rate_below_minimum_wage_is_floored_when_the_category_matches() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(7.0)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(7.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_shift_category_id(Some(ShiftCategoryId::from_u128(4)));
@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn a_rate_above_minimum_wage_is_left_alone() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(12.0)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(12.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_shift_category_id(Some(ShiftCategoryId::from_u128(4)));
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn the_floor_never_applies_to_an_earning() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(7.0)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(7.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning = EmployeeEarning::new(
             EmployeeEarningId::from_u128(1),
@@ -238,7 +238,7 @@ mod tests {
             let shift_date = LocalDate::of(2016, 6, 1);
 
             for (base_rate, min_wage, expected_rate) in [(8.5, 7.25, 8.5), (6.5, 7.25, 7.25)] {
-                let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(base_rate)]);
+                let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(base_rate)]);
                 let dataset = TimeCardData::new().with_employee(employee);
                 let shift =
                     EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())

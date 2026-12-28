@@ -273,9 +273,7 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> Contra
         let first = date.with_day_of_month(1);
         let month = DateRange::new(first, end_of_month(first));
 
-        let Some(hire_date) = employee.hire_date() else {
-            return monthly_contract;
-        };
+        let hire_date = employee.hire_date();
         if !month.contains_date(hire_date) {
             return monthly_contract;
         }
@@ -530,7 +528,7 @@ mod tests {
             )
         };
 
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "",
@@ -619,7 +617,7 @@ mod tests {
     fn a_mid_month_hire_is_pro_rated_by_calendar_days() {
         // 160 / 31 rounds to 5.16 an hour a day, and 16 days remain from the
         // 16th — so 82.56, not the 82.58 an unrounded rate would give.
-        let hired = employee().with_dates(Some(jan(16)), None, None);
+        let hired = employee().with_hire_date(jan(16));
         let params = item(&[("JAN", "160.0")])
             .params()
             .fixed(&PerMonthOTHrsRuleConfig.default_values());
@@ -630,7 +628,7 @@ mod tests {
 
     #[test]
     fn a_hire_in_another_month_does_not_pro_rate() {
-        let hired = employee().with_dates(Some(LocalDate::of(2015, 6, 1)), None, None);
+        let hired = employee().with_hire_date(LocalDate::of(2015, 6, 1));
         let params = item(&[("JAN", "160.0")])
             .params()
             .fixed(&PerMonthOTHrsRuleConfig.default_values());
@@ -703,7 +701,7 @@ mod tests {
 
     #[test]
     fn a_salaried_exempt_shift_is_skipped() {
-        let exempt = Employee::new(
+        let exempt = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "",

@@ -153,7 +153,7 @@ pub(crate) mod fixtures {
 
     #[test]
     fn the_no_op_rule_returns_an_empty_map() {
-        let employee = Employee::new(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new());
         let period = DateRange::new(LocalDate::of(2017, 4, 1), LocalDate::of(2017, 4, 7));
         let rule_item = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "n", RuleClass::NoOpSchAddnm, Default::default());
         assert!(

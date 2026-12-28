@@ -959,7 +959,7 @@ mod tests {
             .with_net_hours(net)
     }
     fn employee() -> Employee {
-        Employee::new(EmployeeId::from_u128(1), PROPERTY, "Pat", vec![])
+        Employee::test(EmployeeId::from_u128(1), PROPERTY, "Pat", vec![])
     }
     fn card(shifts: Vec<EmployeeShift>) -> TimeCardData {
         TimeCardData::new()

@@ -145,7 +145,7 @@ mod tests {
         LocalDate::of(2017, 4, 1)
     }
     fn employee(id: EmployeeId) -> Employee {
-        Employee::new(
+        Employee::test(
             id,
             PropertyId::from_u128(1),
             "Pat",
@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn the_rule_set_date_is_the_job_end_when_it_ends_before_the_period() {
         let registry = Registry(Fixed(Vec::new()));
-        let ended = Employee::new(
+        let ended = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

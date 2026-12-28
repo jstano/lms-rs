@@ -213,7 +213,7 @@ mod tests {
     }
 
     fn employee(rule_sets: Vec<RuleSet>) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Alex Kim",

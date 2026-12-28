@@ -199,7 +199,7 @@ mod tests {
             WorkClass::new(40.0, true),
             None,
             None,
-            Some(hire_date),
+            hire_date,
             Vec::new(),
             job_statuses,
         )

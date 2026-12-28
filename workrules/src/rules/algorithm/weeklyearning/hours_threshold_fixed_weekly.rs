@@ -148,7 +148,7 @@ mod tests {
 
     fn card(shifts: Vec<EmployeeShift>) -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
+            .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(shifts)
             .with_calculation_start_date(week().start_date())
     }

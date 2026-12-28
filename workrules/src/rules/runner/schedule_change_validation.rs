@@ -156,7 +156,7 @@ mod tests {
     }
     fn card() -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(11), PropertyId::from_u128(7), "Pat", Vec::new()))
+            .with_employee(Employee::test(EmployeeId::from_u128(11), PropertyId::from_u128(7), "Pat", Vec::new()))
             .with_calculation_start_date(LocalDate::of(2020, 12, 1))
     }
 

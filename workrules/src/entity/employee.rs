@@ -31,10 +31,10 @@ pub struct Employee {
     property_id: PropertyId,
     name: String,
     emp_id: String,
-    hire_date: Option<LocalDate>,
-    seniority_date: Option<LocalDate>,
+    hire_date: LocalDate,
+    seniority_date: LocalDate,
     birth_date: Option<LocalDate>,
-    pay_group_id: Option<PayGroupId>,
+    pay_group_id: PayGroupId,
     employee_job_statuses: Vec<EmployeeJobStatus>,
     statuses: Vec<EmployeeStatus>,
     rule_sets: Vec<RuleSet>,
@@ -48,7 +48,10 @@ impl Employee {
     pub fn new(
         id: EmployeeId,
         property_id: PropertyId,
+        pay_group_id: PayGroupId,
         name: impl Into<String>,
+        hire_date: LocalDate,
+        seniority_date: LocalDate,
         employee_job_statuses: Vec<EmployeeJobStatus>,
     ) -> Self {
         Self {
@@ -56,10 +59,10 @@ impl Employee {
             property_id,
             name: name.into(),
             emp_id: String::new(),
-            hire_date: None,
-            seniority_date: None,
+            hire_date,
+            seniority_date,
             birth_date: None,
-            pay_group_id: None,
+            pay_group_id,
             employee_job_statuses,
             statuses: Vec::new(),
             rule_sets: Vec::new(),
@@ -122,16 +125,9 @@ impl Employee {
         &self.certifications
     }
 
-    /// Attach the dates accrual and eligibility rules measure from.
+    /// Attach the birth date. `setBirthDate()`.
     #[must_use]
-    pub fn with_dates(
-        mut self,
-        hire_date: Option<LocalDate>,
-        seniority_date: Option<LocalDate>,
-        birth_date: Option<LocalDate>,
-    ) -> Self {
-        self.hire_date = hire_date;
-        self.seniority_date = seniority_date;
+    pub fn with_birth_date(mut self, birth_date: Option<LocalDate>) -> Self {
         self.birth_date = birth_date;
         self
     }
@@ -214,13 +210,6 @@ impl Employee {
             .find(|&date| self.is_active_on_date_include_loa(date))
     }
 
-    /// Attach the pay group. `setPayGroup()`.
-    #[must_use]
-    pub fn with_pay_group_id(mut self, pay_group_id: Option<PayGroupId>) -> Self {
-        self.pay_group_id = pay_group_id;
-        self
-    }
-
     /// `getID()`.
     pub fn id(&self) -> EmployeeId {
         self.id
@@ -259,12 +248,12 @@ impl Employee {
     }
 
     /// `getHireDate()`.
-    pub fn hire_date(&self) -> Option<LocalDate> {
+    pub fn hire_date(&self) -> LocalDate {
         self.hire_date
     }
 
     /// `getSeniorityDate()`.
-    pub fn seniority_date(&self) -> Option<LocalDate> {
+    pub fn seniority_date(&self) -> LocalDate {
         self.seniority_date
     }
 
@@ -274,7 +263,7 @@ impl Employee {
     }
 
     /// `getPayGroup().getID()`.
-    pub fn pay_group_id(&self) -> Option<PayGroupId> {
+    pub fn pay_group_id(&self) -> PayGroupId {
         self.pay_group_id
     }
 
@@ -388,6 +377,39 @@ impl Employee {
 }
 
 #[cfg(test)]
+impl Employee {
+    /// An employee for tests that don't care about the pay group or dates. Both dates are
+    /// 2000-01-01, before every period the tests use.
+    pub(crate) fn test(
+        id: EmployeeId,
+        property_id: PropertyId,
+        name: impl Into<String>,
+        employee_job_statuses: Vec<EmployeeJobStatus>,
+    ) -> Self {
+        let long_ago = LocalDate::of(2000, 1, 1);
+        Self::new(
+            id,
+            property_id,
+            PayGroupId::from_u128(1),
+            name,
+            long_ago,
+            long_ago,
+            employee_job_statuses,
+        )
+    }
+
+    pub(crate) fn with_hire_date(mut self, hire_date: LocalDate) -> Self {
+        self.hire_date = hire_date;
+        self
+    }
+
+    pub(crate) fn with_seniority_date(mut self, seniority_date: LocalDate) -> Self {
+        self.seniority_date = seniority_date;
+        self
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use ids::{EmployeeJobStatusId, RuleSetId};
     use super::*;
@@ -407,7 +429,7 @@ mod tests {
     }
 
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Alex Kim",
@@ -530,7 +552,7 @@ mod tests {
             15.0,
             false,
         );
-        let e = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(11), "Alex Kim", vec![early, late]);
+        let e = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(11), "Alex Kim", vec![early, late]);
         let week = DateRange::new(LocalDate::of(2010, 1, 10), LocalDate::of(2010, 1, 16));
 
         let status = e.last_effective_job_status_for_period(&week, JobId::from_u128(200)).unwrap();
@@ -542,17 +564,10 @@ mod tests {
     }
 
     #[test]
-    fn the_accrual_dates_default_to_absent() {
-        let e = employee();
-        assert_eq!(e.hire_date(), None);
-        assert_eq!(e.seniority_date(), None);
-
-        let dated = employee().with_dates(
-            Some(LocalDate::of(2008, 3, 1)),
-            Some(LocalDate::of(2008, 3, 1)),
-            None,
-        );
-        assert_eq!(dated.hire_date(), Some(LocalDate::of(2008, 3, 1)));
+    fn the_birth_date_defaults_to_absent() {
+        assert_eq!(employee().birth_date(), None);
+        let born = employee().with_birth_date(Some(LocalDate::of(1980, 3, 1)));
+        assert_eq!(born.birth_date(), Some(LocalDate::of(1980, 3, 1)));
     }
 
     mod active_on_date {
@@ -565,7 +580,7 @@ mod tests {
         }
 
         fn with(status: T) -> Employee {
-            Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(vec![EmployeeStatus::new(
+            Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(vec![EmployeeStatus::new(
                 on(5),
                 on(10),
                 status,
@@ -597,12 +612,12 @@ mod tests {
 
         #[test]
         fn no_statuses_means_never_active() {
-            assert!(!Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).is_active_on_date(on(7)));
+            assert!(!Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).is_active_on_date(on(7)));
         }
 
         #[test]
         fn the_first_matching_interval_wins() {
-            let e = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(vec![
+            let e = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(vec![
                 EmployeeStatus::new(on(1), on(10), T::LeaveOfAbsence),
                 EmployeeStatus::new(on(5), on(10), T::Active),
             ]);

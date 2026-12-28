@@ -118,7 +118,7 @@ mod tests {
             WorkClass::new(40.0, true),
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             labor_structures,
             Vec::new(),
         )

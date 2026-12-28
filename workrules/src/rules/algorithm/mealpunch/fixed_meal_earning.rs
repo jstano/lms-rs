@@ -166,7 +166,7 @@ mod tests {
     }
     fn employee() -> Employee {
         let d = LocalDate::of(2014, 5, 6);
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(7),
             PropertyId::from_u128(1),
             "Pat",

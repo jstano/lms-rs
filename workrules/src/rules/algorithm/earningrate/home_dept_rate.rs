@@ -179,7 +179,7 @@ mod tests {
             EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
         )]));
 
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 7.5, true)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 7.5, true)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
@@ -203,7 +203,7 @@ mod tests {
             EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Piece", EarnType::Regular, UOM::Units),
         )]));
 
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(1),
             "Alex Kim",

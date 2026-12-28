@@ -61,11 +61,7 @@ pub(super) mod test_support {
             rate,
             true,
         );
-        Employee::new(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", vec![status]).with_dates(
-            Some(LocalDate::of(2020, 1, 1)),
-            None,
-            None,
-        )
+        Employee::test(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", vec![status]).with_hire_date(LocalDate::of(2020, 1, 1))
     }
 
     pub struct Fakes {

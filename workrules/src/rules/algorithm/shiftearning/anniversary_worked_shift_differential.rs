@@ -151,7 +151,7 @@ mod tests {
         rate: f64,
         date: LocalDate,
     ) -> Employee {
-        Employee::new(
+        let mut employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(99),
             "Pat",
@@ -166,7 +166,14 @@ mod tests {
                 true,
             )],
         )
-        .with_dates(dates.0, dates.1, dates.2)
+        .with_birth_date(dates.2);
+        if let Some(hire_date) = dates.0 {
+            employee = employee.with_hire_date(hire_date);
+        }
+        if let Some(seniority_date) = dates.1 {
+            employee = employee.with_seniority_date(seniority_date);
+        }
+        employee
     }
     fn shift(date: LocalDate) -> EmployeeShift {
         EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
@@ -212,6 +219,7 @@ mod tests {
     #[test]
     fn an_earning_is_not_generated_if_no_eligible_dates_are_set_on_the_employee() {
         let d = day();
+        // No birthday, and the default hire and seniority dates don't fall on `d`.
         let card = run(
             employee((None, None, None), 10.0, d),
             shift(d),

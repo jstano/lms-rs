@@ -164,7 +164,7 @@ mod tests {
     }
     fn base_card() -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
+            .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_calculation_start_date(start())
             .with_current_pay_period(DateRange::new(start(), start().plus_days(13)))
     }

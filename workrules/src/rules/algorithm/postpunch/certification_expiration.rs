@@ -243,7 +243,7 @@ mod tests {
     }
     /// The Groovy's status: active only from `start forward` to `end forward` days out.
     fn employee(certifications: Vec<EmployeeCertification>) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             CLOCK_PROPERTY,
             "emp",
@@ -413,7 +413,7 @@ mod tests {
     #[test]
     fn the_job_status_is_checked_on_the_last_day_of_the_window() {
         // A status that ends the day before the window closes does not count.
-        let short = Employee::new(
+        let short = Employee::test(
             EmployeeId::from_u128(1),
             CLOCK_PROPERTY,
             "emp",

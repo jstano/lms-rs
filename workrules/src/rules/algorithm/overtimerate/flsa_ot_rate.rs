@@ -220,7 +220,7 @@ mod tests {
         let week_end = WeeklyDateRange::with_end_date(today)
             .range_containing_date(today)
             .end_date();
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
 
         let mut weekly = HashMap::new();
         weekly.insert(week_end, flsa_data(week_end, weekly_rate));

@@ -194,7 +194,7 @@ mod tests {
     #[test]
     fn a_non_matching_category_leaves_the_plain_job_rate() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 8.5)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 8.5)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_shift_category_id(Some(ShiftCategoryId::from_u128(9)));
@@ -215,7 +215,7 @@ mod tests {
         #[test]
         fn rate_is_set_to_fixed_rate_if_there_is_a_matching_shift_category() {
             let now = LocalDate::of(2016, 6, 1);
-            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(5), 8.5)]);
+            let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(5), 8.5)]);
             let dataset = TimeCardData::new().with_employee(employee);
             let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), now, ShiftType::Actual, Vec::new())
                 .with_shift_category_id(Some(ShiftCategoryId::from_u128(4)));
@@ -241,7 +241,7 @@ mod tests {
         #[test]
         fn rate_is_set_to_hourly_job_rate_if_there_is_no_shift_category_match() {
             let now = LocalDate::of(2016, 6, 1);
-            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(5), 8.5)]);
+            let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(5), 8.5)]);
             let dataset = TimeCardData::new().with_employee(employee);
             let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), now, ShiftType::Actual, Vec::new())
                 .with_shift_category_id(Some(ShiftCategoryId::from_u128(4)));
@@ -268,7 +268,7 @@ mod tests {
         #[test]
         fn earning_rate_is_set_to_job_hourly_rate() {
             let now = LocalDate::of(2016, 6, 1);
-            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(5), 8.5)]);
+            let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(5), 8.5)]);
             let dataset = TimeCardData::new().with_employee(employee);
             let mut earning =
                 EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), EarningTypeId::from_u128(0), now, 5.0, 0.0, EarningSource::Rule);

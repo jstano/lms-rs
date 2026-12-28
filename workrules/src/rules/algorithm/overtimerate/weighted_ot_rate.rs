@@ -200,7 +200,7 @@ mod tests {
     }
 
     fn dataset_with_flsa(week_end_date: LocalDate, regular_rate: f64) -> TimeCardData {
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let mut flsa_data_map = HashMap::new();
         flsa_data_map.insert(
             week_end_date,

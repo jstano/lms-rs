@@ -257,7 +257,7 @@ mod tests {
         )
     }
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -536,7 +536,7 @@ mod tests {
 
         // Home job in another department: not paid.
         let other_job = LaborStructure::new(LaborStructureId::from_u128(6), PropertyId::from_u128(1), "other", "O", Some(LaborStructureId::from_u128(PARENT.uuid().as_u128() + 1)));
-        let away = Employee::new(
+        let away = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -552,7 +552,7 @@ mod tests {
         assert!(saved.0.borrow().is_empty());
 
         // No home job at all: not paid.
-        let no_home = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(false, JOB, 10.5)]);
+        let no_home = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(false, JOB, 10.5)]);
         let (_, saved) = run_with(no_home, vec![job()], new_years(), UOM::Hours, only);
         assert!(saved.0.borrow().is_empty());
     }
@@ -564,7 +564,7 @@ mod tests {
         assert_eq!(card.earnings()[0].rate(), 9.5);
 
         let other_job = LaborStructure::new(LaborStructureId::from_u128(6), PropertyId::from_u128(1), "other", "O", Some(LaborStructureId::from_u128(PARENT.uuid().as_u128() + 1)));
-        let away = Employee::new(
+        let away = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -582,7 +582,7 @@ mod tests {
 
     #[test]
     fn the_home_rate_is_floored_at_minimum_wage_for_a_type_that_asks() {
-        let cheap = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(true, JOB, 5.0)]);
+        let cheap = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(true, JOB, 5.0)]);
         let (card, _) = run_with(cheap, vec![job()], new_years(), UOM::Hours, base());
         assert_eq!(card.earnings()[0].rate(), 7.79);
     }

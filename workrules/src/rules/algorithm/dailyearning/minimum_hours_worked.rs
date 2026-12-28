@@ -229,7 +229,7 @@ mod tests {
                 home,
             )
         };
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn someone_inactive_on_the_date_is_not_paid() {
-        let inactive = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new());
+        let inactive = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new());
         let mut c = card(inactive, vec![shift(today(), 2.0, HOME_JOB)]);
         let saved = run(&mut c, UOM::Hours, RuleParams::new());
         assert!(saved.0.borrow().is_empty());

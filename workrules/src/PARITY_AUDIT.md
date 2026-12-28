@@ -5467,9 +5467,8 @@ presumably in `tbx.core`.) `Employee.getMinWage` comes through the existing `Min
 
 ### Deliberate divergences (continued)
 
-155. **An employee with no hire date has no calculation period** (`calculation_period` answers `None`) where Java's hire-date
-     comparison dereferences null; and **an earning whose type cannot be found counts as not benefit-eligible** where Java
-     dereferences null.
+155. **An earning whose type cannot be found counts as not benefit-eligible** where Java dereferences null. (The
+     missing-hire-date half of this entry is gone: `Employee::hire_date` is required, as in the schema.)
 
 Next: slice 3 — the base class, the configs, `NoHoliday`, `AvgHrs`, `HolidayFixedHours`, `HolidayHrsFactorHoliday`.
 

@@ -278,7 +278,7 @@ mod tests {
             EmployeeJobStatus::new(id, EmployeeId::from_u128(1), job, start, end, pay_type, 10.0, home)
         };
 
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "",
@@ -524,7 +524,7 @@ mod java_parity_tests {
         let start = today().minus_days(10);
         let end = today().plus_days(10);
 
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "",

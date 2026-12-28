@@ -170,7 +170,7 @@ mod tests {
         let labels = SavedLabels::default();
         let range = DateRange::new(today(), today().plus_days(6));
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(active()))
+            .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(active()))
             .with_date_range(range)
             .with_schedule_labels(vec![
                 EmployeeScheduleLabel::new(EmployeeId::from_u128(1), today(), "R", LabelSource::Rule),
@@ -200,7 +200,7 @@ mod tests {
                 Default::default(),
             )],
         );
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -237,7 +237,7 @@ mod tests {
             rule_params! { PRIORITY => "1" },
         );
         let set = RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(1), "s", RuleType::ScheduleLabel, 0, vec![low, high]);
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -272,7 +272,7 @@ mod tests {
             rule_params! { PRIORITY => "2" },
         );
         let set = RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(1), "s", RuleType::ScheduleLabel, 0, vec![two, unset]);
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

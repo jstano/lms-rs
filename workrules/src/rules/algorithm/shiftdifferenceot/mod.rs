@@ -558,7 +558,7 @@ mod tests {
         LocalDate::of(2014, 5, 6)
     }
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -909,7 +909,7 @@ mod tests {
         run(&mut c, RuleParams::new());
         assert!(c.earnings().is_empty());
 
-        let exempt = Employee::new(
+        let exempt = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

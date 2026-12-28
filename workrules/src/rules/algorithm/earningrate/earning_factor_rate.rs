@@ -150,7 +150,7 @@ mod tests {
     #[test]
     fn the_rate_factor_only_applies_to_selected_earning_types() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0, false)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0, false)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn the_home_job_status_is_used_when_configured() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(1),
             "Alex Kim",
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn a_rate_below_minimum_wage_is_floored_when_the_earning_type_requires_it() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 5.0, false)]);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 5.0, false)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);

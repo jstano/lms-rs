@@ -312,7 +312,7 @@ mod tests {
         LocalDateTime::of(2013, 5, 6, 14, 30, 0)
     }
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(15),
             PropertyId::from_u128(1),
             "emp",
@@ -472,7 +472,7 @@ mod tests {
             .unwrap();
         assert_eq!(r.job_id, JobId::from_u128(77));
         // No home job on the date is an error.
-        let nobody = TimeCardData::new().with_employee(Employee::new(EmployeeId::from_u128(15), PropertyId::from_u128(1), "emp", vec![]));
+        let nobody = TimeCardData::new().with_employee(Employee::test(EmployeeId::from_u128(15), PropertyId::from_u128(1), "emp", vec![]));
         assert_eq!(
             short_break().handle_response(
                 &nobody,

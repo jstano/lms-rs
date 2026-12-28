@@ -127,7 +127,7 @@ mod tests {
     }
 
     fn employee(job_start: LocalDate) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

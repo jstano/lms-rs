@@ -402,7 +402,7 @@ mod tests {
 
     #[test]
     fn one_job_worked_all_week_pays_that_jobs_rate() {
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(1),
             "Test Employee",
@@ -457,7 +457,7 @@ mod tests {
         }
 
         fn employee() -> Employee {
-            Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Test Employee", statuses())
+            Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Test Employee", statuses())
         }
 
         fn shift_with_errors(
@@ -1007,7 +1007,7 @@ mod tests {
         /// higher rate".
         #[test]
         fn flag_false_same_job_rate_increase_mid_period_updates_shift() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1044,7 +1044,7 @@ mod tests {
         /// "flag false - different job with higher rate updates shift".
         #[test]
         fn flag_false_different_job_with_higher_rate_updates_shift() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1074,7 +1074,7 @@ mod tests {
         /// shift".
         #[test]
         fn flag_true_same_job_rate_increase_mid_period_does_not_update_shift() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1112,7 +1112,7 @@ mod tests {
         /// other job codes".
         #[test]
         fn flag_true_different_job_with_higher_rate_updates_shift() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1141,7 +1141,7 @@ mod tests {
         /// "flag true - single job only keeps its own rate".
         #[test]
         fn flag_true_single_job_only_keeps_its_own_rate() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1176,7 +1176,7 @@ mod tests {
         /// occurs".
         #[test]
         fn flag_true_target_already_highest_rate() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1206,7 +1206,7 @@ mod tests {
         /// job increase".
         #[test]
         fn flag_true_earning_does_not_update_for_same_job_increase() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1248,7 +1248,7 @@ mod tests {
         /// with higher rate".
         #[test]
         fn flag_true_earning_updates_for_different_job_with_higher_rate() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1276,7 +1276,7 @@ mod tests {
         /// increase updates shift".
         #[test]
         fn absent_parameter_behaves_like_flag_false() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1309,7 +1309,7 @@ mod tests {
         /// across multiple days".
         #[test]
         fn flag_true_weekly_path_with_different_job_updates_shift() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1343,7 +1343,7 @@ mod tests {
         /// update shift".
         #[test]
         fn flag_true_weekly_path_with_same_job_split_rate_does_not_update() {
-            let employee = Employee::new(
+            let employee = Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1395,7 +1395,7 @@ mod tests {
         }
 
         fn split_employee(job1_new_rate: f64) -> Employee {
-            Employee::new(
+            Employee::test(
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
@@ -1479,7 +1479,7 @@ mod tests {
         #[test]
         fn no_split_produces_identical_results_regardless_of_date() {
             let flat_employee = || {
-                Employee::new(
+                Employee::test(
                     EmployeeId::from_u128(100),
                     PropertyId::from_u128(1),
                     "",

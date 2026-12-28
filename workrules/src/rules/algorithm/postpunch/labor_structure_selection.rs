@@ -218,7 +218,7 @@ mod tests {
         )
     }
     fn employee(labor_structures: &[(LaborStructureId, bool)]) -> Employee {
-        Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(2), "emp", vec![]).with_labor_structures(
+        Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(2), "emp", vec![]).with_labor_structures(
             labor_structures
                 .iter()
                 .map(|(id, active)| EmployeeLaborStructure::new(*id, *active))

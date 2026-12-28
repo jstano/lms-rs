@@ -181,7 +181,7 @@ mod tests {
     }
 
     fn employee(home_job: JobId) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -234,7 +234,7 @@ mod tests {
     fn someone_inactive_on_the_date_is_not_paid() {
         let s = shift(EmployeeShiftId::from_u128(1), 3, HOME_JOB);
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
+            .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(vec![s.clone()]);
         let saved = run(&s, &mut c, UOM::Hours, 0.0, RuleParams::new());
         assert!(saved.0.borrow().is_empty());

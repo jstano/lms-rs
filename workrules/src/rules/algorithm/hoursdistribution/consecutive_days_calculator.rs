@@ -142,7 +142,7 @@ mod tests {
         let start = LocalDate::of(2009, 1, 1);
         let end = LocalDate::of(2011, 12, 31);
 
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Someone",
@@ -402,7 +402,7 @@ mod java_parity_tests {
 
     /// The single hourly job status spanning ten years either side.
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(11),
             "",

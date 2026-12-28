@@ -229,11 +229,15 @@ impl<'a> ScheduleMatcher<'a> {
                     let index2 = order.iter().position(|t| *t == emp2.employee_type());
                     return index1 < index2;
                 }
-                JobSortOrderType::HireDate => match (emp1.hire_date(), emp2.hire_date()) {
-                    (Some(d1), Some(d2)) if d1.is_before(d2) => return true,
-                    (Some(d1), Some(d2)) if d1.is_after(d2) => return false,
-                    _ => continue,
-                },
+                JobSortOrderType::HireDate => {
+                    let (date1, date2) = (emp1.hire_date(), emp2.hire_date());
+                    if date1.is_before(date2) {
+                        return true;
+                    }
+                    if date1.is_after(date2) {
+                        return false;
+                    }
+                }
                 JobSortOrderType::SkillDate => {
                     let date1 = emp1
                         .employee_job_status(job.job_id(), planned_shift.shift_date())
@@ -441,7 +445,7 @@ mod tests {
             WorkClass::new(40.0, true),
             None,
             None,
-            None,
+            LocalDate::of(2000, 1, 1),
             Vec::new(),
             vec![EmployeeJobStatus::new(
                 job_id, None, date, date, true, 0, date, 0.0, false, 0,
@@ -475,7 +479,7 @@ mod tests {
         name: &str,
         job_id: JobId,
         date: LocalDate,
-        hire_date: Option<LocalDate>,
+        hire_date: LocalDate,
         seniority_date: LocalDate,
         rank: i32,
         fulltime: bool,
@@ -967,7 +971,7 @@ mod tests {
             "Earlier",
             job_id,
             date,
-            Some(LocalDate::of(2010, 1, 1)),
+            LocalDate::of(2010, 1, 1),
             date,
             0,
             true,
@@ -979,7 +983,7 @@ mod tests {
             "Later",
             job_id,
             date,
-            Some(LocalDate::of(2020, 1, 1)),
+            LocalDate::of(2020, 1, 1),
             date,
             0,
             true,
@@ -1024,7 +1028,7 @@ mod tests {
             "Senior",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             LocalDate::of(2010, 1, 1),
             0,
             true,
@@ -1036,7 +1040,7 @@ mod tests {
             "Junior",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             LocalDate::of(2020, 1, 1),
             0,
             true,
@@ -1081,7 +1085,7 @@ mod tests {
             "Top",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             1,
             true,
@@ -1093,7 +1097,7 @@ mod tests {
             "Low",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             5,
             true,
@@ -1139,7 +1143,7 @@ mod tests {
             "Top",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             0,
             true,
@@ -1151,7 +1155,7 @@ mod tests {
             "Low",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             0,
             true,
@@ -1197,7 +1201,7 @@ mod tests {
             "Top",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             0,
             true,
@@ -1209,7 +1213,7 @@ mod tests {
             "Low",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             0,
             true,
@@ -1254,7 +1258,7 @@ mod tests {
             "Fulltime",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             0,
             true,
@@ -1266,7 +1270,7 @@ mod tests {
             "Parttime",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             0,
             false,
@@ -1311,7 +1315,7 @@ mod tests {
             "Alice",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             0,
             true,
@@ -1323,7 +1327,7 @@ mod tests {
             "Bob",
             job_id,
             date,
-            None,
+            LocalDate::of(2000, 1, 1),
             date,
             0,
             true,

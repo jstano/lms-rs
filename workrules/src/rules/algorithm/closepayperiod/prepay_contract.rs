@@ -330,7 +330,7 @@ mod tests {
         e
     }
     fn employee(term: LocalDate, pay_type: EmployeePayType, start: LocalDate) -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -395,7 +395,7 @@ mod tests {
 
     /// An employee who stays active and is on a contract.
     fn contract_employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -418,7 +418,7 @@ mod tests {
             d(9999, 12, 31),
             EmployeeStatusType::Active,
         )])
-        .with_dates(Some(d(2012, 1, 1)), None, None)
+        .with_hire_date(d(2012, 1, 1))
     }
 
     #[test]

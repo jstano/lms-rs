@@ -261,7 +261,7 @@ mod tests {
         use crate::entity::employee_job_status::EmployeeJobStatus;
         use joda_rs::LocalDate;
 
-        let employee = Employee::new(
+        let employee = Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Alex Kim",
@@ -323,7 +323,7 @@ mod java_parity_tests {
     /// `Mock(Employee) { getEmployeeJobStatus(_, today) >> new EmployeeJobStatus() }`
     /// — every job resolves, so the invalid-job branch is never taken.
     fn employee() -> Employee {
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Mock",

@@ -109,7 +109,7 @@ mod tests {
         s
     }
     fn run(statuses: Vec<EmployeeJobStatus>) -> Vec<f64> {
-        let mut employee = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses);
+        let mut employee = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses);
         ManipulateAnnualRateRule.execute(&mut employee, &RuleParams::new(), today());
         employee
             .employee_job_statuses()
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn rewritten_statuses_become_annual_based_with_a_derived_hourly_rate() {
-        let mut employee = Employee::new(
+        let mut employee = Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",

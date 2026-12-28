@@ -100,7 +100,7 @@ mod tests {
     }
 
     fn dataset(shifts: Vec<EmployeeShift>) -> TimeCardData {
-        let employee = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "", Vec::new());
+        let employee = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "", Vec::new());
         TimeCardData::new()
             .with_employee(employee)
             .with_shifts(shifts)

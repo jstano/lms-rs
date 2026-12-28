@@ -63,9 +63,8 @@ pub(crate) fn employee_contract_hours(
         return 0.0;
     }
     let mut pay_period = time_card.pay_period_containing(date);
-    if let Some(hired) = employee.hire_date()
-        && pay_period.contains_date(hired)
-    {
+    let hired = employee.hire_date();
+    if pay_period.contains_date(hired) {
         pay_period = DateRange::new(hired, pay_period.end_date());
     }
     ContractCalculator::for_property(time_card.pay_period_type(), time_card.schedule_mode())
@@ -245,7 +244,7 @@ mod tests {
                 home,
             )
         };
-        Employee::new(
+        Employee::test(
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
@@ -254,7 +253,7 @@ mod tests {
                 status(EmployeeJobStatusId::from_u128(2), OTHER_JOB, 15.0, false),
             ],
         )
-        .with_dates(Some(d.minus_years(2)), None, None)
+        .with_hire_date(d.minus_years(2))
     }
     fn shift(id: EmployeeShiftId, job: JobId, hour: i32, hours: f64) -> EmployeeShift {
         let start = LocalDateTime::of(2013, 3, 4, hour, 0, 0);

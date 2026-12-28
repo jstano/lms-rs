@@ -262,7 +262,7 @@ mod tests {
             17.5,
             true,
         );
-        Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![job]).with_statuses(vec![
+        Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![job]).with_statuses(vec![
             EmployeeStatus::new(week_start(), week_end(), EmployeeStatusType::Active),
             EmployeeStatus::new(
                 week_end().plus_days(1),
@@ -390,7 +390,7 @@ mod tests {
             17.5,
             true,
         );
-        let e = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![job]).with_statuses(vec![EmployeeStatus::new(
+        let e = Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![job]).with_statuses(vec![EmployeeStatus::new(
             week_start(),
             week_end(),
             EmployeeStatusType::Active,

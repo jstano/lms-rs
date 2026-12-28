@@ -34,7 +34,7 @@ pub struct Employee {
     work_class: WorkClass,
     min_hours_off: Option<f64>,
     min_days_off: Option<i32>,
-    hire_date: Option<LocalDate>,
+    hire_date: LocalDate,
     labor_structures: Vec<EmployeeLaborStructure>,
     employee_job_statuses: Vec<EmployeeJobStatus>,
     day_off_plan: Option<DayOffPlan>,
@@ -52,7 +52,7 @@ impl Employee {
         work_class: WorkClass,
         min_hours_off: Option<f64>,
         min_days_off: Option<i32>,
-        hire_date: Option<LocalDate>,
+        hire_date: LocalDate,
         labor_structures: Vec<EmployeeLaborStructure>,
         employee_job_statuses: Vec<EmployeeJobStatus>,
     ) -> Self {
@@ -124,7 +124,7 @@ impl Employee {
     }
 
     /// `getHireDate()`.
-    pub fn hire_date(&self) -> Option<LocalDate> {
+    pub fn hire_date(&self) -> LocalDate {
         self.hire_date
     }
 
