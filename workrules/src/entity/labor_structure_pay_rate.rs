@@ -12,13 +12,13 @@ use joda_rs::LocalDate;
 
 /// A job's hourly rate as of some date. `AssignmentPayRate`.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct AssignmentPayRate {
+pub struct LaborStructurePayRate {
     effective_date: LocalDate,
     hourly_rate: f64,
     tip_rate: f64,
 }
 
-impl AssignmentPayRate {
+impl LaborStructurePayRate {
     /// Build a pay rate.
     pub fn new(effective_date: LocalDate, hourly_rate: f64) -> Self {
         Self {
@@ -57,7 +57,7 @@ mod tests {
 
     #[test]
     fn a_pay_rate_carries_its_date_and_rate() {
-        let rate = AssignmentPayRate::new(LocalDate::of(1999, 1, 1), 6.5);
+        let rate = LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5);
         assert_eq!(rate.effective_date(), LocalDate::of(1999, 1, 1));
         assert_eq!(rate.hourly_rate(), 6.5);
     }

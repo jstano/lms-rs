@@ -92,7 +92,7 @@ use crate::rules::algorithm::hoursdistribution::config::{
     WEEKLY_CONTRACT_HOURS,
 };
 use crate::rules::algorithm::utility::hours_distribution_factory::create_premium_distribution;
-use crate::rules::ports::{AssignmentPort, EmployeeEarningPort, EmployeeShiftPort, HolidayPort};
+use crate::rules::ports::{LaborStructurePort, EmployeeEarningPort, EmployeeShiftPort, HolidayPort};
 use crate::rules::rule_config::RuleConfig;
 use date_range_rs::DateRange;
 use joda_rs::LocalDate;
@@ -105,7 +105,7 @@ pub struct ContractOTHrsRule<S, E, H, A> {
     shifts: S,
     earnings: E,
     holidays: H,
-    assignments: A,
+    labor_structures: A,
 }
 
 impl<S, E, H, A> ContractOTHrsRule<S, E, H, A>
@@ -113,20 +113,20 @@ where
     S: EmployeeShiftPort,
     E: EmployeeEarningPort,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
 {
     /// Build the rule over the four lookups it seeds and classifies with.
     ///
-    /// Java autowires three DAOs and reaches assignments through the entity
-    /// graph; the fourth is [`AssignmentPort`], which stands in for
+    /// Java autowires three DAOs and reaches labor structures through the entity
+    /// graph; the fourth is [`LaborStructurePort`], which stands in for
     /// `shift.getJob().getParentAssignment()` — see the note on
     /// `same_department` below.
-    pub fn new(shifts: S, earnings: E, holidays: H, assignments: A) -> Self {
+    pub fn new(shifts: S, earnings: E, holidays: H, labor_structures: A) -> Self {
         Self {
             shifts,
             earnings,
             holidays,
-            assignments,
+            labor_structures,
         }
     }
 }
@@ -155,7 +155,7 @@ where
     S: EmployeeShiftPort,
     E: EmployeeEarningPort,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
 {
     fn execute(&self, time_card: &mut dyn TimeCard, work_week: &DateRange, rule_item: &RuleItem) {
         if time_card.calculation_mode() == EmployeeCalculationMode::AutoSchedule {
@@ -260,7 +260,7 @@ where
     S: EmployeeShiftPort,
     E: EmployeeEarningPort,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
 {
     /// `holidayMap`, which Java caches on a `@Scope("request")` bean across the
     /// work weeks of one calculation.
@@ -485,7 +485,7 @@ where
     ///
     /// A **reference** comparison in Java, over entities the shift and the home
     /// job status reach directly. The shift carries only a job id here, so the
-    /// parents come back through [`AssignmentPort`] and are compared by id.
+    /// parents come back through [`LaborStructurePort`] and are compared by id.
     ///
     /// Two jobs that both have no parent compare equal in Java (`null == null`)
     /// and equal here (`None == None`). A job the port cannot find also reads
@@ -493,9 +493,9 @@ where
     /// have thrown on the latter.
     fn same_department(&self, time_card: &dyn TimeCard, shift: &EmployeeShift) -> bool {
         let parent_of = |job_id: i32| {
-            self.assignments
+            self.labor_structures
                 .find_by_id(job_id)
-                .and_then(|assignment| assignment.parent_assignment_id())
+                .and_then(|labor_structure| labor_structure.parent_labor_structure_id())
         };
 
         let Some(home_status) = time_card
@@ -647,7 +647,7 @@ mod tests {
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::pay_period_type::PayPeriodType;
     use crate::common::enums::schedule_mode::ScheduleMode;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee::Employee;
     use crate::entity::employee_earning::EmployeeEarning;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -744,27 +744,27 @@ mod tests {
 
     /// The job graph Java reaches through the entity references.
     #[derive(Debug, Default, Clone, Copy)]
-    pub(super) struct Assignments;
+    pub(super) struct LaborStructures;
 
-    impl AssignmentPort for Assignments {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for LaborStructures {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             let parent = match id {
                 JOB => Some(DEPT),
                 SECONDARY_JOB => Some(SECONDARY_DEPT),
                 _ => return None,
             };
-            Some(Assignment::new(id, PROPERTY, "", "", parent))
+            Some(LaborStructure::new(id, PROPERTY, "", "", parent))
         }
     }
 
-    pub(super) type Rule = ContractOTHrsRule<Shifts, Earnings, Holidays, Assignments>;
+    pub(super) type Rule = ContractOTHrsRule<Shifts, Earnings, Holidays, LaborStructures>;
 
     pub(super) fn rule_with(holidays: Vec<Holiday>) -> Rule {
         ContractOTHrsRule::new(
             Shifts(None),
             Earnings(None),
             Holidays(holidays),
-            Assignments,
+            LaborStructures,
         )
     }
 
@@ -1061,7 +1061,7 @@ mod tests {
             })),
             Earnings(Some(6.0)),
             Holidays(Vec::new()),
-            Assignments,
+            LaborStructures,
         );
         rule.execute(&mut card, &week(), &item(&[(WEEKLY_CONTRACT_HOURS, "25")]));
 
@@ -1095,7 +1095,7 @@ mod tests {
                 })),
                 Earnings(None),
                 Holidays(Vec::new()),
-                Assignments,
+                LaborStructures,
             )
             .execute(&mut card, &week(), &item(&[(WEEKLY_CONTRACT_HOURS, "25")]));
             card
@@ -1314,7 +1314,7 @@ mod java_parity_tests {
         assert_eq!(
             rows(&card, 1),
             vec![(jan(3), REGULAR, 5.0, 5.0)],
-            "a different parent assignment, so not eligible at all"
+            "a different parent job, so not eligible at all"
         );
 
         assert_stats(&card, 0.0, 10.0, 0.0);

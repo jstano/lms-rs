@@ -19,40 +19,40 @@
 use crate::common::enums::punch_type::PunchType;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::holiday::Holiday;
-use crate::rules::ports::{AssignmentPort, HolidayPort};
+use crate::rules::ports::{LaborStructurePort, HolidayPort};
 use date_range_rs::datetimerange::date_time_range::DateTimeRange;
 use joda_rs::{LocalDate, LocalTime};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
 /// `HolidayMatcher`.
-pub struct HolidayMatcher<H: HolidayPort, A: AssignmentPort> {
+pub struct HolidayMatcher<H: HolidayPort, A: LaborStructurePort> {
     holidays: H,
-    assignments: A,
+    labor_structures: A,
     /// `holidayMap`: a property's holidays, filled on first use.
     cache: RefCell<HashMap<i32, Vec<Holiday>>>,
 }
 
-impl<H: HolidayPort, A: AssignmentPort> HolidayMatcher<H, A> {
+impl<H: HolidayPort, A: LaborStructurePort> HolidayMatcher<H, A> {
     /// Build the matcher over the holiday calendar and the job lookup that
     /// resolves a shift's job to its property.
-    pub fn new(holidays: H, assignments: A) -> Self {
+    pub fn new(holidays: H, labor_structures: A) -> Self {
         Self {
             holidays,
-            assignments,
+            labor_structures,
             cache: RefCell::new(HashMap::new()),
         }
     }
 
     /// The job lookup, for rules that need a job's parent or pay rate as well.
-    pub fn assignments(&self) -> &A {
-        &self.assignments
+    pub fn labor_structures(&self) -> &A {
+        &self.labor_structures
     }
 
     /// Every holiday configured for the property of `job_id`, cached.
     /// `findOrCreateHolidayList`; empty if the job cannot be resolved.
     pub fn holidays_for_job(&self, job_id: i32) -> Vec<Holiday> {
-        let Some(job) = self.assignments.find_by_id(job_id) else {
+        let Some(job) = self.labor_structures.find_by_id(job_id) else {
             return Vec::new();
         };
         let property_id = job.property_id();
@@ -137,16 +137,16 @@ mod tests {
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee_shift_punch::EmployeeShiftPunch;
     use joda_rs::LocalDateTime;
     use std::cell::Cell;
     use std::rc::Rc;
 
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
-            (id != 99).then(|| Assignment::new(id, 7, "job", "J", None))
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+            (id != 99).then(|| LaborStructure::new(id, 7, "job", "J", None))
         }
     }
     struct Calendar(Vec<Holiday>, Rc<Cell<u32>>);

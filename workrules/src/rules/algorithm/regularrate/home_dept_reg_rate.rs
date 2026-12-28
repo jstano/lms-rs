@@ -4,11 +4,11 @@
 //!
 //! Home job's rate **if** the shift's job shares the home job's parent
 //! department; otherwise the job's own effective rate (from
-//! [`Assignment::effective_hourly_pay_rate`](crate::entity::assignment::Assignment::effective_hourly_pay_rate),
+//! [`LaborStructure::effective_hourly_pay_rate`](crate::entity::labor_structure::LaborStructure::effective_hourly_pay_rate),
 //! not the job status), optionally raised to the employee's own job-status
 //! rate if `payGreater` is set.
 //!
-//! # Reaching the parent assignment
+//! # Reaching the parent labor structure
 //!
 //! Java compares `Assignment` references directly:
 //! `currentDepartment == homeEmployeeJobStatus.getJob().getParentAssignment()`.
@@ -25,19 +25,19 @@ use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
 use crate::rules::algorithm::regularrate::config::{HomeDeptRegRateRuleConfig, PAY_GREATER_RATE};
 use crate::rules::algorithm::regularrate::{RegularRateRule, set_earning_rate, set_regular_rates};
-use crate::rules::ports::AssignmentPort;
+use crate::rules::ports::LaborStructurePort;
 use crate::rules::rule_config::RuleConfig;
 use joda_rs::LocalDate;
 
 /// `HomeDeptRegRateRuleImpl`.
-pub struct HomeDeptRegRateRule<A: AssignmentPort> {
-    assignments: A,
+pub struct HomeDeptRegRateRule<A: LaborStructurePort> {
+    labor_structures: A,
 }
 
-impl<A: AssignmentPort> HomeDeptRegRateRule<A> {
+impl<A: LaborStructurePort> HomeDeptRegRateRule<A> {
     /// Build the rule over the port its job lookups come from.
-    pub fn new(assignments: A) -> Self {
-        Self { assignments }
+    pub fn new(labor_structures: A) -> Self {
+        Self { labor_structures }
     }
 
     /// `getRate(LocalDate, Assignment, TimeCard, Map)`.
@@ -51,16 +51,16 @@ impl<A: AssignmentPort> HomeDeptRegRateRule<A> {
         let Some(employee) = dataset.employee() else {
             return 0.0;
         };
-        let Some(job) = self.assignments.find_by_id(job_id) else {
+        let Some(job) = self.labor_structures.find_by_id(job_id) else {
             return 0.0;
         };
 
         let home_status = employee.home_employee_job_status(effective_date);
         let home_shares_department = home_status.is_some_and(|status| {
-            self.assignments
+            self.labor_structures
                 .find_by_id(status.job_id())
                 .is_some_and(|home_job| {
-                    home_job.parent_assignment_id() == job.parent_assignment_id()
+                    home_job.parent_labor_structure_id() == job.parent_labor_structure_id()
                 })
         });
 
@@ -68,7 +68,7 @@ impl<A: AssignmentPort> HomeDeptRegRateRule<A> {
             return home_status.hourly_rate();
         }
 
-        let default_rate = job.effective_hourly_pay_rate(effective_date, &self.assignments);
+        let default_rate = job.effective_hourly_pay_rate(effective_date, &self.labor_structures);
         if pay_greater {
             let job_status_rate = employee
                 .employee_job_status(job_id, effective_date)
@@ -80,7 +80,7 @@ impl<A: AssignmentPort> HomeDeptRegRateRule<A> {
     }
 }
 
-impl<A: AssignmentPort> RegularRateRule for HomeDeptRegRateRule<A> {
+impl<A: LaborStructurePort> RegularRateRule for HomeDeptRegRateRule<A> {
     fn execute_for_shift(
         &self,
         shift: &EmployeeShift,
@@ -123,8 +123,8 @@ mod tests {
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_pay_rate::AssignmentPayRate;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_pay_rate::LaborStructurePayRate;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::time_card::TimeCardData;
@@ -133,10 +133,10 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use std::collections::HashMap;
 
-    struct Assignments(HashMap<i32, Assignment>);
+    struct LaborStructures(HashMap<i32, LaborStructure>);
 
-    impl AssignmentPort for Assignments {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for LaborStructures {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             self.0.get(&id).cloned()
         }
     }
@@ -161,17 +161,17 @@ mod tests {
     #[test]
     fn the_home_job_rate_wins_when_it_shares_the_department() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let parent = Assignment::new(2, 1, "Department", "DEPT", None);
-        let job = Assignment::new(1, 1, "Front Desk", "FD", Some(2))
-            .with_pay_rates(vec![AssignmentPayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-        let assignments = Assignments(HashMap::from([(1, job), (2, parent)]));
+        let parent = LaborStructure::new(2, 1, "Department", "DEPT", None);
+        let job = LaborStructure::new(1, 1, "Front Desk", "FD", Some(2))
+            .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
+        let labor_structures = LaborStructures(HashMap::from([(1, job), (2, parent)]));
 
         let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(1, 7.5, true)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
             .with_net_hours(8.0);
         let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-        let rule = HomeDeptRegRateRule::new(assignments);
+        let rule = HomeDeptRegRateRule::new(labor_structures);
 
         rule.execute_for_shift(
             &shift,
@@ -192,17 +192,17 @@ mod tests {
         #[test]
         fn rates_should_be_set_to_home_job_rate() {
             let shift_date = LocalDate::of(2016, 6, 1);
-            let parent = Assignment::new(2, 1, "Department", "DEPT", None);
-            let job = Assignment::new(1, 1, "Front Desk", "FD", Some(2))
-                .with_pay_rates(vec![AssignmentPayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-            let assignments = Assignments(HashMap::from([(1, job), (2, parent)]));
+            let parent = LaborStructure::new(2, 1, "Department", "DEPT", None);
+            let job = LaborStructure::new(1, 1, "Front Desk", "FD", Some(2))
+                .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
+            let labor_structures = LaborStructures(HashMap::from([(1, job), (2, parent)]));
 
             let employee = Employee::new(100, 1, "", vec![job_status(1, 7.5, true)]);
             let dataset = TimeCardData::new().with_employee(employee);
             let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
                 .with_net_hours(8.0);
             let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-            let rule = HomeDeptRegRateRule::new(assignments);
+            let rule = HomeDeptRegRateRule::new(labor_structures);
 
             rule.execute_for_shift(
                 &shift,
@@ -216,15 +216,15 @@ mod tests {
         }
 
         /// `HomeDeptRegRateRuleImplTest`: "rates should default to the
-        /// assignment rate if the pay greater rate flag isnt checked".
+        /// labor structure rate if the pay greater rate flag isnt checked".
         #[test]
-        fn rates_should_default_to_the_assignment_rate_if_the_pay_greater_rate_flag_isnt_checked() {
+        fn rates_should_default_to_the_labor_structure_rate_if_the_pay_greater_rate_flag_isnt_checked() {
             let shift_date = LocalDate::of(2016, 6, 1);
 
             for (pay_greater_rate, expected_rate) in [("true", 7.5), ("false", 6.5)] {
-                let job = Assignment::new(1, 1, "Front Desk", "FD", None)
-                    .with_pay_rates(vec![AssignmentPayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-                let assignments = Assignments(HashMap::from([(1, job)]));
+                let job = LaborStructure::new(1, 1, "Front Desk", "FD", None)
+                    .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
+                let labor_structures = LaborStructures(HashMap::from([(1, job)]));
 
                 let employee = Employee::new(100, 1, "", vec![job_status(1, 7.5, false)]);
                 let dataset = TimeCardData::new().with_employee(employee);
@@ -232,7 +232,7 @@ mod tests {
                     EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
                         .with_net_hours(8.0);
                 let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-                let rule = HomeDeptRegRateRule::new(assignments);
+                let rule = HomeDeptRegRateRule::new(labor_structures);
                 let item = rule_item(1, rule_params! { PAY_GREATER_RATE => pay_greater_rate });
 
                 rule.execute_for_shift(&shift, &mut distribution, &dataset, &item);

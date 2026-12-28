@@ -10,7 +10,7 @@
 //!   `HolidayTimeOfDay` and `DOWHoliday`: a shift starting the evening before
 //!   gets nothing.
 //! - `homeDeptOnly`: the employee needs a home job on the shift date whose
-//!   parent assignment is the shift job's parent (`None == None` counts as the
+//!   parent labor structure is the shift job's parent (`None == None` counts as the
 //!   same department, as two null references do in Java).
 //! - The hours are `min(net hours, maxHrsPaid)` using the shift's net hours
 //!   (`getNetHours(shift, useActual)`, adjustments included); nothing is paid for
@@ -43,7 +43,7 @@ use crate::rules::algorithm::shiftearning::{
 };
 use crate::rules::params::RuleParams;
 use crate::rules::ports::{
-    AssignmentPort, EarningTypePort, EmployeeEarningPort, HolidayPort, MinWagePort,
+    LaborStructurePort, EarningTypePort, EmployeeEarningPort, HolidayPort, MinWagePort,
 };
 use crate::rules::rule_config::RuleConfig;
 use std::cell::RefCell;
@@ -54,7 +54,7 @@ pub struct HolidayRateFactorRule<
     E: EmployeeEarningPort,
     M: MinWagePort,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
 > {
     earning_types: T,
     earnings: RefCell<E>,
@@ -63,16 +63,16 @@ pub struct HolidayRateFactorRule<
     calendar: HolidayMatcher<H, A>,
 }
 
-impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: AssignmentPort>
+impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: LaborStructurePort>
     HolidayRateFactorRule<T, E, M, H, A>
 {
     /// Build the rule over the ports it reads and writes through.
-    pub fn new(earning_types: T, earnings: E, min_wage: M, holidays: H, assignments: A) -> Self {
+    pub fn new(earning_types: T, earnings: E, min_wage: M, holidays: H, labor_structures: A) -> Self {
         Self {
             earning_types,
             earnings: RefCell::new(earnings),
             min_wage,
-            calendar: HolidayMatcher::new(holidays, assignments),
+            calendar: HolidayMatcher::new(holidays, labor_structures),
         }
     }
 
@@ -102,9 +102,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
 
     fn parent_of(&self, job_id: i32) -> Option<i32> {
         self.calendar
-            .assignments()
+            .labor_structures()
             .find_by_id(job_id)
-            .and_then(|job| job.parent_assignment_id())
+            .and_then(|job| job.parent_labor_structure_id())
     }
 
     /// `getEarningRate`.
@@ -119,12 +119,12 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
         if params.bool_at(HOME_AS_BASE_PROP) {
             earning_rate_home_job(employee, date, earning_type, &self.min_wage)
         } else if params.bool_at(HOME_DEPT_RATE_PROP) {
-            let job = self.calendar.assignments().find_by_id(shift.job_id())?;
+            let job = self.calendar.labor_structures().find_by_id(shift.job_id())?;
             match employee.home_employee_job_status(date) {
-                Some(home) if job.parent_assignment_id() == self.parent_of(home.job_id()) => {
+                Some(home) if job.parent_labor_structure_id() == self.parent_of(home.job_id()) => {
                     Some(home.hourly_rate())
                 }
-                _ => Some(job.effective_hourly_pay_rate(date, self.calendar.assignments())),
+                _ => Some(job.effective_hourly_pay_rate(date, self.calendar.labor_structures())),
             }
         } else {
             earning_rate_for_job(employee, shift.job_id(), date, earning_type, &self.min_wage)
@@ -132,7 +132,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
     }
 }
 
-impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: AssignmentPort>
+impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: LaborStructurePort>
     ShiftEarningRule for HolidayRateFactorRule<T, E, M, H, A>
 {
     fn execute(&self, shift: &EmployeeShift, time_card: &mut dyn TimeCard, rule_item: &RuleItem) {
@@ -198,8 +198,8 @@ mod tests {
     use crate::common::enums::punch_type::PunchType;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_pay_rate::AssignmentPayRate;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_pay_rate::LaborStructurePayRate;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_shift_punch::EmployeeShiftPunch;
     use crate::entity::time_card::TimeCardData;
@@ -214,9 +214,9 @@ mod tests {
     const JOB: i32 = 5;
     const PARENT: i32 = 50;
 
-    struct Jobs(Vec<Assignment>);
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    struct Jobs(Vec<LaborStructure>);
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             self.0.iter().find(|a| a.id() == id).cloned()
         }
     }
@@ -238,9 +238,9 @@ mod tests {
             Holiday::new(4, 1, d(2013, 12, 25), "Christmas", 4),
         ]
     }
-    fn job() -> Assignment {
-        Assignment::new(JOB, 1, "job", "J", Some(PARENT))
-            .with_pay_rates(vec![AssignmentPayRate::new(d(2012, 12, 31), 11.5)])
+    fn job() -> LaborStructure {
+        LaborStructure::new(JOB, 1, "job", "J", Some(PARENT))
+            .with_pay_rates(vec![LaborStructurePayRate::new(d(2012, 12, 31), 11.5)])
     }
     fn status(home: bool, job: i32, rate: f64) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
@@ -305,7 +305,7 @@ mod tests {
     }
     fn run_with(
         employee: Employee,
-        jobs: Vec<Assignment>,
+        jobs: Vec<LaborStructure>,
         s: EmployeeShift,
         uom: UOM,
         p: RuleParams,
@@ -533,7 +533,7 @@ mod tests {
         assert_eq!(saved.0.borrow().len(), 1);
 
         // Home job in another department: not paid.
-        let other_job = Assignment::new(6, 1, "other", "O", Some(PARENT + 1));
+        let other_job = LaborStructure::new(6, 1, "other", "O", Some(PARENT + 1));
         let away = Employee::new(
             1,
             1,
@@ -561,7 +561,7 @@ mod tests {
         let (card, _) = run(new_years(), UOM::Hours, dept_rate.clone());
         assert_eq!(card.earnings()[0].rate(), 9.5);
 
-        let other_job = Assignment::new(6, 1, "other", "O", Some(PARENT + 1));
+        let other_job = LaborStructure::new(6, 1, "other", "O", Some(PARENT + 1));
         let away = Employee::new(
             1,
             1,

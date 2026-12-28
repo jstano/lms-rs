@@ -14,20 +14,20 @@ use joda_rs::LocalDateTime;
 pub struct RawPunchLog {
     punch_date_time: LocalDateTime,
     punch_type: PunchType,
-    assignment_id: Option<i32>,
+    labor_structure_id: Option<i32>,
 }
 
 impl RawPunchLog {
-    /// Build a raw punch. `assignment_id` is `None` where the clock gave no job.
+    /// Build a raw punch. `labor_structure_id` is `None` where the clock gave no job.
     pub fn new(
         punch_date_time: LocalDateTime,
         punch_type: PunchType,
-        assignment_id: Option<i32>,
+        labor_structure_id: Option<i32>,
     ) -> Self {
         Self {
             punch_date_time,
             punch_type,
-            assignment_id,
+            labor_structure_id,
         }
     }
 
@@ -42,7 +42,7 @@ impl RawPunchLog {
     }
 
     /// `getAssignment().getID()`, if the clock named a job.
-    pub fn assignment_id(&self) -> Option<i32> {
-        self.assignment_id
+    pub fn labor_structure_id(&self) -> Option<i32> {
+        self.labor_structure_id
     }
 }

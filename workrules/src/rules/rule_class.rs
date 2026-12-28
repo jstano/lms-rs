@@ -326,7 +326,7 @@ rule_classes! {
     UnderReportedTipsOnOutPpr => ("URTOO_PPR", "UNDER_REPORTED_TIPS_ON_OUT_PPR", "UnderReportedTipsOnOutRuleConfig", RuleType::PostPunch),
     CertExpirationPpr => ("CERT_EXPIRATION_PPR", "CERT_EXPIRATION_PPR", "CertificationExpirationRuleConfig", RuleType::PostPunch),
     MissingMealBreakPpr => ("MISSING_MEAL_BREAK_PPR", "MISSING_MEAL_BREAK_PPR", "MissingMealBreakRuleConfig", RuleType::PostPunch),
-    AssignmentSelectionPpr => ("ASSIGNMENT_SELECTION_PPR", "ASSIGNMENT_SELECTION_PPR", "AssignmentSelectionRuleConfig", RuleType::PostPunch),
+    LaborStructureSelectionPpr => ("ASSIGNMENT_SELECTION_PPR", "ASSIGNMENT_SELECTION_PPR", "AssignmentSelectionRuleConfig", RuleType::PostPunch),
     ShortBreakPpr => ("SHORT_BREAK_PPR", "SHORT_BREAK_PPR", "ShortBreakPostPunchRuleConfig", RuleType::PostPunch),
     MissingBreakPpr => ("MISSING_BREAK_PPR", "MISSING_BREAK_PPR", "MissingBreakPostPunchRuleConfig", RuleType::PostPunch),
     ScheduleValidationAttestationPpr => ("SCHEDULE_VALIDATION_ATTESTATION_PPR", "SCHEDULE_VALIDATION_ATTESTATION_PPR", "ScheduleValidationAttestationPostPunchRuleConfig", RuleType::PostPunch),

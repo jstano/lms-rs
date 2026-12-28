@@ -96,7 +96,7 @@ pub fn new_shift_earning(
 
 use crate::rules::dispatch::RuleRegistry;
 use crate::rules::ports::{
-    AssignmentPort, EarningTypePort, EmployeeEarningPort, HolidayPort, JobMinWagePort, MinWagePort,
+    LaborStructurePort, EarningTypePort, EmployeeEarningPort, HolidayPort, JobMinWagePort, MinWagePort,
     PropertyPort,
 };
 use crate::rules::rule_class::RuleClass;
@@ -138,7 +138,7 @@ where
     M: MinWagePort,
     P: PropertyPort,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
     W: JobMinWagePort,
 {
     time_of_day: TimeOfDayDifferentialRateRule<T, E>,
@@ -173,7 +173,7 @@ where
     M: MinWagePort + Clone,
     P: PropertyPort + Clone,
     H: HolidayPort + Clone,
-    A: AssignmentPort + Clone,
+    A: LaborStructurePort + Clone,
     W: JobMinWagePort,
 {
     /// Build every rule over the shared ports.
@@ -183,7 +183,7 @@ where
         min_wage: M,
         property: P,
         holidays: H,
-        assignments: A,
+        labor_structures: A,
         job_min_wage: W,
     ) -> Self {
         Self {
@@ -224,7 +224,7 @@ where
                 earnings.clone(),
                 min_wage.clone(),
                 holidays.clone(),
-                assignments.clone(),
+                labor_structures.clone(),
             ),
             shift_start_flat: ShiftStartTimeFlatRule::new(earnings.clone()),
             weekly_job_hrs_fixed: WeeklyJobHrsFixedRule::new(earnings.clone(), property.clone()),
@@ -238,19 +238,19 @@ where
                 earnings.clone(),
                 min_wage.clone(),
                 holidays.clone(),
-                assignments.clone(),
+                labor_structures.clone(),
             ),
             holiday_time_of_day: HolidayTimeOfDayRule::new(
                 earning_types.clone(),
                 earnings.clone(),
                 min_wage.clone(),
                 holidays,
-                assignments.clone(),
+                labor_structures.clone(),
             ),
             contract_guarantee: ContractGuaranteeRule::new(
                 earning_types.clone(),
                 earnings.clone(),
-                assignments,
+                labor_structures,
             ),
             contract_to_full_time: ContractToFullTimeRule::new(
                 earning_types.clone(),
@@ -289,7 +289,7 @@ where
     M: MinWagePort + 'static,
     P: PropertyPort + 'static,
     H: HolidayPort + 'static,
-    A: AssignmentPort + 'static,
+    A: LaborStructurePort + 'static,
     W: JobMinWagePort + 'static,
 {
     fn rule_type(&self) -> RuleType {
@@ -330,7 +330,7 @@ where
 mod registry_tests {
     use super::*;
     use crate::common::enums::uom::UOM;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::holiday::Holiday;
     use crate::rules::algorithm::dailyearning::fixtures::*;
     use joda_rs::LocalDate;
@@ -358,8 +358,8 @@ mod registry_tests {
     }
     #[derive(Clone)]
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }

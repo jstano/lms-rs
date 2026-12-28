@@ -26,31 +26,31 @@ use crate::entity::punch_log::PunchLog;
 use crate::entity::rule_set::RuleSet;
 use crate::entity::time_card::TimeCard;
 use crate::rules::algorithm::postpunch::config::{
-    AssignmentSelectionRuleConfig, CertificationExpirationRuleConfig,
+    LaborStructureSelectionRuleConfig, CertificationExpirationRuleConfig,
     MissingBreakPostPunchRuleConfig, MissingMealBreakRuleConfig, NoOpPostPunchRuleConfig,
     PromptForFixedHoursEarningRuleConfig, ScheduleValidationAttestationPostPunchRuleConfig,
     ShortBreakPostPunchRuleConfig, UnderReportedTipsOnOutRuleConfig,
 };
 use crate::rules::algorithm::postpunch::{PostPunchRule, RequestForPostPunchResponse};
 use crate::rules::dispatch::RuleRegistry;
-use crate::rules::ports::AssignmentPort;
+use crate::rules::ports::LaborStructurePort;
 use crate::rules::priority::sort_by_priority;
 use crate::rules::rule_class::RuleClass;
 use crate::rules::rule_config::RuleConfig;
 use joda_rs::LocalDate;
 
 /// Runs the post-punch family over a batch of punches.
-pub struct PostPunchRuleRunner<'r, A: AssignmentPort> {
+pub struct PostPunchRuleRunner<'r, A: LaborStructurePort> {
     registry: &'r dyn RuleRegistry<dyn PostPunchRule>,
-    assignments: A,
+    labor_structures: A,
 }
 
-impl<'r, A: AssignmentPort> PostPunchRuleRunner<'r, A> {
+impl<'r, A: LaborStructurePort> PostPunchRuleRunner<'r, A> {
     /// Build the runner over the family's dispatch and the job lookup.
-    pub fn new(registry: &'r dyn RuleRegistry<dyn PostPunchRule>, assignments: A) -> Self {
+    pub fn new(registry: &'r dyn RuleRegistry<dyn PostPunchRule>, labor_structures: A) -> Self {
         Self {
             registry,
-            assignments,
+            labor_structures,
         }
     }
 
@@ -95,7 +95,7 @@ impl<'r, A: AssignmentPort> PostPunchRuleRunner<'r, A> {
 
     /// `findJobForPunch`: the punch's job if it names one that exists, else the home job that day.
     fn find_job_for_punch(&self, time_card: &dyn TimeCard, punch_log: &PunchLog) -> Option<i32> {
-        if let Some(job) = self.assignments.find_by_id(punch_log.assignment_id()) {
+        if let Some(job) = self.labor_structures.find_by_id(punch_log.labor_structure_id()) {
             return Some(job.id());
         }
         time_card
@@ -113,7 +113,7 @@ fn config_for(rule_class: RuleClass) -> &'static dyn RuleConfig {
         RuleClass::UnderReportedTipsOnOutPpr => &UnderReportedTipsOnOutRuleConfig,
         RuleClass::CertExpirationPpr => &CertificationExpirationRuleConfig,
         RuleClass::MissingMealBreakPpr => &MissingMealBreakRuleConfig,
-        RuleClass::AssignmentSelectionPpr => &AssignmentSelectionRuleConfig,
+        RuleClass::LaborStructureSelectionPpr => &LaborStructureSelectionRuleConfig,
         RuleClass::ShortBreakPpr => &ShortBreakPostPunchRuleConfig,
         RuleClass::MissingBreakPpr => &MissingBreakPostPunchRuleConfig,
         RuleClass::ScheduleValidationAttestationPpr => {
@@ -128,7 +128,7 @@ mod tests {
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::uftc_punch_type::UFTCPunchType;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::rule_item::RuleItem;
@@ -206,9 +206,9 @@ mod tests {
         }
     }
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
-            matches!(id, 1 | 3 | 10).then(|| Assignment::new(id, 1, "job", "J", None))
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+            matches!(id, 1 | 3 | 10).then(|| LaborStructure::new(id, 1, "job", "J", None))
         }
     }
 
@@ -274,7 +274,7 @@ mod tests {
             rule_params! { PRIORITY => "2" },
         );
         let rule_set = set(vec![one, two]);
-        let p = |day, job| PunchLog::new(t(day, 8), UFTCPunchType::In).with_assignment_id(job);
+        let p = |day, job| PunchLog::new(t(day, 8), UFTCPunchType::In).with_labor_structure_id(job);
         // 1: job 1; 2: no job, home job 2; 3: job 3; 4: no job and no home job that day.
         let punches = [p(1, 1), p(2, 0), p(3, 3), p(3, 0)];
         // Home job 2 only on 2 January: the 3rd (punch 4) has none.
@@ -342,7 +342,7 @@ mod tests {
         );
         let none = item(3, RuleClass::CertExpirationPpr, Default::default());
         let rule_set = set(vec![p2, none, p1]);
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_assignment_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
         let (_, calls, _) = run(vec![], &[punch], vec![], &rule_set);
         assert_eq!(
             calls,
@@ -362,7 +362,7 @@ mod tests {
         let a = item(1, RuleClass::ShortBreakPpr, Default::default());
         let b = item(2, RuleClass::MissingMealBreakPpr, Default::default());
         let c = item(3, RuleClass::CertExpirationPpr, Default::default());
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_assignment_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
         let (_, calls, _) = run(vec![], &[punch], vec![], &set(vec![c, a, b]));
         let ids: Vec<&str> = calls
             .iter()
@@ -385,7 +385,7 @@ mod tests {
             rule_params! { PRIORITY => "3" },
         );
         // Neither is dispatched by the spy registry for SVA, so only the short break's call shows.
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_assignment_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
         let (_, calls, _) = run(vec![], &[punch], vec![], &set(vec![sva, short]));
         assert_eq!(calls, vec![format!("{} item2", t(1, 8))]);
     }
@@ -394,7 +394,7 @@ mod tests {
     fn a_rule_class_the_registry_cannot_dispatch_is_skipped() {
         let skipped = item(
             1,
-            RuleClass::AssignmentSelectionPpr,
+            RuleClass::LaborStructureSelectionPpr,
             rule_params! { PRIORITY => "1" },
         );
         let run_item = item(
@@ -402,7 +402,7 @@ mod tests {
             RuleClass::ShortBreakPpr,
             rule_params! { PRIORITY => "2" },
         );
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_assignment_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
         let (_, calls, _) = run(vec![], &[punch], vec![], &set(vec![skipped, run_item]));
         assert_eq!(calls, vec![format!("{} item2", t(1, 8))]);
     }
@@ -420,7 +420,7 @@ mod tests {
             vec![home(10, LocalDate::of(2013, 1, 1))],
         ));
         let runner = PostPunchRuleRunner::new(&registry, Jobs);
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_assignment_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
         assert!(runner.run_rules(&card, &[punch], |_, _| None).is_empty());
         assert!(runner.run_rules(&card, &[], |_, _| None).is_empty());
     }
@@ -429,7 +429,7 @@ mod tests {
     fn a_punch_naming_an_unknown_job_falls_back_to_the_home_job() {
         // Job 99 does not exist; the employee's home job that day is 10.
         let rule_set = set(vec![item(1, RuleClass::ShortBreakPpr, Default::default())]);
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_assignment_id(99);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(99);
         let (_, calls, asked) = run(
             vec![home(10, LocalDate::of(2013, 1, 1))],
             &[punch],

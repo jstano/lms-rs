@@ -89,18 +89,18 @@ impl RuleConfig for MissingMealBreakRuleConfig {
 }
 
 /// `AssignmentSelectionRuleConfig.getName()` (`res_assignmentSelectionRuleName`).
-pub const ASSIGNMENT_SELECTION_NAME: &str = "Assignment Selection";
+pub const LABOR_STRUCTURE_SELECTION_NAME: &str = "Job Selection";
 
 /// `AssignmentSelectionRuleConfig`: a `PriorityRuleConfig` with no settings of its own.
 ///
 /// The rule it configures is not ported yet; the config exists so the runner can sort
 /// its rule items by priority.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct AssignmentSelectionRuleConfig;
+pub struct LaborStructureSelectionRuleConfig;
 
-impl RuleConfig for AssignmentSelectionRuleConfig {
+impl RuleConfig for LaborStructureSelectionRuleConfig {
     fn rule_class(&self) -> RuleClass {
-        RuleClass::AssignmentSelectionPpr
+        RuleClass::LaborStructureSelectionPpr
     }
     fn default_values(&self) -> RuleParams {
         priority_default_values()
@@ -988,9 +988,9 @@ mod tests {
     }
 
     #[test]
-    fn assignment_selection_config_has_only_a_priority() {
-        let c = AssignmentSelectionRuleConfig;
-        assert_eq!(c.rule_class(), RuleClass::AssignmentSelectionPpr);
+    fn labor_structure_selection_config_has_only_a_priority() {
+        let c = LaborStructureSelectionRuleConfig;
+        assert_eq!(c.rule_class(), RuleClass::LaborStructureSelectionPpr);
         assert_eq!(c.default_values().len(), 1);
         assert!(c.validate(&RuleParams::new()).is_empty());
         assert_eq!(c.priority(&rule_params! { "priority" => "2" }), Some(2));

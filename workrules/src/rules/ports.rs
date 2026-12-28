@@ -37,7 +37,7 @@
 
 use crate::common::enums::shift_type::ShiftType;
 use crate::entity::accrual_transaction::AccrualTransaction;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::earning_type::EarningType;
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::holiday::Holiday;
@@ -122,9 +122,9 @@ pub trait EarningTypePort {
 }
 
 /// Jobs by id. `AssignmentDAO`.
-pub trait AssignmentPort {
+pub trait LaborStructurePort {
     /// `findByID(int)`.
-    fn find_by_id(&self, id: i32) -> Option<Assignment>;
+    fn find_by_id(&self, id: i32) -> Option<LaborStructure>;
 }
 
 /// Reading and writing earnings. `EmployeeEarningDAO`.
@@ -286,7 +286,7 @@ pub struct NetAndOtHours {
 /// before the date, falling back up the parent-assignment chain when the job
 /// has none of its own; `Property.getMinWage()` reads it off the property's
 /// `State`, answering `0.0` when no state is set. Four entities —
-/// `AssignmentPayRate`, the assignment parent chain, `Property`, `State` —
+/// `AssignmentPayRate`, the labor structure parent chain, `Property`, `State` —
 /// none of which any ported rule touches for anything else, to resolve one
 /// scalar.
 ///
@@ -299,7 +299,7 @@ pub struct NetAndOtHours {
 pub trait MinWagePort {
     /// `Employee.getMinWage(Assignment, LocalDate)`.
     ///
-    /// `job_id` is `None` where Java passes a null assignment, which short
+    /// `job_id` is `None` where Java passes a null labor structure, which short
     /// circuits to the property's own figure.
     fn min_wage(&self, property_id: i32, job_id: Option<i32>, effective_date: LocalDate) -> f64;
 }
@@ -638,15 +638,15 @@ pub trait PostPunchResponseLogPort {
     ) -> Option<crate::entity::post_punch_response_log::PostPunchResponseLog>;
 }
 
-/// The record of which assignment an employee actually worked from a time on.
+/// The record of which labor structure an employee actually worked from a time on.
 /// `ActualAssignmentLogger.logActualAssignment(empId, assignmentId, user, effectiveOnDateTime, property)`.
-pub trait ActualAssignmentLogPort {
-    /// Log that `emp_id` (the clock's employee id) is working `assignment_id` from
+pub trait ActualLaborStructureLogPort {
+    /// Log that `emp_id` (the clock's employee id) is working `labor_structure_id` from
     /// `effective_on`, recorded by `user_id` at the property.
-    fn log_actual_assignment(
+    fn log_actual_labor_structure(
         &self,
         emp_id: &str,
-        assignment_id: i32,
+        labor_structure_id: i32,
         user_id: i32,
         effective_on: joda_rs::LocalDateTime,
         property_id: i32,

@@ -12,8 +12,8 @@
 
 use crate::common::enums::employee_avail_type::EmployeeAvailType;
 use crate::common::enums::employee_status_type::EmployeeStatusType;
-use crate::entity::assignment::Assignment;
-use crate::entity::employee_assignment::EmployeeAssignment;
+use crate::entity::labor_structure::LaborStructure;
+use crate::entity::employee_labor_structure::EmployeeLaborStructure;
 use crate::entity::employee_availability::EmployeeAvailability;
 use crate::entity::employee_certification::EmployeeCertification;
 use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -39,7 +39,7 @@ pub struct Employee {
     rule_sets: Vec<RuleSet>,
     availability: Vec<EmployeeAvailability>,
     certifications: Vec<EmployeeCertification>,
-    assignments: Vec<EmployeeAssignment>,
+    labor_structures: Vec<EmployeeLaborStructure>,
 }
 
 impl Employee {
@@ -64,7 +64,7 @@ impl Employee {
             rule_sets: Vec::new(),
             availability: Vec::new(),
             certifications: Vec::new(),
-            assignments: Vec::new(),
+            labor_structures: Vec::new(),
         }
     }
 
@@ -84,27 +84,27 @@ impl Employee {
             .collect()
     }
 
-    /// Attach the assignments the employee may work. `setAssignments()`.
+    /// Attach the labor structures the employee may work. `setAssignments()`.
     #[must_use]
-    pub fn with_assignments(mut self, assignments: Vec<EmployeeAssignment>) -> Self {
-        self.assignments = assignments;
+    pub fn with_labor_structures(mut self, labor_structures: Vec<EmployeeLaborStructure>) -> Self {
+        self.labor_structures = labor_structures;
         self
     }
 
-    /// The assignments under `job` (at any depth) that the employee may currently work,
-    /// in the order [`Assignment::assignments_and_sub_assignments`] gives them.
+    /// The labor structures under `job` (at any depth) that the employee may currently work,
+    /// in the order [`LaborStructure::labor_structures_and_sub_labor_structures`] gives them.
     /// `assignmentsEmployeeHasAccessTo(job)`.
-    pub fn assignments_employee_has_access_to(
+    pub fn labor_structures_employee_has_access_to(
         &self,
-        job: &Assignment,
-        assignments: &dyn crate::rules::ports::AssignmentPort,
-    ) -> Vec<Assignment> {
-        job.assignments_and_sub_assignments(assignments)
+        job: &LaborStructure,
+        labor_structures: &dyn crate::rules::ports::LaborStructurePort,
+    ) -> Vec<LaborStructure> {
+        job.labor_structures_and_sub_labor_structures(labor_structures)
             .into_iter()
             .filter(|a| {
-                self.assignments
+                self.labor_structures
                     .iter()
-                    .any(|e| e.is_active() && e.assignment_id() == a.id())
+                    .any(|e| e.is_active() && e.labor_structure_id() == a.id())
             })
             .collect()
     }

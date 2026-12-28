@@ -145,7 +145,7 @@ pub fn earning_rate_for_job(
 
 use crate::rules::dispatch::RuleRegistry;
 use crate::rules::ports::{
-    AssignmentPort, EarningTypePort as EarningTypes, EmployeeEarningPort as EmployeeEarnings,
+    LaborStructurePort, EarningTypePort as EarningTypes, EmployeeEarningPort as EmployeeEarnings,
     HolidayPort, PropertyPort,
 };
 use crate::rules::rule_class::RuleClass;
@@ -172,7 +172,7 @@ where
     E: EmployeeEarnings,
     M: MinWagePort,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
     P: PropertyPort,
 {
     no_daily: NoDailyEarningRule,
@@ -192,7 +192,7 @@ where
     E: EmployeeEarnings + Clone,
     M: MinWagePort + Clone,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
     P: PropertyPort,
 {
     /// Build every rule over the shared ports.
@@ -201,7 +201,7 @@ where
         earnings: E,
         min_wage: M,
         holidays: H,
-        assignments: A,
+        labor_structures: A,
         property: P,
     ) -> Self {
         Self {
@@ -211,7 +211,7 @@ where
                 earnings.clone(),
                 min_wage.clone(),
                 holidays,
-                assignments,
+                labor_structures,
             ),
             min_hours_worked: MinimumHoursWorkedDifferentialRule::new(
                 earning_types.clone(),
@@ -250,7 +250,7 @@ where
     E: EmployeeEarnings + 'static,
     M: MinWagePort + 'static,
     H: HolidayPort + 'static,
-    A: AssignmentPort + 'static,
+    A: LaborStructurePort + 'static,
     P: PropertyPort + 'static,
 {
     fn rule_type(&self) -> RuleType {
@@ -277,7 +277,7 @@ where
 mod registry_tests {
     use super::*;
     use crate::common::enums::uom::UOM;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::holiday::Holiday;
     use crate::rules::algorithm::dailyearning::fixtures::*;
     use joda_rs::LocalDate;
@@ -296,8 +296,8 @@ mod registry_tests {
         }
     }
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }

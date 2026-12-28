@@ -35,15 +35,15 @@ use crate::entity::punch_log::PunchLog;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
 use crate::rules::params::RuleParams;
-use crate::rules::ports::{AssignmentPort, CurrentPropertyIdPort};
+use crate::rules::ports::{LaborStructurePort, CurrentPropertyIdPort};
 use crate::rules::rule_config::RuleConfig;
 use joda_rs::LocalDate;
 
 const HTML_BREAK_TAG: &str = "<br>";
 
 /// `CertificationExpirationRuleImpl`.
-pub struct CertificationExpirationRule<A: AssignmentPort, P: CurrentPropertyIdPort> {
-    assignments: A,
+pub struct CertificationExpirationRule<A: LaborStructurePort, P: CurrentPropertyIdPort> {
+    labor_structures: A,
     current_property: P,
 }
 
@@ -58,11 +58,11 @@ pub fn expiring_message(certification_name: &str, end_date: LocalDate) -> String
     )
 }
 
-impl<A: AssignmentPort, P: CurrentPropertyIdPort> CertificationExpirationRule<A, P> {
+impl<A: LaborStructurePort, P: CurrentPropertyIdPort> CertificationExpirationRule<A, P> {
     /// Build the rule over the ports it reads.
-    pub fn new(assignments: A, current_property: P) -> Self {
+    pub fn new(labor_structures: A, current_property: P) -> Self {
         Self {
-            assignments,
+            labor_structures,
             current_property,
         }
     }
@@ -79,7 +79,7 @@ impl<A: AssignmentPort, P: CurrentPropertyIdPort> CertificationExpirationRule<A,
             .active_job_statuses_for_date(date)
             .iter()
             .any(|status| {
-                self.assignments
+                self.labor_structures
                     .find_by_id(status.job_id())
                     .is_some_and(|job| {
                         job.property_id() == property_id
@@ -120,7 +120,7 @@ impl<A: AssignmentPort, P: CurrentPropertyIdPort> CertificationExpirationRule<A,
     }
 }
 
-impl<A: AssignmentPort, P: CurrentPropertyIdPort> PostPunchRule
+impl<A: LaborStructurePort, P: CurrentPropertyIdPort> PostPunchRule
     for CertificationExpirationRule<A, P>
 {
     fn run_post_punch(
@@ -190,7 +190,7 @@ impl<A: AssignmentPort, P: CurrentPropertyIdPort> PostPunchRule
 mod tests {
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::time_card::TimeCardData;
     use crate::rule_params;
@@ -208,10 +208,10 @@ mod tests {
         certifications: Vec<i32>,
         property: i32,
     }
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             (id == JOB).then(|| {
-                Assignment::new(id, self.property, "job", "J", None)
+                LaborStructure::new(id, self.property, "job", "J", None)
                     .with_certification_ids(self.certifications.clone())
             })
         }

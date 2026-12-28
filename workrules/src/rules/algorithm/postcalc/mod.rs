@@ -44,7 +44,7 @@ use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
 use crate::rules::dispatch::RuleRegistry;
 use crate::rules::ports::{
-    AssignmentPort, CurrentDateTimePort, CurrentUserPort, EarningTypePort, EmployeeEarningPort,
+    LaborStructurePort, CurrentDateTimePort, CurrentUserPort, EarningTypePort, EmployeeEarningPort,
     MinWagePort, PropertyDataPort, PropertyPort,
 };
 use crate::rules::rule_class::RuleClass;
@@ -114,7 +114,7 @@ where
     T: EarningTypePort,
     E: EmployeeEarningPort,
     M: MinWagePort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
     P: PropertyPort,
     D: PropertyDataPort,
     C: CurrentDateTimePort,
@@ -136,7 +136,7 @@ where
     T: EarningTypePort + Clone,
     E: EmployeeEarningPort + Clone,
     M: MinWagePort + Clone,
-    A: AssignmentPort,
+    A: LaborStructurePort,
     P: PropertyPort + Clone,
     D: PropertyDataPort,
     C: CurrentDateTimePort,
@@ -148,7 +148,7 @@ where
         earning_types: T,
         earnings: E,
         min_wage: M,
-        assignments: A,
+        labor_structures: A,
         property: P,
         property_data: D,
         clock: C,
@@ -164,7 +164,7 @@ where
             contract_guarantee: contract_guarantee::ContractGuaranteePostCalcRule::new(
                 earning_types.clone(),
                 earnings.clone(),
-                assignments,
+                labor_structures,
             ),
             break_period_penalty: break_period_penalty::BreakPeriodPenaltyPostCalcRule::new(
                 earning_types.clone(),
@@ -196,7 +196,7 @@ where
     T: EarningTypePort + 'static,
     E: EmployeeEarningPort + 'static,
     M: MinWagePort + 'static,
-    A: AssignmentPort + 'static,
+    A: LaborStructurePort + 'static,
     P: PropertyPort + 'static,
     D: PropertyDataPort + 'static,
     C: CurrentDateTimePort + 'static,
@@ -227,7 +227,7 @@ where
 mod registry_tests {
     use super::*;
     use crate::common::enums::uom::UOM;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::rules::algorithm::dailyearning::fixtures::{
         FixedEarningType, FixedMinWage, SavedEarnings, earning_type,
     };
@@ -235,8 +235,8 @@ mod registry_tests {
     use joda_rs::{LocalDate, LocalDateTime};
 
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }

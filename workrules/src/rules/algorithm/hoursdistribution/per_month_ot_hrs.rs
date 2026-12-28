@@ -49,7 +49,7 @@
 //! [`EmployeeCalculationMode::Ta`](crate::common::enums::employee_calculation_mode::EmployeeCalculationMode::Ta);
 //! the card path reads earnings regardless of mode.
 //!
-//! # `homeDeptOnly` compares **parent** assignments
+//! # `homeDeptOnly` compares **parent** labor structures
 //!
 //! `shiftJob.getParentAssignment() == homeJob.getParentAssignment()` — Java
 //! reference equality on the entity, so two jobs under no parent at all compare
@@ -78,7 +78,7 @@ use crate::rules::algorithm::hoursdistribution::config::{
 use crate::rules::algorithm::hoursdistribution::{ContractHrsRule, HoursDistributionRule};
 use crate::rules::algorithm::utility::hours_distribution_factory::create_premium_distribution;
 use crate::rules::params::RuleParams;
-use crate::rules::ports::{AssignmentPort, EmployeeEarningPort, EmployeeShiftPort};
+use crate::rules::ports::{LaborStructurePort, EmployeeEarningPort, EmployeeShiftPort};
 use crate::rules::rule_config::RuleConfig;
 use date_range_rs::DateRange;
 use joda_rs::LocalDate;
@@ -86,7 +86,7 @@ use std::collections::HashMap;
 
 /// Overtime against a monthly contract. `PerMonthOTHrsRuleImpl`.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct PerMonthOTHrsRule<A: AssignmentPort, E: EmployeeEarningPort, S: EmployeeShiftPort> {
+pub struct PerMonthOTHrsRule<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> {
     jobs: A,
     earnings: E,
     shifts: S,
@@ -100,7 +100,7 @@ struct MonthlyAccumulator {
     ot: f64,
 }
 
-impl<A: AssignmentPort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMonthOTHrsRule<A, E, S> {
+impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMonthOTHrsRule<A, E, S> {
     /// Build the rule over the three lookups it needs.
     pub fn new(jobs: A, earnings: E, shifts: S) -> Self {
         Self {
@@ -126,7 +126,7 @@ impl<A: AssignmentPort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMonthOT
         let parent_of = |job_id: Option<i32>| {
             job_id
                 .and_then(|id| self.jobs.find_by_id(id))
-                .and_then(|job| job.parent_assignment_id())
+                .and_then(|job| job.parent_labor_structure_id())
         };
 
         parent_of(Some(shift_job_id)) == parent_of(home_job_id)
@@ -254,7 +254,7 @@ impl<A: AssignmentPort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMonthOT
     }
 }
 
-impl<A: AssignmentPort, E: EmployeeEarningPort, S: EmployeeShiftPort> ContractHrsRule
+impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> ContractHrsRule
     for PerMonthOTHrsRule<A, E, S>
 {
     fn contract_period(&self) -> PayPeriodType {
@@ -283,7 +283,7 @@ impl<A: AssignmentPort, E: EmployeeEarningPort, S: EmployeeShiftPort> ContractHr
     }
 }
 
-impl<A: AssignmentPort, E: EmployeeEarningPort, S: EmployeeShiftPort> HoursDistributionRule
+impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> HoursDistributionRule
     for PerMonthOTHrsRule<A, E, S>
 {
     fn execute(&self, time_card: &mut dyn TimeCard, work_week: &DateRange, rule_item: &RuleItem) {
@@ -418,7 +418,7 @@ mod tests {
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee_earning::EmployeeEarning;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_shift::EmployeeShift;
@@ -435,14 +435,14 @@ mod tests {
     pub(super) const OVERTIME: i32 = 2;
 
     /// Jobs by id — the home job has no parent, the secondary one sits under
-    /// assignment 45.
+    /// labor structure 45.
     pub(super) struct Jobs;
 
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             match id {
-                HOME_JOB => Some(Assignment::new(HOME_JOB, 1, "home", "H", None)),
-                SECONDARY_JOB => Some(Assignment::new(SECONDARY_JOB, 1, "sec", "S", Some(45))),
+                HOME_JOB => Some(LaborStructure::new(HOME_JOB, 1, "home", "H", None)),
+                SECONDARY_JOB => Some(LaborStructure::new(SECONDARY_JOB, 1, "sec", "S", Some(45))),
                 _ => None,
             }
         }
@@ -836,7 +836,7 @@ mod java_parity_tests {
     }
 
     #[test]
-    fn home_dept_only_excludes_hours_worked_under_another_parent_assignment() {
+    fn home_dept_only_excludes_hours_worked_under_another_parent_labor_structure() {
         let mut card = card(vec![
             shift(1, HOME_JOB, jan(2), vec![regular(jan(2), 10.0)]),
             shift(2, SECONDARY_JOB, jan(3), vec![regular(jan(3), 5.0)]),

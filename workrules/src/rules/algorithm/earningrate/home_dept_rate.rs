@@ -19,23 +19,23 @@ use crate::entity::time_card::TimeCard;
 use crate::rules::algorithm::earningrate::config::{HomeDeptRateRuleConfig, RATE_FACTOR};
 use crate::rules::algorithm::earningrate::{EarningRateRule, set_earning_rate};
 use crate::rules::params::RuleParams;
-use crate::rules::ports::{AssignmentPort, EarningTypePort, MinWagePort};
+use crate::rules::ports::{LaborStructurePort, EarningTypePort, MinWagePort};
 use crate::rules::rule_config::RuleConfig;
 use joda_rs::LocalDate;
 
 /// `HomeDeptRateRuleImpl`.
-pub struct HomeDeptRateRule<A: AssignmentPort, E: EarningTypePort, M: MinWagePort> {
-    assignments: A,
+pub struct HomeDeptRateRule<A: LaborStructurePort, E: EarningTypePort, M: MinWagePort> {
+    labor_structures: A,
     earning_types: E,
     min_wage: M,
 }
 
-impl<A: AssignmentPort, E: EarningTypePort, M: MinWagePort> HomeDeptRateRule<A, E, M> {
+impl<A: LaborStructurePort, E: EarningTypePort, M: MinWagePort> HomeDeptRateRule<A, E, M> {
     /// Build the rule over the ports its job, earning type and
     /// minimum-wage-floor lookups come from.
-    pub fn new(assignments: A, earning_types: E, min_wage: M) -> Self {
+    pub fn new(labor_structures: A, earning_types: E, min_wage: M) -> Self {
         Self {
-            assignments,
+            labor_structures,
             earning_types,
             min_wage,
         }
@@ -48,27 +48,27 @@ impl<A: AssignmentPort, E: EarningTypePort, M: MinWagePort> HomeDeptRateRule<A, 
         job_id: i32,
         employee: &crate::entity::employee::Employee,
     ) -> f64 {
-        let Some(job) = self.assignments.find_by_id(job_id) else {
+        let Some(job) = self.labor_structures.find_by_id(job_id) else {
             return 0.0;
         };
         let home_status = employee.home_employee_job_status(effective_date);
         let home_shares_department = home_status.is_some_and(|status| {
-            self.assignments
+            self.labor_structures
                 .find_by_id(status.job_id())
                 .is_some_and(|home_job| {
-                    home_job.parent_assignment_id() == job.parent_assignment_id()
+                    home_job.parent_labor_structure_id() == job.parent_labor_structure_id()
                 })
         });
 
         if let Some(home_status) = home_status.filter(|_| home_shares_department) {
             home_status.hourly_rate()
         } else {
-            job.effective_hourly_pay_rate(effective_date, &self.assignments)
+            job.effective_hourly_pay_rate(effective_date, &self.labor_structures)
         }
     }
 }
 
-impl<A: AssignmentPort, E: EarningTypePort, M: MinWagePort> EarningRateRule
+impl<A: LaborStructurePort, E: EarningTypePort, M: MinWagePort> EarningRateRule
     for HomeDeptRateRule<A, E, M>
 {
     fn execute(
@@ -117,8 +117,8 @@ mod tests {
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_pay_rate::AssignmentPayRate;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_pay_rate::LaborStructurePayRate;
     use crate::entity::earning_type::EarningType;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -126,9 +126,9 @@ mod tests {
     use crate::rule_params;
     use std::collections::HashMap;
 
-    struct Assignments(HashMap<i32, Assignment>);
-    impl AssignmentPort for Assignments {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    struct LaborStructures(HashMap<i32, LaborStructure>);
+    impl LaborStructurePort for LaborStructures {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             self.0.get(&id).cloned()
         }
     }
@@ -168,10 +168,10 @@ mod tests {
     #[test]
     fn the_home_job_rate_wins_when_it_shares_the_department() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let parent = Assignment::new(2, 1, "Department", "DEPT", None);
-        let job = Assignment::new(1, 1, "Front Desk", "FD", Some(2))
-            .with_pay_rates(vec![AssignmentPayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-        let assignments = Assignments(HashMap::from([(1, job), (2, parent)]));
+        let parent = LaborStructure::new(2, 1, "Department", "DEPT", None);
+        let job = LaborStructure::new(1, 1, "Front Desk", "FD", Some(2))
+            .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
+        let labor_structures = LaborStructures(HashMap::from([(1, job), (2, parent)]));
         let earning_types = EarningTypes(HashMap::from([(
             7,
             EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours),
@@ -181,7 +181,7 @@ mod tests {
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
-        let mut rule = HomeDeptRateRule::new(assignments, earning_types, FixedMinWage(0.0));
+        let mut rule = HomeDeptRateRule::new(labor_structures, earning_types, FixedMinWage(0.0));
 
         rule.execute(
             &dataset,
@@ -195,7 +195,7 @@ mod tests {
     #[test]
     fn piece_rate_reads_only_the_home_job_status() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let assignments = Assignments(HashMap::new());
+        let labor_structures = LaborStructures(HashMap::new());
         let earning_types = EarningTypes(HashMap::from([(
             7,
             EarningType::new(7, 1, "Piece", EarnType::Regular, UOM::Units),
@@ -210,7 +210,7 @@ mod tests {
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
-        let mut rule = HomeDeptRateRule::new(assignments, earning_types, FixedMinWage(0.0));
+        let mut rule = HomeDeptRateRule::new(labor_structures, earning_types, FixedMinWage(0.0));
 
         rule.execute(
             &dataset,

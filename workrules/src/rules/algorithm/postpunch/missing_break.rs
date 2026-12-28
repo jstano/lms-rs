@@ -73,7 +73,7 @@ use crate::common::enums::punch_source::PunchSource;
 use crate::common::enums::punch_type::PunchType;
 use crate::common::enums::shift_type::ShiftType;
 use crate::common::enums::uftc_punch_type::UFTCPunchType;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::employee::Employee;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::employee_shift_punch::EmployeeShiftPunch;
@@ -88,7 +88,7 @@ use crate::rules::algorithm::shiftearning::config::{
 };
 use crate::rules::params::RuleParams;
 use crate::rules::ports::{
-    AssignmentPort, PostPunchResponseLogPort, PropertyDataKey, PropertyDataPort, RawPunchLogPort,
+    LaborStructurePort, PostPunchResponseLogPort, PropertyDataKey, PropertyDataPort, RawPunchLogPort,
 };
 use crate::rules::rule_config::RuleConfig;
 use date_range_rs::datetimerange::date_time_range::DateTimeRange;
@@ -235,12 +235,12 @@ impl ShortOrLateBreakRequirement {
 /// `MissingBreakPostPunchRuleImpl`.
 pub struct MissingBreakPostPunchRule<
     R: RawPunchLogPort + Clone,
-    A: AssignmentPort,
+    A: LaborStructurePort,
     D: PropertyDataPort,
     L: PostPunchResponseLogPort,
 > {
     raw_punch_logs: R,
-    assignments: A,
+    labor_structures: A,
     property_data: D,
     response_logs: L,
     handler: PostPunchResponseHandler<MissingBreakResponseHandlerSpec, R>,
@@ -288,20 +288,20 @@ struct TempShift {
 
 impl<
     R: RawPunchLogPort + Clone,
-    A: AssignmentPort,
+    A: LaborStructurePort,
     D: PropertyDataPort,
     L: PostPunchResponseLogPort,
 > MissingBreakPostPunchRule<R, A, D, L>
 {
     /// Build the rule over the ports it reads.
-    pub fn new(raw_punch_logs: R, assignments: A, property_data: D, response_logs: L) -> Self {
+    pub fn new(raw_punch_logs: R, labor_structures: A, property_data: D, response_logs: L) -> Self {
         Self {
             handler: PostPunchResponseHandler::new(
                 MissingBreakResponseHandlerSpec,
                 raw_punch_logs.clone(),
             ),
             raw_punch_logs,
-            assignments,
+            labor_structures,
             property_data,
             response_logs,
         }
@@ -321,12 +321,12 @@ impl<
     }
 
     /// `getAssignment`: the job of the latest raw IN, else the home job that day.
-    fn assignment_from_raw_or_home(
+    fn labor_structure_from_raw_or_home(
         &self,
         employee: &Employee,
         punch_log: &PunchLog,
         earliest: LocalDateTime,
-    ) -> Option<Assignment> {
+    ) -> Option<LaborStructure> {
         let raw_in = self.raw_punch_logs.latest_of_type_within(
             employee.property_id(),
             employee.id(),
@@ -334,12 +334,12 @@ impl<
             earliest,
             punch_log.punch_date_time(),
         );
-        match raw_in.and_then(|raw| raw.assignment_id()) {
-            Some(id) => self.assignments.find_by_id(id),
+        match raw_in.and_then(|raw| raw.labor_structure_id()) {
+            Some(id) => self.labor_structures.find_by_id(id),
             // Divergence 150: Java dereferences a null home job here.
             None => employee
                 .home_employee_job_status(punch_log.punch_date_time().to_local_date())
-                .and_then(|home| self.assignments.find_by_id(home.job_id())),
+                .and_then(|home| self.labor_structures.find_by_id(home.job_id())),
         }
     }
 
@@ -509,7 +509,7 @@ impl<
         time_card: &dyn TimeCard,
         employee: &Employee,
         punch_log: &PunchLog,
-        job: &Assignment,
+        job: &LaborStructure,
         earliest: LocalDateTime,
         params: &RuleParams,
     ) -> Option<TempShift> {
@@ -652,9 +652,9 @@ impl<
             .punch_date_time()
             .minus_minutes((self.max_shift_ta(employee.property_id()) * 60.0) as i64);
         let job = self
-            .assignments
-            .find_by_id(punch_log.assignment_id())
-            .or_else(|| self.assignment_from_raw_or_home(employee, punch_log, earliest));
+            .labor_structures
+            .find_by_id(punch_log.labor_structure_id())
+            .or_else(|| self.labor_structure_from_raw_or_home(employee, punch_log, earliest));
         let Some(job) = job else {
             return Vec::new();
         };
@@ -716,7 +716,7 @@ impl<
 
 impl<
     R: RawPunchLogPort + Clone,
-    A: AssignmentPort,
+    A: LaborStructurePort,
     D: PropertyDataPort,
     L: PostPunchResponseLogPort,
 > PostPunchRule for MissingBreakPostPunchRule<R, A, D, L>
@@ -755,9 +755,9 @@ impl<
             return Vec::new();
         }
         let job = self
-            .assignments
-            .find_by_id(punch_log.assignment_id())
-            .or_else(|| self.assignment_from_raw_or_home(employee, punch_log, earliest));
+            .labor_structures
+            .find_by_id(punch_log.labor_structure_id())
+            .or_else(|| self.labor_structure_from_raw_or_home(employee, punch_log, earliest));
         let Some(job) = job else {
             return Vec::new();
         };
@@ -902,11 +902,11 @@ mod tests {
         }
     }
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             // The Groovy's mock answers its one job whatever id (0 included) is asked for.
             let _ = id;
-            Some(Assignment::new(JOB, PROPERTY, "job", "J", None))
+            Some(LaborStructure::new(JOB, PROPERTY, "job", "J", None))
         }
     }
     struct Data;
@@ -963,7 +963,7 @@ mod tests {
             .with_shifts(shifts)
     }
     fn log(kind: UFTCPunchType, time: LocalDateTime) -> PunchLog {
-        PunchLog::new(time, kind).with_assignment_id(JOB)
+        PunchLog::new(time, kind).with_labor_structure_id(JOB)
     }
     fn item(extra: &[(&str, &str)]) -> RuleItem {
         let mut params = RuleParams::new();

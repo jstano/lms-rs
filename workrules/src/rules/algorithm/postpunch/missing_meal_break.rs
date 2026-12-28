@@ -233,7 +233,7 @@ mod tests {
         .with_adj_hours(hours as f64)
     }
     fn log(kind: UFTCPunchType, hours: i64) -> PunchLog {
-        PunchLog::new(punch_in_time().plus_hours(hours), kind).with_assignment_id(JOB)
+        PunchLog::new(punch_in_time().plus_hours(hours), kind).with_labor_structure_id(JOB)
     }
     fn run(
         shifts: Vec<EmployeeShift>,

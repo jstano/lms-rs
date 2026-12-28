@@ -21,7 +21,7 @@ pub struct PunchLog {
     punch_date_time: LocalDateTime,
     punch_type: UFTCPunchType,
     emp_id: String,
-    assignment_id: i32,
+    labor_structure_id: i32,
     extra_data: Option<String>,
     offline: bool,
     offline_sent: Option<LocalDateTime>,
@@ -39,7 +39,7 @@ impl PunchLog {
             punch_date_time,
             punch_type,
             emp_id: String::new(),
-            assignment_id: 0,
+            labor_structure_id: 0,
             extra_data: None,
             offline: false,
             offline_sent: None,
@@ -60,8 +60,8 @@ impl PunchLog {
 
     /// Set the job punched into. `setAssignmentID()`.
     #[must_use]
-    pub fn with_assignment_id(mut self, assignment_id: i32) -> Self {
-        self.assignment_id = assignment_id;
+    pub fn with_labor_structure_id(mut self, labor_structure_id: i32) -> Self {
+        self.labor_structure_id = labor_structure_id;
         self
     }
 
@@ -71,8 +71,8 @@ impl PunchLog {
     }
 
     /// The job punched into; zero if the clock did not say. `getAssignmentID()`.
-    pub fn assignment_id(&self) -> i32 {
-        self.assignment_id
+    pub fn labor_structure_id(&self) -> i32 {
+        self.labor_structure_id
     }
 
     /// Set the clock's extra data. `setExtraData()`.

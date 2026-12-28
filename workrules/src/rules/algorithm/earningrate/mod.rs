@@ -31,7 +31,7 @@
 //! It also predicted `EmployeeShift.getEmployeeJobStatus()`-style caching
 //! surprises and new `Assignment`/`EmployeeJobStatus` surface across the
 //! board; in fact everything `regularrate` already proved out
-//! (`AssignmentPort`, `MinWagePort`, `Assignment::effective_hourly_pay_rate`,
+//! (`LaborStructurePort`, `MinWagePort`, `LaborStructure::effective_hourly_pay_rate`,
 //! `Employee::home_employee_job_status`/`employee_job_status`) covers every
 //! rule but the three named below. What genuinely needed adding, confirmed by
 //! reading each rule rather than guessing from the interface list:

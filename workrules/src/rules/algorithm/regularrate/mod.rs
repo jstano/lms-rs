@@ -39,8 +39,8 @@
 //! `net_hours`; it is not, and is already its own field
 //! ([`EmployeeShift::worked_hours`](crate::entity::employee_shift::EmployeeShift::worked_hours)).
 //!
-//! What genuinely needed adding: `EmployeeShift.reg_rate`, `AssignmentPayRate`
-//! plus `Assignment::effective_hourly_pay_rate`, and the `ShiftCategory` entity
+//! What genuinely needed adding: `EmployeeShift.reg_rate`, `LaborStructurePayRate`
+//! plus `LaborStructure::effective_hourly_pay_rate`, and the `ShiftCategory` entity
 //! plus `EmployeeShift.shift_category_id`.
 
 pub mod combination_jobs_reg_rate;

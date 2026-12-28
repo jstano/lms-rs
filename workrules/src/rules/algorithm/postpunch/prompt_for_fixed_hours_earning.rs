@@ -51,14 +51,14 @@ use crate::common::dates::duration_in_fractional_hours;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::enums::punch_type::PunchType;
 use crate::common::enums::uftc_punch_type::UFTCPunchType;
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::punch_log::PunchLog;
 use crate::entity::raw_punch_log::RawPunchLog;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
 use crate::rules::params::RuleParams;
 use crate::rules::ports::{
-    AssignmentPort, CurrentDateTimePort, DefaultLocalePort, PropertyDataKey, PropertyDataPort,
+    LaborStructurePort, CurrentDateTimePort, DefaultLocalePort, PropertyDataKey, PropertyDataPort,
     RawPunchLogPort,
 };
 use crate::rules::rule_config::RuleConfig;
@@ -72,13 +72,13 @@ const DEFAULT_CHECK_FOR_SHIFT_ERRORS: bool = true;
 
 /// `PromptForFixedHoursEarningRuleImpl`.
 pub struct PromptForFixedHoursEarningRule<
-    A: AssignmentPort,
+    A: LaborStructurePort,
     R: RawPunchLogPort,
     D: PropertyDataPort,
     C: CurrentDateTimePort,
     L: DefaultLocalePort,
 > {
-    assignments: A,
+    labor_structures: A,
     raw_punch_logs: R,
     property_data: D,
     clock: C,
@@ -86,7 +86,7 @@ pub struct PromptForFixedHoursEarningRule<
 }
 
 impl<
-    A: AssignmentPort,
+    A: LaborStructurePort,
     R: RawPunchLogPort,
     D: PropertyDataPort,
     C: CurrentDateTimePort,
@@ -94,9 +94,9 @@ impl<
 > PromptForFixedHoursEarningRule<A, R, D, C, L>
 {
     /// Build the rule over the ports it reads.
-    pub fn new(assignments: A, raw_punch_logs: R, property_data: D, clock: C, locale: L) -> Self {
+    pub fn new(labor_structures: A, raw_punch_logs: R, property_data: D, clock: C, locale: L) -> Self {
         Self {
-            assignments,
+            labor_structures,
             raw_punch_logs,
             property_data,
             clock,
@@ -234,7 +234,7 @@ impl<
             return false;
         };
         let date = punch_log.punch_date_time().to_local_date();
-        let mut job: Option<Assignment> = self.assignments.find_by_id(punch_log.assignment_id());
+        let mut job: Option<LaborStructure> = self.labor_structures.find_by_id(punch_log.labor_structure_id());
         if job.is_none()
             && find_matching_shift_for_punch(time_card, punch_log).is_none()
             && params.bool_at(CHECK_FOR_REJECTED_PUNCHES)
@@ -249,12 +249,12 @@ impl<
                 earliest,
                 punch_log.punch_date_time(),
             );
-            job = match rejected_in.and_then(|raw| raw.assignment_id()) {
-                Some(id) => self.assignments.find_by_id(id),
+            job = match rejected_in.and_then(|raw| raw.labor_structure_id()) {
+                Some(id) => self.labor_structures.find_by_id(id),
                 // Divergence 148: Java dereferences a null home job here.
                 None => employee
                     .home_employee_job_status(date)
-                    .and_then(|home| self.assignments.find_by_id(home.job_id())),
+                    .and_then(|home| self.labor_structures.find_by_id(home.job_id())),
             };
         }
         let Some(job) = job else {
@@ -296,10 +296,10 @@ impl<
             .unwrap_or(DEFAULT_CHECK_FOR_SHIFT_ERRORS);
         let shift = find_matching_shift_for_punch_checking(time_card, punch_log, check_for_errors);
         let punch_date = punch_log.punch_date_time().to_local_date();
-        let mut assignment_id = punch_log.assignment_id();
+        let mut labor_structure_id = punch_log.labor_structure_id();
         let mut earning_date = punch_date;
 
-        if assignment_id == 0 && params.bool_at(CHECK_FOR_REJECTED_PUNCHES) && shift.is_none() {
+        if labor_structure_id == 0 && params.bool_at(CHECK_FOR_REJECTED_PUNCHES) && shift.is_none() {
             let earliest = punch_log
                 .punch_date_time()
                 .minus_minutes((params.double_at(MAX_HOURS_WORKED_PROP) * 60.0) as i64);
@@ -310,12 +310,12 @@ impl<
                 earliest,
                 punch_log.punch_date_time(),
             );
-            assignment_id = match rejected_in.as_ref().and_then(|raw| raw.assignment_id()) {
-                Some(id) => self.assignments.find_by_id(id).map_or(id, |job| job.id()),
+            labor_structure_id = match rejected_in.as_ref().and_then(|raw| raw.labor_structure_id()) {
+                Some(id) => self.labor_structures.find_by_id(id).map_or(id, |job| job.id()),
                 None => employee
                     .home_employee_job_status(punch_date)
                     .map(|home| home.job_id())
-                    .ok_or(PostPunchError::AssignmentNotDetermined {
+                    .ok_or(PostPunchError::LaborStructureNotDetermined {
                         employee_id: employee.id(),
                         date: punch_date,
                     })?,
@@ -338,7 +338,7 @@ impl<
         }
         Ok(TimekeepingEarning {
             employee_id: employee.id(),
-            job_id: assignment_id,
+            job_id: labor_structure_id,
             earning_type_id: params.int_at(EARNING_TO_BE_ASSIGNED),
             earning_date,
             pay_date: earning_date,
@@ -353,7 +353,7 @@ impl<
 }
 
 impl<
-    A: AssignmentPort,
+    A: LaborStructurePort,
     R: RawPunchLogPort,
     D: PropertyDataPort,
     C: CurrentDateTimePort,
@@ -464,10 +464,10 @@ mod tests {
 
     // ---- ports ----
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             (id == JOB || id == 8 || id == 55)
-                .then(|| Assignment::new(id, PROPERTY, "job", "J", None))
+                .then(|| LaborStructure::new(id, PROPERTY, "job", "J", None))
         }
     }
     #[derive(Clone, Default)]
@@ -588,7 +588,7 @@ mod tests {
         .with_net_hours(hours)
     }
     fn log(kind: UFTCPunchType) -> PunchLog {
-        PunchLog::new(now(), kind).with_assignment_id(JOB)
+        PunchLog::new(now(), kind).with_labor_structure_id(JOB)
     }
     fn card(emp: Employee, shifts: Vec<EmployeeShift>) -> TimeCardData {
         TimeCardData::new().with_employee(emp).with_shifts(shifts)
@@ -761,7 +761,7 @@ mod tests {
             EmployeeStatusType::Active,
         )]);
         let c = card(active, vec![matching]);
-        let punch = PunchLog::new(t, UFTCPunchType::Out).with_assignment_id(JOB);
+        let punch = PunchLog::new(t, UFTCPunchType::Out).with_labor_structure_id(JOB);
         let run = |max: &str| {
             rule("en", Raw::default(), Data::new()).run_post_punch(
                 &c,
@@ -779,7 +779,7 @@ mod tests {
 
     #[test]
     fn empty_when_hours_from_rejected_punches_are_not_below_the_max() {
-        let punch = PunchLog::new(now(), UFTCPunchType::Out).with_assignment_id(JOB);
+        let punch = PunchLog::new(now(), UFTCPunchType::Out).with_labor_structure_id(JOB);
         let raw = Raw {
             rejected_in: Some(RawPunchLog::new(now().minus_hours(11), PunchType::In, None)),
             ..Raw::default()
@@ -849,7 +849,7 @@ mod tests {
         answer: PostPunchResponse,
     ) -> RequestForPostPunchResponse {
         RequestForPostPunchResponse::new(
-            PunchLog::new(at, kind).with_assignment_id(8),
+            PunchLog::new(at, kind).with_labor_structure_id(8),
             19,
             vec![],
             "",

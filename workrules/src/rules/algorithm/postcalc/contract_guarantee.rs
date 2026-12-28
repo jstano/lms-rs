@@ -11,7 +11,7 @@
 //! 1. Start with the hours of the period's earnings whose type is in
 //!    `earningTypes`.
 //! 2. Take the period's shifts without errors, ordered by start time. A shift in
-//!    the **home department** (parent assignment of the home job on the shift's
+//!    the **home department** (parent labor structure of the home job on the shift's
 //!    date) adds its net hours straight away; the others are set aside.
 //! 3. Walk the set-aside shifts in order. If the shift's rate (the job's effective
 //!    rate with `defaultRate`, else the employee's own status rate for it) is below
@@ -35,7 +35,7 @@ use crate::entity::time_card::TimeCard;
 use crate::rules::algorithm::dailyearning::config::EARNING;
 use crate::rules::algorithm::shiftearning::config::{DEFAULT_RATE, EARNING_TYPES};
 use crate::rules::algorithm::shiftearning::contract_guarantee::employee_contract_hours;
-use crate::rules::ports::{AssignmentPort, EarningTypePort, EmployeeEarningPort};
+use crate::rules::ports::{LaborStructurePort, EarningTypePort, EmployeeEarningPort};
 use crate::rules::rule_config::RuleConfig;
 use date_range_rs::DateRange;
 use std::cell::RefCell;
@@ -44,29 +44,29 @@ use std::cell::RefCell;
 pub struct ContractGuaranteePostCalcRule<
     T: EarningTypePort,
     E: EmployeeEarningPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
 > {
     earning_types: T,
     earnings: RefCell<E>,
-    assignments: A,
+    labor_structures: A,
 }
 
-impl<T: EarningTypePort, E: EmployeeEarningPort, A: AssignmentPort>
+impl<T: EarningTypePort, E: EmployeeEarningPort, A: LaborStructurePort>
     ContractGuaranteePostCalcRule<T, E, A>
 {
     /// Build the rule over the ports it reads and writes through.
-    pub fn new(earning_types: T, earnings: E, assignments: A) -> Self {
+    pub fn new(earning_types: T, earnings: E, labor_structures: A) -> Self {
         Self {
             earning_types,
             earnings: RefCell::new(earnings),
-            assignments,
+            labor_structures,
         }
     }
 
     fn parent_of(&self, job_id: i32) -> Option<i32> {
-        self.assignments
+        self.labor_structures
             .find_by_id(job_id)
-            .and_then(|job| job.parent_assignment_id())
+            .and_then(|job| job.parent_labor_structure_id())
     }
 }
 
@@ -78,7 +78,7 @@ struct Group {
     hours: f64,
 }
 
-impl<T: EarningTypePort, E: EmployeeEarningPort, A: AssignmentPort> PostCalcRule
+impl<T: EarningTypePort, E: EmployeeEarningPort, A: LaborStructurePort> PostCalcRule
     for ContractGuaranteePostCalcRule<T, E, A>
 {
     fn execute_pay_period(
@@ -134,8 +134,8 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, A: AssignmentPort> PostCalcRule
             };
             let home_rate = home.hourly_rate();
             let secondary_rate = if use_default_rate {
-                match self.assignments.find_by_id(shift.job_id()) {
-                    Some(job) => job.effective_hourly_pay_rate(date, &self.assignments),
+                match self.labor_structures.find_by_id(shift.job_id()) {
+                    Some(job) => job.effective_hourly_pay_rate(date, &self.labor_structures),
                     None => continue,
                 }
             } else {
@@ -208,8 +208,8 @@ mod tests {
     use crate::common::enums::schedule_mode::ScheduleMode;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_pay_rate::AssignmentPayRate;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_pay_rate::LaborStructurePayRate;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_shift::EmployeeShift;
@@ -228,8 +228,8 @@ mod tests {
     const THIRD_JOB: i32 = 4;
 
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             let (parent, rate) = match id {
                 HOME_JOB | SAME_DEPT_JOB => (Some(100), 20.0),
                 OTHER_JOB => (Some(200), 12.0),
@@ -237,8 +237,8 @@ mod tests {
                 _ => return None,
             };
             Some(
-                Assignment::new(id, 1, "job", "J", parent).with_pay_rates(vec![
-                    AssignmentPayRate::new(LocalDate::of(2000, 1, 1), rate),
+                LaborStructure::new(id, 1, "job", "J", parent).with_pay_rates(vec![
+                    LaborStructurePayRate::new(LocalDate::of(2000, 1, 1), rate),
                 ]),
             )
         }

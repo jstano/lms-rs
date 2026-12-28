@@ -7,7 +7,7 @@
 //! `engine/model/` read are here; see `entity` module docs and `DATA_MODEL.md` §3.
 //!
 //! `new` takes the fields every caller needs; the rest are optional builder methods
-//! (`with_*`, following `workrules::entity::assignment::Assignment::with_pay_rates`) so adding
+//! (`with_*`, following `workrules::entity::labor_structure::LaborStructure::with_pay_rates`) so adding
 //! another narrow slice later doesn't grow an already-long positional constructor.
 
 use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;

@@ -70,7 +70,7 @@ use crate::rules::algorithm::dailyearning::{
 };
 use crate::rules::params::RuleParams;
 use crate::rules::ports::{
-    AssignmentPort, EarningTypePort, EmployeeEarningPort, HolidayPort, MinWagePort,
+    LaborStructurePort, EarningTypePort, EmployeeEarningPort, HolidayPort, MinWagePort,
 };
 use crate::rules::rule_config::RuleConfig;
 use joda_rs::LocalDate;
@@ -83,28 +83,28 @@ pub struct HolidayDifferentialRule<
     E: EmployeeEarningPort,
     M: MinWagePort,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
 > {
     earning_types: T,
     earnings: RefCell<E>,
     min_wage: M,
     holidays: H,
-    assignments: A,
+    labor_structures: A,
     /// `holidayMap`: holidays by property id, filled on first use.
     holiday_cache: RefCell<HashMap<i32, Vec<Holiday>>>,
 }
 
-impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: AssignmentPort>
+impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: LaborStructurePort>
     HolidayDifferentialRule<T, E, M, H, A>
 {
     /// Build the rule over the ports it reads and writes through.
-    pub fn new(earning_types: T, earnings: E, min_wage: M, holidays: H, assignments: A) -> Self {
+    pub fn new(earning_types: T, earnings: E, min_wage: M, holidays: H, labor_structures: A) -> Self {
         Self {
             earning_types,
             earnings: RefCell::new(earnings),
             min_wage,
             holidays,
-            assignments,
+            labor_structures,
             holiday_cache: RefCell::new(HashMap::new()),
         }
     }
@@ -112,7 +112,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
     /// The home job's property's holiday on `date`, if any (`getHoliday`).
     fn holiday_on(&self, employee: &Employee, date: LocalDate) -> Option<Holiday> {
         let home = employee.home_employee_job_status(date)?;
-        let property_id = self.assignments.find_by_id(home.job_id())?.property_id();
+        let property_id = self.labor_structures.find_by_id(home.job_id())?.property_id();
         let mut cache = self.holiday_cache.borrow_mut();
         let holidays = cache
             .entry(property_id)
@@ -261,7 +261,7 @@ fn cap_hours_at_maximum(daily_total: f64, max_hours_paid: f64, hours_to_add: f64
     }
 }
 
-impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: AssignmentPort>
+impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: LaborStructurePort>
     DailyEarningRule for HolidayDifferentialRule<T, E, M, H, A>
 {
     fn execute(&self, time_card: &mut dyn TimeCard, date: LocalDate, rule_item: &RuleItem) {
@@ -364,7 +364,7 @@ mod tests {
     use crate::common::enums::punch_type::PunchType;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_shift_punch::EmployeeShiftPunch;
     use crate::entity::employee_status::EmployeeStatus;
@@ -387,14 +387,14 @@ mod tests {
     const OTHER_JOB: i32 = 14;
 
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             let property = match id {
                 JOB_NO_HOLIDAYS => 2,
                 JOB_WRONG_DATE => 3,
                 _ => 1,
             };
-            Some(Assignment::new(id, property, "job", "J", None))
+            Some(LaborStructure::new(id, property, "job", "J", None))
         }
     }
 

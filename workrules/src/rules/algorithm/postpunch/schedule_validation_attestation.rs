@@ -527,7 +527,7 @@ mod tests {
         )
     }
     fn log(kind: UFTCPunchType, time: LocalDateTime) -> PunchLog {
-        PunchLog::new(time, kind).with_assignment_id(2)
+        PunchLog::new(time, kind).with_labor_structure_id(2)
     }
     fn run(card: &TimeCardData, punch_log: &PunchLog, extra: &[(&str, &str)]) -> usize {
         rule().run_post_punch(card, punch_log, &item(extra)).len()
@@ -739,7 +739,7 @@ mod tests {
             (PRE_PUNCH_LIMIT, "2.0"),
             (POST_PUNCH_LIMIT, "2.0"),
         ];
-        let punch_log = PunchLog::new(t, UFTCPunchType::Out).with_assignment_id(5);
+        let punch_log = PunchLog::new(t, UFTCPunchType::Out).with_labor_structure_id(5);
         assert_eq!(run(&card, &punch_log, &params), 0);
     }
 
@@ -767,7 +767,7 @@ mod tests {
             .with_schedules(vec![sched])
     }
     fn timed_out() -> PunchLog {
-        PunchLog::new(day(14, 30), UFTCPunchType::Out).with_assignment_id(12)
+        PunchLog::new(day(14, 30), UFTCPunchType::Out).with_labor_structure_id(12)
     }
 
     #[test]
@@ -841,7 +841,7 @@ mod tests {
                 vec![punch(1, shift_kind, t)],
             );
             let card = TimeCardData::new().with_shifts(vec![s]);
-            let punch_log = PunchLog::new(t, kind).with_assignment_id(5);
+            let punch_log = PunchLog::new(t, kind).with_labor_structure_id(5);
             for (flag, expected) in [("false", 0), ("true", 1)] {
                 let params = [
                     (NOT_SCHEDULED_ENABLED, flag),
@@ -899,7 +899,7 @@ mod tests {
             vec![punch(1, PunchType::In, t)],
         );
         let card = TimeCardData::new().with_shifts(vec![s]);
-        let punch_log = PunchLog::new(t, UFTCPunchType::In).with_assignment_id(5);
+        let punch_log = PunchLog::new(t, UFTCPunchType::In).with_labor_structure_id(5);
         let r = rule().run_post_punch(
             &card,
             &punch_log,

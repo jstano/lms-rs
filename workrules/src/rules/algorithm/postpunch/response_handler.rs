@@ -128,7 +128,7 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
             .employee()
             .ok_or(PostPunchError::NoResponseSelected)?;
         let earning_date = self.earning_date(time_card, punch_log, params);
-        let job_id = self.assignment_id(time_card, punch_log, earning_date, params)?;
+        let job_id = self.labor_structure_id(time_card, punch_log, earning_date, params)?;
         Ok(TimekeepingEarning {
             employee_id: employee.id(),
             job_id,
@@ -196,21 +196,21 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
     }
 
     /// `determineAssignmentID`.
-    fn assignment_id(
+    fn labor_structure_id(
         &self,
         time_card: &dyn TimeCard,
         punch_log: &PunchLog,
         earning_date: LocalDate,
         params: &RuleParams,
     ) -> Result<i32, PostPunchError> {
-        if punch_log.assignment_id() != 0 {
-            return Ok(punch_log.assignment_id());
+        if punch_log.labor_structure_id() != 0 {
+            return Ok(punch_log.labor_structure_id());
         }
         let from_rejected = if self.check_is_on(params) {
             self.spec
                 .max_hours_worked_prop()
                 .and_then(|prop| self.latest_rejected_in(time_card, punch_log, params, prop))
-                .and_then(|raw| raw.assignment_id())
+                .and_then(|raw| raw.labor_structure_id())
         } else {
             None
         };
@@ -223,7 +223,7 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
         employee
             .home_employee_job_status(earning_date)
             .map(|home| home.job_id())
-            .ok_or(PostPunchError::AssignmentNotDetermined {
+            .ok_or(PostPunchError::LaborStructureNotDetermined {
                 employee_id: employee.id(),
                 date: earning_date,
             })
@@ -337,7 +337,7 @@ mod tests {
         answer: PostPunchResponse,
     ) -> RequestForPostPunchResponse {
         RequestForPostPunchResponse::new(
-            PunchLog::new(now(), kind).with_assignment_id(job),
+            PunchLog::new(now(), kind).with_labor_structure_id(job),
             15,
             vec![],
             "",
@@ -474,7 +474,7 @@ mod tests {
                 &item(&[]),
                 "s"
             ),
-            Err(PostPunchError::AssignmentNotDetermined {
+            Err(PostPunchError::LaborStructureNotDetermined {
                 employee_id: 15,
                 date: now().to_local_date()
             })

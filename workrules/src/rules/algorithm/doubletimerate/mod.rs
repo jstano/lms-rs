@@ -6,7 +6,7 @@
 //! The smallest of the four rate families — see "Scoping — the rate families"
 //! in `PARITY_AUDIT.md`. Ported second, after [`regularrate`](crate::rules::algorithm::regularrate),
 //! per the recommended order: it reuses every port `regularrate` already
-//! needed (`AssignmentPort`, `MinWagePort`) plus `PropertyPort` and
+//! needed (`LaborStructurePort`, `MinWagePort`) plus `PropertyPort` and
 //! `TimeCard::flsa_data_map`, and adds nothing new to the entity graph.
 //!
 //! `DoubleTimeRateRuleImpl` itself is an empty abstract class in Java

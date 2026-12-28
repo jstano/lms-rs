@@ -21,7 +21,7 @@
 //! Java resolves `ruleUtils.getRuleSet(shift.getEmployee(), shift.getJob(),
 //! shift.getShiftDate(), REGULAR_HOURS_DISTRIBUTION)` **per shift** — a
 //! different employee, job or date can select a different rule set. This
-//! crate's `EmployeeShift` does not carry its employee or job assignment (the
+//! crate's `EmployeeShift` does not carry its employee or job labor structure (the
 //! entity graph is one-way, same reasoning as [`PropertyPort`]), so a fresh
 //! per-shift resolution is not reachable from here. [`run_rules`] instead
 //! takes one already-resolved rule set for the whole run — faithful to every

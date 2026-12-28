@@ -26,7 +26,7 @@
 //!
 //! Both are ported, and the difference is preserved.
 
-use crate::entity::assignment::Assignment;
+use crate::entity::labor_structure::LaborStructure;
 use crate::entity::employee::Employee;
 use crate::entity::property::Property;
 use crate::entity::rule_set::{RuleSet, RuleSetSource, SourcedRuleSet};
@@ -83,7 +83,7 @@ impl EmployeeSetProvider for NoEmployeeSets {
 /// unspecified behaviour either way.
 pub fn resolve_rule_set<'a>(
     employee: &'a Employee,
-    job: &Assignment,
+    job: &LaborStructure,
     property: &'a Property,
     date: LocalDate,
     rule_type: RuleType,
@@ -120,7 +120,7 @@ pub fn resolve_rule_set<'a>(
 /// always yield at most one.
 pub fn resolve_sourced_rule_sets(
     employee: &Employee,
-    job: &Assignment,
+    job: &LaborStructure,
     property: &Property,
     date: LocalDate,
     rule_type: RuleType,
@@ -206,8 +206,8 @@ mod tests {
         LocalDate::of(2010, 1, 4)
     }
 
-    fn job() -> Assignment {
-        Assignment::new(200, 11, "Front Desk", "FD", None)
+    fn job() -> LaborStructure {
+        LaborStructure::new(200, 11, "Front Desk", "FD", None)
     }
 
     fn employee(rule_sets: Vec<RuleSet>) -> Employee {

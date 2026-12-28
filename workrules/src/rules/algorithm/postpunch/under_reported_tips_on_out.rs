@@ -32,27 +32,27 @@ use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::punch_log::PunchLog;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
-use crate::rules::ports::{AssignmentPort, DefaultLocalePort, EarningTypePort};
+use crate::rules::ports::{LaborStructurePort, DefaultLocalePort, EarningTypePort};
 use crate::rules::rule_config::RuleConfig;
 
 const RESPONSES: [PostPunchResponse; 2] =
     [PostPunchResponse::Accept, PostPunchResponse::AddMoreTips];
 
 /// `UnderReportedTipsOnOutRuleImpl`.
-pub struct UnderReportedTipsOnOutRule<T: EarningTypePort, A: AssignmentPort, L: DefaultLocalePort> {
+pub struct UnderReportedTipsOnOutRule<T: EarningTypePort, A: LaborStructurePort, L: DefaultLocalePort> {
     earning_types: T,
-    assignments: A,
+    labor_structures: A,
     locale: L,
 }
 
-impl<T: EarningTypePort, A: AssignmentPort, L: DefaultLocalePort>
+impl<T: EarningTypePort, A: LaborStructurePort, L: DefaultLocalePort>
     UnderReportedTipsOnOutRule<T, A, L>
 {
     /// Build the rule over the ports it reads.
-    pub fn new(earning_types: T, assignments: A, locale: L) -> Self {
+    pub fn new(earning_types: T, labor_structures: A, locale: L) -> Self {
         Self {
             earning_types,
-            assignments,
+            labor_structures,
             locale,
         }
     }
@@ -82,14 +82,14 @@ impl<T: EarningTypePort, A: AssignmentPort, L: DefaultLocalePort>
             round_currency(total_tips / net_hours)
         };
         let effective = self
-            .assignments
+            .labor_structures
             .find_by_id(job)
-            .map_or(0.0, |j| j.effective_tip_rate(date, &self.assignments));
+            .map_or(0.0, |j| j.effective_tip_rate(date, &self.labor_structures));
         computed < effective
     }
 }
 
-impl<T: EarningTypePort, A: AssignmentPort, L: DefaultLocalePort> PostPunchRule
+impl<T: EarningTypePort, A: LaborStructurePort, L: DefaultLocalePort> PostPunchRule
     for UnderReportedTipsOnOutRule<T, A, L>
 {
     fn run_post_punch(
@@ -152,8 +152,8 @@ mod tests {
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
     use crate::common::enums::uom::UOM;
-    use crate::entity::assignment::Assignment;
-    use crate::entity::assignment_pay_rate::AssignmentPayRate;
+    use crate::entity::labor_structure::LaborStructure;
+    use crate::entity::labor_structure_pay_rate::LaborStructurePayRate;
     use crate::entity::earning_type::EarningType;
     use crate::entity::employee_earning::EmployeeEarning;
     use crate::entity::employee_shift_punch::EmployeeShiftPunch;
@@ -168,12 +168,12 @@ mod tests {
     const NOT_TIP_TYPE: i32 = 2;
 
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             let tip_rate = if id == JOB { 7.0 } else { 0.0 };
             Some(
-                Assignment::new(id, 1, "job", "J", None).with_pay_rates(vec![
-                    AssignmentPayRate::new(LocalDate::of(2000, 1, 1), 10.0).with_tip_rate(tip_rate),
+                LaborStructure::new(id, 1, "job", "J", None).with_pay_rates(vec![
+                    LaborStructurePayRate::new(LocalDate::of(2000, 1, 1), 10.0).with_tip_rate(tip_rate),
                 ]),
             )
         }
@@ -277,7 +277,7 @@ mod tests {
         let card = TimeCardData::new()
             .with_shifts(shifts)
             .with_earnings(earnings);
-        let punch = PunchLog::new(now(), kind).with_assignment_id(JOB);
+        let punch = PunchLog::new(now(), kind).with_labor_structure_id(JOB);
         let item = RuleItem::new(
             19,
             1,
@@ -414,7 +414,7 @@ mod tests {
                     assert_eq!(r.rule_item_id(), 19, "{scenario}");
                     assert_eq!(
                         r.punch_log(),
-                        &PunchLog::new(now(), kind).with_assignment_id(JOB),
+                        &PunchLog::new(now(), kind).with_labor_structure_id(JOB),
                         "{scenario}"
                     );
                     assert_eq!(r.message(), message, "{scenario}");
@@ -472,7 +472,7 @@ mod tests {
     #[test]
     fn a_job_with_no_tip_rate_never_prompts() {
         let shift = shift(1, OTHER_JOB, today(), now(), false);
-        let punch = PunchLog::new(now(), UFTCPunchType::Out).with_assignment_id(OTHER_JOB);
+        let punch = PunchLog::new(now(), UFTCPunchType::Out).with_labor_structure_id(OTHER_JOB);
         let card = TimeCardData::new().with_shifts(vec![shift]);
         let item = RuleItem::new(
             1,
@@ -488,7 +488,7 @@ mod tests {
     #[test]
     fn with_no_configured_messages_the_default_message_is_empty() {
         let card = TimeCardData::new().with_shifts(vec![valid_shift()]);
-        let punch = PunchLog::new(now(), UFTCPunchType::Out).with_assignment_id(JOB);
+        let punch = PunchLog::new(now(), UFTCPunchType::Out).with_labor_structure_id(JOB);
         let item = RuleItem::new(
             1,
             1,
@@ -504,7 +504,7 @@ mod tests {
     #[test]
     fn an_unparseable_message_map_falls_back_to_the_default_message() {
         let card = TimeCardData::new().with_shifts(vec![valid_shift()]);
-        let punch = PunchLog::new(now(), UFTCPunchType::Out).with_assignment_id(JOB);
+        let punch = PunchLog::new(now(), UFTCPunchType::Out).with_labor_structure_id(JOB);
         let item = RuleItem::new(
             1,
             1,

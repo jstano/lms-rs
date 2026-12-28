@@ -12,48 +12,48 @@
 //! Java holds `parentAssignment` as a live reference and walks it with plain
 //! field access. This crate's entity graph is one-way (see `entity`), so a
 //! rule that needs the parent *object* — not just its id — resolves it through
-//! [`AssignmentPort`](crate::rules::ports::AssignmentPort), the same port
-//! [`effective_hourly_pay_rate`](Assignment::effective_hourly_pay_rate) uses to
+//! [`LaborStructurePort`](crate::rules::ports::LaborStructurePort), the same port
+//! [`effective_hourly_pay_rate`](LaborStructure::effective_hourly_pay_rate) uses to
 //! walk the chain itself.
 
-use crate::entity::assignment_pay_rate::AssignmentPayRate;
-use crate::rules::ports::AssignmentPort;
+use crate::entity::labor_structure_pay_rate::LaborStructurePayRate;
+use crate::rules::ports::LaborStructurePort;
 use joda_rs::LocalDate;
 
 /// A job. `Assignment`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Assignment {
+pub struct LaborStructure {
     id: i32,
     property_id: i32,
     name: String,
     code: String,
-    parent_assignment_id: Option<i32>,
-    pay_rates: Vec<AssignmentPayRate>,
+    parent_labor_structure_id: Option<i32>,
+    pay_rates: Vec<LaborStructurePayRate>,
     certification_ids: Vec<i32>,
     abbrev: String,
-    job_level: bool,
+    is_job: bool,
     child_ids: Vec<i32>,
 }
 
-impl Assignment {
+impl LaborStructure {
     /// Build a job.
     pub fn new(
         id: i32,
         property_id: i32,
         name: impl Into<String>,
         code: impl Into<String>,
-        parent_assignment_id: Option<i32>,
+        parent_labor_structure_id: Option<i32>,
     ) -> Self {
         Self {
             id,
             property_id,
             name: name.into(),
             code: code.into(),
-            parent_assignment_id,
+            parent_labor_structure_id,
             pay_rates: Vec::new(),
             certification_ids: Vec::new(),
             abbrev: String::new(),
-            job_level: false,
+            is_job: false,
             child_ids: Vec::new(),
         }
     }
@@ -69,12 +69,12 @@ impl Assignment {
     /// (`getLevel().isJob()`): the level at which the department above it stops
     /// being part of a name shown to an employee.
     #[must_use]
-    pub fn with_job_level(mut self, job_level: bool) -> Self {
-        self.job_level = job_level;
+    pub fn with_is_job(mut self, is_job: bool) -> Self {
+        self.is_job = is_job;
         self
     }
 
-    /// Set the ids of the assignments directly under this one. `getAssignments()`.
+    /// Set the ids of the labor structures directly under this one. `getAssignments()`.
     #[must_use]
     pub fn with_child_ids(mut self, child_ids: Vec<i32>) -> Self {
         self.child_ids = child_ids;
@@ -83,10 +83,10 @@ impl Assignment {
 
     /// `isJob()`.
     pub fn is_job(&self) -> bool {
-        self.job_level
+        self.is_job
     }
 
-    /// The ids of the assignments directly under this one. `getAssignments()`.
+    /// The ids of the labor structures directly under this one. `getAssignments()`.
     pub fn child_ids(&self) -> &[i32] {
         &self.child_ids
     }
@@ -99,41 +99,41 @@ impl Assignment {
         }
     }
 
-    /// Every assignment under this one, in Java's order: all the direct children first,
+    /// Every labor structure under this one, in Java's order: all the direct children first,
     /// then, child by child, that child's own descendants the same way.
     /// `getAssignmentsAndSubAssignments()`.
-    pub fn assignments_and_sub_assignments(
+    pub fn labor_structures_and_sub_labor_structures(
         &self,
-        assignments: &dyn AssignmentPort,
-    ) -> Vec<Assignment> {
-        fn below(of: &Assignment, assignments: &dyn AssignmentPort) -> Vec<Assignment> {
-            let children: Vec<Assignment> = of
+        labor_structures: &dyn LaborStructurePort,
+    ) -> Vec<LaborStructure> {
+        fn below(of: &LaborStructure, labor_structures: &dyn LaborStructurePort) -> Vec<LaborStructure> {
+            let children: Vec<LaborStructure> = of
                 .child_ids
                 .iter()
-                .filter_map(|id| assignments.find_by_id(*id))
+                .filter_map(|id| labor_structures.find_by_id(*id))
                 .collect();
             let mut all = children.clone();
             for child in &children {
-                all.extend(below(child, assignments));
+                all.extend(below(child, labor_structures));
             }
             all
         }
-        below(self, assignments)
+        below(self, labor_structures)
     }
 
-    /// The name with the path **up to the job** level, using each assignment's abbreviation
-    /// when it has one: `job\assignment\sub`. Stops at a job-level assignment or a root.
+    /// The name with the path **up to the job** level, using each labor structure's abbreviation
+    /// when it has one: `job\assignment\sub`. Stops at a job-level labor structure or a root.
     /// `getFullNameFromJob()`.
-    pub fn full_name_from_job(&self, assignments: &dyn AssignmentPort) -> String {
+    pub fn full_name_from_job(&self, labor_structures: &dyn LaborStructurePort) -> String {
         let name = self.name_or_abbreviation().to_string();
-        let parent = if self.job_level {
+        let parent = if self.is_job {
             None
         } else {
-            self.parent_assignment_id
-                .and_then(|id| assignments.find_by_id(id))
+            self.parent_labor_structure_id
+                .and_then(|id| labor_structures.find_by_id(id))
         };
         match parent {
-            Some(parent) => format!("{}\\{name}", parent.full_name_from_job(assignments)),
+            Some(parent) => format!("{}\\{name}", parent.full_name_from_job(labor_structures)),
             None => name,
         }
     }
@@ -153,7 +153,7 @@ impl Assignment {
 
     /// Attach the job's own dated pay rates. `setAssignmentPayRates()`.
     #[must_use]
-    pub fn with_pay_rates(mut self, pay_rates: Vec<AssignmentPayRate>) -> Self {
+    pub fn with_pay_rates(mut self, pay_rates: Vec<LaborStructurePayRate>) -> Self {
         self.pay_rates = pay_rates;
         self
     }
@@ -183,8 +183,8 @@ impl Assignment {
 
     /// The parent in the labour hierarchy, if this is not a top-level job.
     /// `getParentAssignment().getID()`.
-    pub fn parent_assignment_id(&self) -> Option<i32> {
-        self.parent_assignment_id
+    pub fn parent_labor_structure_id(&self) -> Option<i32> {
+        self.parent_labor_structure_id
     }
 
     /// The rate in force on a date, falling back up the parent-assignment
@@ -195,9 +195,9 @@ impl Assignment {
     pub fn effective_hourly_pay_rate(
         &self,
         effective_date: LocalDate,
-        assignments: &dyn AssignmentPort,
+        labor_structures: &dyn LaborStructurePort,
     ) -> f64 {
-        self.effective_pay_rate(effective_date, assignments)
+        self.effective_pay_rate(effective_date, labor_structures)
             .map_or(0.0, |rate| rate.hourly_rate())
     }
 
@@ -207,9 +207,9 @@ impl Assignment {
     pub fn effective_tip_rate(
         &self,
         effective_date: LocalDate,
-        assignments: &dyn AssignmentPort,
+        labor_structures: &dyn LaborStructurePort,
     ) -> f64 {
-        self.effective_pay_rate(effective_date, assignments)
+        self.effective_pay_rate(effective_date, labor_structures)
             .map_or(0.0, |rate| rate.tip_rate())
     }
 
@@ -217,8 +217,8 @@ impl Assignment {
     fn effective_pay_rate(
         &self,
         effective_date: LocalDate,
-        assignments: &dyn AssignmentPort,
-    ) -> Option<AssignmentPayRate> {
+        labor_structures: &dyn LaborStructurePort,
+    ) -> Option<LaborStructurePayRate> {
         let own = self
             .pay_rates
             .iter()
@@ -229,8 +229,8 @@ impl Assignment {
         match own {
             Some(rate) => Some(rate),
             None => {
-                let parent = assignments.find_by_id(self.parent_assignment_id?)?;
-                parent.effective_pay_rate(effective_date, assignments)
+                let parent = labor_structures.find_by_id(self.parent_labor_structure_id?)?;
+                parent.effective_pay_rate(effective_date, labor_structures)
             }
         }
     }
@@ -242,80 +242,80 @@ mod tests {
 
     #[test]
     fn a_job_carries_its_property_and_code() {
-        let job = Assignment::new(200, 11, "Front Desk", "FD", None);
+        let job = LaborStructure::new(200, 11, "Front Desk", "FD", None);
 
         assert_eq!(job.id(), 200);
         assert_eq!(job.property_id(), 11);
         assert_eq!(job.name(), "Front Desk");
         assert_eq!(job.code(), "FD");
-        assert_eq!(job.parent_assignment_id(), None);
+        assert_eq!(job.parent_labor_structure_id(), None);
     }
 
     #[test]
     fn a_job_may_sit_under_a_parent() {
-        let job = Assignment::new(201, 11, "Night Audit", "NA", Some(200));
-        assert_eq!(job.parent_assignment_id(), Some(200));
+        let job = LaborStructure::new(201, 11, "Night Audit", "NA", Some(200));
+        assert_eq!(job.parent_labor_structure_id(), Some(200));
     }
 
-    struct NoAssignments;
-    impl AssignmentPort for NoAssignments {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    struct NoLaborStructures;
+    impl LaborStructurePort for NoLaborStructures {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }
 
-    struct OneAssignment(Assignment);
-    impl AssignmentPort for OneAssignment {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    struct OneLaborStructure(LaborStructure);
+    impl LaborStructurePort for OneLaborStructure {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             (self.0.id() == id).then(|| self.0.clone())
         }
     }
 
     #[test]
     fn the_latest_rate_on_or_before_the_date_wins() {
-        let job = Assignment::new(200, 11, "Front Desk", "FD", None).with_pay_rates(vec![
-            AssignmentPayRate::new(LocalDate::of(1999, 1, 1), 6.5),
-            AssignmentPayRate::new(LocalDate::of(2010, 1, 1), 8.0),
+        let job = LaborStructure::new(200, 11, "Front Desk", "FD", None).with_pay_rates(vec![
+            LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5),
+            LaborStructurePayRate::new(LocalDate::of(2010, 1, 1), 8.0),
         ]);
 
         assert_eq!(
-            job.effective_hourly_pay_rate(LocalDate::of(2005, 1, 1), &NoAssignments),
+            job.effective_hourly_pay_rate(LocalDate::of(2005, 1, 1), &NoLaborStructures),
             6.5
         );
         assert_eq!(
-            job.effective_hourly_pay_rate(LocalDate::of(2020, 1, 1), &NoAssignments),
+            job.effective_hourly_pay_rate(LocalDate::of(2020, 1, 1), &NoLaborStructures),
             8.0
         );
     }
 
     #[test]
     fn a_job_with_no_rate_of_its_own_falls_back_to_the_parent() {
-        let parent = Assignment::new(100, 11, "Department", "DEPT", None)
-            .with_pay_rates(vec![AssignmentPayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-        let job = Assignment::new(200, 11, "Front Desk", "FD", Some(100));
+        let parent = LaborStructure::new(100, 11, "Department", "DEPT", None)
+            .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
+        let job = LaborStructure::new(200, 11, "Front Desk", "FD", Some(100));
 
         assert_eq!(
-            job.effective_hourly_pay_rate(LocalDate::of(2010, 1, 1), &OneAssignment(parent)),
+            job.effective_hourly_pay_rate(LocalDate::of(2010, 1, 1), &OneLaborStructure(parent)),
             6.5
         );
     }
 
     #[test]
     fn no_rate_anywhere_in_the_chain_is_zero() {
-        let job = Assignment::new(200, 11, "Front Desk", "FD", None);
+        let job = LaborStructure::new(200, 11, "Front Desk", "FD", None);
         assert_eq!(
-            job.effective_hourly_pay_rate(LocalDate::of(2010, 1, 1), &NoAssignments),
+            job.effective_hourly_pay_rate(LocalDate::of(2010, 1, 1), &NoLaborStructures),
             0.0
         );
     }
 
     #[test]
     fn a_rate_effective_after_the_date_does_not_count() {
-        let job = Assignment::new(200, 11, "Front Desk", "FD", None)
-            .with_pay_rates(vec![AssignmentPayRate::new(LocalDate::of(2020, 1, 1), 8.0)]);
+        let job = LaborStructure::new(200, 11, "Front Desk", "FD", None)
+            .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(2020, 1, 1), 8.0)]);
 
         assert_eq!(
-            job.effective_hourly_pay_rate(LocalDate::of(2010, 1, 1), &NoAssignments),
+            job.effective_hourly_pay_rate(LocalDate::of(2010, 1, 1), &NoLaborStructures),
             0.0
         );
     }

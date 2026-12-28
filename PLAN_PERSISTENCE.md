@@ -185,7 +185,7 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 - [x] `scheduler`: `job_parent_assignment_id` to a name that follows the convention
 - [x] `scheduler`: `PreScheduleJobclass` to `PreScheduleJob`; its job-level fields to `job_id`
 - [x] All crates: replace any other "jobclass" spelling with "job" (ports, modules, variables, comments)
-- [ ] `workrules`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
+- [x] `workrules`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
 - [ ] Update `DATA_MODEL.md` and `PARITY_AUDIT.md` files with the new names
 
 ## Phase 4: UUID IDs
@@ -229,6 +229,17 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 3, `workrules`
+
+- `Assignment*` is now `LaborStructure*`, `assignment_id` is `labor_structure_id`, and the
+  `job_level` flag is `is_job`. No behaviour change.
+- Decided: text users see says "job" ("Job Selection" is the rule name). Stored strings such as
+  `ASSIGNMENT_SELECTION_PPR` and `AssignmentSelectionRuleConfig` are unchanged.
+- For Phase 5: some post-punch rules use `PunchLog` / `RawPunchLog` `labor_structure_id` as a job
+  ID (matching a shift's job, or filling an earning's `job_id`), as Java does.
+- For Phase 5: `workrules` `EmployeeShift` has no `labor_structure_id`, although the table does.
+- Left: the `.md` updates, the last Phase 3 item.
 
 ### 2026-12-27: Phase 3, `scheduler`
 

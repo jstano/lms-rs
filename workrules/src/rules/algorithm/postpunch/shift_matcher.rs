@@ -48,7 +48,7 @@ fn find<'a>(
 ) -> Option<&'a EmployeeShift> {
     let time = to_the_minute(punch_log.punch_date_time());
     let kind = PunchType::from_code(punch_log.punch_type().code())?;
-    let job_id = punch_log.assignment_id();
+    let job_id = punch_log.labor_structure_id();
     time_card.shifts().iter().find(|shift| {
         !skip_shift(shift) && shift.job_id() == job_id && shift_has_punch(shift, kind, time)
     })
@@ -149,7 +149,7 @@ mod tests {
         ])
     }
     fn log(kind: UFTCPunchType, job: i32, time: LocalDateTime) -> PunchLog {
-        PunchLog::new(time, kind).with_assignment_id(job)
+        PunchLog::new(time, kind).with_labor_structure_id(job)
     }
     fn id_of(s: Option<&EmployeeShift>) -> Option<i32> {
         s.map(|s| s.id())

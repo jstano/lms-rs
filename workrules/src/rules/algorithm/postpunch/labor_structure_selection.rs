@@ -3,15 +3,15 @@
 //! Ground truth: `taps/taps/src/main/java/com/unifocus/watson/server/labor/rules/algorithm/postpunch/AssignmentSelectionRuleImpl.java`.
 //!
 //! On an **IN** or **BACK** punch into a job that has sub-assignments the employee may work,
-//! asks the employee *which assignment* they are working: "Please choose the assignment to log
-//! with your punch", the answers being each assignment they may work under the job (shown as its
+//! asks the employee *which labor structure* they are working: "Please choose the labor structure to log
+//! with your punch", the answers being each labor structure they may work under the job (shown as its
 //! name path from the job, `job\assignment\sub`) plus **None**, which stands for the job itself.
-//! The chosen assignment is logged as the one they actually worked, effective at the punch time;
+//! The chosen labor structure is logged as the one they actually worked, effective at the punch time;
 //! nothing is generated (`handleResponse` returns no earning).
 //!
-//! The answers are the job's assignments **at any depth** that the employee holds an *active*
-//! `EmployeeAssignment` for, in the order [`Assignment::assignments_and_sub_assignments`] gives
-//! them. No such assignment, or any other punch type, asks nothing. The rule has no settings
+//! The answers are the job's labor structures **at any depth** that the employee holds an *active*
+//! `EmployeeAssignment` for, in the order [`LaborStructure::labor_structures_and_sub_labor_structures`] gives
+//! them. No such labor structure, or any other punch type, asks nothing. The rule has no settings
 //! (its config is only a priority).
 
 use super::{
@@ -22,39 +22,39 @@ use crate::common::enums::uftc_punch_type::UFTCPunchType;
 use crate::entity::punch_log::PunchLog;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
-use crate::rules::ports::{ActualAssignmentLogPort, AssignmentPort, CurrentUserPort};
+use crate::rules::ports::{ActualLaborStructureLogPort, LaborStructurePort, CurrentUserPort};
 
 /// `res_pleaseChooseAssignment`.
-pub const PLEASE_CHOOSE_ASSIGNMENT: &str = "Please choose the assignment to log with your punch";
+pub const PLEASE_CHOOSE_LABOR_STRUCTURE: &str = "Please choose the job to log with your punch";
 /// `res_none`.
 pub const NONE_LABEL: &str = "None";
 
 /// `AssignmentSelectionRuleImpl`.
-pub struct AssignmentSelectionRule<
-    A: AssignmentPort,
-    X: ActualAssignmentLogPort,
+pub struct LaborStructureSelectionRule<
+    A: LaborStructurePort,
+    X: ActualLaborStructureLogPort,
     U: CurrentUserPort,
 > {
-    assignments: A,
-    assignment_log: X,
+    labor_structures: A,
+    labor_structure_log: X,
     user: U,
 }
 
-impl<A: AssignmentPort, X: ActualAssignmentLogPort, U: CurrentUserPort>
-    AssignmentSelectionRule<A, X, U>
+impl<A: LaborStructurePort, X: ActualLaborStructureLogPort, U: CurrentUserPort>
+    LaborStructureSelectionRule<A, X, U>
 {
     /// Build the rule over the ports it reads and writes through.
-    pub fn new(assignments: A, assignment_log: X, user: U) -> Self {
+    pub fn new(labor_structures: A, labor_structure_log: X, user: U) -> Self {
         Self {
-            assignments,
-            assignment_log,
+            labor_structures,
+            labor_structure_log,
             user,
         }
     }
 }
 
-impl<A: AssignmentPort, X: ActualAssignmentLogPort, U: CurrentUserPort> PostPunchRule
-    for AssignmentSelectionRule<A, X, U>
+impl<A: LaborStructurePort, X: ActualLaborStructureLogPort, U: CurrentUserPort> PostPunchRule
+    for LaborStructureSelectionRule<A, X, U>
 {
     fn run_post_punch(
         &self,
@@ -64,7 +64,7 @@ impl<A: AssignmentPort, X: ActualAssignmentLogPort, U: CurrentUserPort> PostPunc
     ) -> Vec<RequestForPostPunchResponse> {
         // Java looks the job up before checking the punch type, and dereferences it; a punch
         // with no known job asks nothing here (divergence 153).
-        let Some(job) = self.assignments.find_by_id(punch_log.assignment_id()) else {
+        let Some(job) = self.labor_structures.find_by_id(punch_log.labor_structure_id()) else {
             return Vec::new();
         };
         if !matches!(
@@ -76,7 +76,7 @@ impl<A: AssignmentPort, X: ActualAssignmentLogPort, U: CurrentUserPort> PostPunc
         let Some(employee) = time_card.employee() else {
             return Vec::new();
         };
-        let accessible = employee.assignments_employee_has_access_to(&job, &self.assignments);
+        let accessible = employee.labor_structures_employee_has_access_to(&job, &self.labor_structures);
         if accessible.is_empty() {
             return Vec::new();
         }
@@ -84,7 +84,7 @@ impl<A: AssignmentPort, X: ActualAssignmentLogPort, U: CurrentUserPort> PostPunc
             .iter()
             .map(|a| {
                 PostPunchResponseDto::new(
-                    a.full_name_from_job(&self.assignments),
+                    a.full_name_from_job(&self.labor_structures),
                     a.id().to_string(),
                 )
             })
@@ -94,11 +94,11 @@ impl<A: AssignmentPort, X: ActualAssignmentLogPort, U: CurrentUserPort> PostPunc
             punch_log.clone(),
             rule_item.id(),
             responses,
-            PLEASE_CHOOSE_ASSIGNMENT,
+            PLEASE_CHOOSE_LABOR_STRUCTURE,
         )]
     }
 
-    /// Logs the chosen assignment; generates no earning.
+    /// Logs the chosen labor structure; generates no earning.
     fn handle_response(
         &self,
         _time_card: &dyn TimeCard,
@@ -109,18 +109,18 @@ impl<A: AssignmentPort, X: ActualAssignmentLogPort, U: CurrentUserPort> PostPunc
         let selected = request
             .selected_response()
             .ok_or(PostPunchError::NoResponseSelected)?;
-        let assignment_id: i32 = selected
+        let labor_structure_id: i32 = selected
             .code()
             .parse()
-            .map_err(|_| PostPunchError::InvalidAssignmentSelection(selected.code().to_string()))?;
+            .map_err(|_| PostPunchError::InvalidLaborStructureSelection(selected.code().to_string()))?;
         let punch = request.punch_log();
         let job = self
-            .assignments
-            .find_by_id(punch.assignment_id())
-            .ok_or(PostPunchError::UnknownAssignment(punch.assignment_id()))?;
-        self.assignment_log.log_actual_assignment(
+            .labor_structures
+            .find_by_id(punch.labor_structure_id())
+            .ok_or(PostPunchError::UnknownLaborStructure(punch.labor_structure_id()))?;
+        self.labor_structure_log.log_actual_labor_structure(
             punch.emp_id(),
-            assignment_id,
+            labor_structure_id,
             self.user.watson_user_id(),
             punch.punch_date_time(),
             job.property_id(),
@@ -141,9 +141,9 @@ impl<A: AssignmentPort, X: ActualAssignmentLogPort, U: CurrentUserPort> PostPunc
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee::Employee;
-    use crate::entity::employee_assignment::EmployeeAssignment;
+    use crate::entity::employee_labor_structure::EmployeeLaborStructure;
     use crate::entity::time_card::TimeCardData;
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDateTime;
@@ -151,17 +151,17 @@ mod tests {
     use std::collections::HashMap;
     use std::rc::Rc;
 
-    /// The Groovy's tree: dep(3) > job(4) > assignment 5, assignment 6 > sub 7, sub 8.
+    /// The Groovy's tree: dep(3) > job(4) > labor structure 5, labor structure 6 > sub 7, sub 8.
     #[derive(Clone)]
-    struct Tree(HashMap<i32, Assignment>);
+    struct Tree(HashMap<i32, LaborStructure>);
     impl Tree {
         fn new() -> Self {
             let mk = |id, name: &str, parent: Option<i32>, kids: Vec<i32>, job: bool| {
                 (
                     id,
-                    Assignment::new(id, 2, name, "", parent)
+                    LaborStructure::new(id, 2, name, "", parent)
                         .with_child_ids(kids)
-                        .with_job_level(job),
+                        .with_is_job(job),
                 )
             };
             Tree(HashMap::from([
@@ -175,25 +175,25 @@ mod tests {
             ]))
         }
     }
-    impl AssignmentPort for Tree {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Tree {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
             self.0.get(&id).cloned()
         }
     }
     type Logged = Rc<RefCell<Vec<(String, i32, i32, LocalDateTime, i32)>>>;
     struct Log(Logged);
-    impl ActualAssignmentLogPort for Log {
-        fn log_actual_assignment(
+    impl ActualLaborStructureLogPort for Log {
+        fn log_actual_labor_structure(
             &self,
             emp: &str,
-            assignment: i32,
+            labor_structure: i32,
             user: i32,
             at: LocalDateTime,
             property: i32,
         ) {
             self.0
                 .borrow_mut()
-                .push((emp.to_string(), assignment, user, at, property));
+                .push((emp.to_string(), labor_structure, user, at, property));
         }
     }
     struct User;
@@ -205,18 +205,18 @@ mod tests {
             LocalDateTime::of(2014, 5, 6, 0, 0, 0)
         }
     }
-    fn rule() -> (AssignmentSelectionRule<Tree, Log, User>, Logged) {
+    fn rule() -> (LaborStructureSelectionRule<Tree, Log, User>, Logged) {
         let logged: Logged = Rc::default();
         (
-            AssignmentSelectionRule::new(Tree::new(), Log(logged.clone()), User),
+            LaborStructureSelectionRule::new(Tree::new(), Log(logged.clone()), User),
             logged,
         )
     }
-    fn employee(assignments: &[(i32, bool)]) -> Employee {
-        Employee::new(1, 2, "emp", vec![]).with_assignments(
-            assignments
+    fn employee(labor_structures: &[(i32, bool)]) -> Employee {
+        Employee::new(1, 2, "emp", vec![]).with_labor_structures(
+            labor_structures
                 .iter()
-                .map(|(id, active)| EmployeeAssignment::new(*id, *active))
+                .map(|(id, active)| EmployeeLaborStructure::new(*id, *active))
                 .collect(),
         )
     }
@@ -225,12 +225,12 @@ mod tests {
             7,
             1,
             "as",
-            RuleClass::AssignmentSelectionPpr,
+            RuleClass::LaborStructureSelectionPpr,
             Default::default(),
         )
     }
     fn log(kind: UFTCPunchType, job: i32) -> PunchLog {
-        PunchLog::new(LocalDateTime::of(2014, 5, 6, 9, 0, 0), kind).with_assignment_id(job)
+        PunchLog::new(LocalDateTime::of(2014, 5, 6, 9, 0, 0), kind).with_labor_structure_id(job)
     }
     fn run(emp: Employee, punch: &PunchLog) -> Vec<RequestForPostPunchResponse> {
         rule()
@@ -241,13 +241,13 @@ mod tests {
     // ---- java_parity_tests: AssignmentSelectionRuleImplTest.groovy ----
 
     #[test]
-    fn does_nothing_if_there_are_no_assignments_for_the_current_job() {
-        // The employee holds an assignment, but under a different job; job 12 has no children.
+    fn does_nothing_if_there_are_no_labor_structures_for_the_current_job() {
+        // The employee holds a labor structure, but under a different job; job 12 has no children.
         assert!(run(employee(&[(5, true)]), &log(UFTCPunchType::In, 12)).is_empty());
     }
 
     #[test]
-    fn does_nothing_if_the_employee_does_not_have_any_assignments_on_the_current_job() {
+    fn does_nothing_if_the_employee_does_not_have_any_labor_structures_on_the_current_job() {
         assert!(run(employee(&[]), &log(UFTCPunchType::In, 4)).is_empty());
     }
 
@@ -265,14 +265,14 @@ mod tests {
     }
 
     #[test]
-    fn prompts_the_user_to_select_from_the_available_assignments_when_punching_in_or_back() {
+    fn prompts_the_user_to_select_from_the_available_labor_structures_when_punching_in_or_back() {
         // The employee holds 5, 6 and 7 (not 8).
         for kind in [UFTCPunchType::In, UFTCPunchType::Back] {
             let r = run(employee(&[(5, true), (6, true), (7, true)]), &log(kind, 4));
             assert_eq!(r.len(), 1, "{kind:?}");
             assert_eq!(
                 r[0].message(),
-                "Please choose the assignment to log with your punch"
+                "Please choose the job to log with your punch"
             );
             let answers: Vec<(&str, &str)> = r[0]
                 .responses()
@@ -293,11 +293,11 @@ mod tests {
     }
 
     #[test]
-    fn a_response_triggers_a_call_to_the_actual_assignment_logger() {
+    fn a_response_triggers_a_call_to_the_actual_labor_structure_logger() {
         let (rule, logged) = rule();
         let punch = PunchLog::new(LocalDateTime::of(2014, 5, 6, 9, 0, 0), UFTCPunchType::In)
             .with_emp_id("123")
-            .with_assignment_id(4);
+            .with_labor_structure_id(4);
         let request = RequestForPostPunchResponse::new(punch.clone(), 0, vec![], "")
             .with_selected_response(PostPunchResponseDto::new("", "5"));
         let r = rule.handle_response(&TimeCardData::new(), &request, &item(), "RS");
@@ -311,7 +311,7 @@ mod tests {
     // ---- behaviour from the Java ----
 
     #[test]
-    fn inactive_employee_assignments_do_not_count() {
+    fn inactive_employee_labor_structures_do_not_count() {
         let r = run(
             employee(&[(5, false), (6, true)]),
             &log(UFTCPunchType::In, 4),
@@ -338,12 +338,12 @@ mod tests {
     }
 
     #[test]
-    fn the_job_s_assignments_come_children_first_then_each_childs_descendants() {
+    fn the_job_s_labor_structures_come_children_first_then_each_childs_descendants() {
         let tree = Tree::new();
         let ids: Vec<i32> = tree
             .find_by_id(4)
             .unwrap()
-            .assignments_and_sub_assignments(&tree)
+            .labor_structures_and_sub_labor_structures(&tree)
             .iter()
             .map(|a| a.id())
             .collect();
@@ -351,7 +351,7 @@ mod tests {
         let from_dep: Vec<i32> = tree
             .find_by_id(3)
             .unwrap()
-            .assignments_and_sub_assignments(&tree)
+            .labor_structures_and_sub_labor_structures(&tree)
             .iter()
             .map(|a| a.id())
             .collect();
@@ -366,7 +366,7 @@ mod tests {
             .with_selected_response(PostPunchResponseDto::new("x", "five"));
         assert_eq!(
             rule.handle_response(&TimeCardData::new(), &request, &item(), "RS"),
-            Err(PostPunchError::InvalidAssignmentSelection("five".into()))
+            Err(PostPunchError::InvalidLaborStructureSelection("five".into()))
         );
         let unanswered = RequestForPostPunchResponse::new(log(UFTCPunchType::In, 4), 0, vec![], "");
         assert_eq!(

@@ -46,9 +46,9 @@
 //!
 //! Slice 9: the runner (`rules/runner/post_punch.rs`) and the registry.
 //!
-//! Slice 10: [`assignment_selection`], the last rule.
+//! Slice 10: [`labor_structure_selection`], the last rule.
 
-pub mod assignment_selection;
+pub mod labor_structure_selection;
 pub mod certification_expiration;
 pub mod config;
 pub mod missing_break;
@@ -389,16 +389,16 @@ pub enum PostPunchError {
     /// The selected answer's code is not a [`PostPunchResponse`]
     /// (`IllegalArgumentException` from `valueOf`).
     UnknownResponse(String),
-    /// The selected answer is not an assignment id (`Integer.parseInt` throws).
-    InvalidAssignmentSelection(String),
+    /// The selected answer is not a labor structure id (`Integer.parseInt` throws).
+    InvalidLaborStructureSelection(String),
     /// The job a punch names does not exist (a null dereference in Java).
-    UnknownAssignment(i32),
+    UnknownLaborStructure(i32),
     /// A rule dereferenced the latest **rejected** IN punch where there was none
     /// (a null pointer in Java).
     NoRejectedPunchFound,
     /// `assignmentIdFromHomeJob`'s `RuntimeException`: no job on the request and
     /// the employee has no home job on the earning date.
-    AssignmentNotDetermined {
+    LaborStructureNotDetermined {
         /// The employee's id.
         employee_id: i32,
         /// The date the home job was wanted on.
@@ -412,14 +412,14 @@ impl std::fmt::Display for PostPunchError {
             Self::NoResponseSelected => write!(f, "no response was selected"),
             Self::UnknownResponse(code) => write!(f, "unknown post punch response code {code}"),
             Self::NoRejectedPunchFound => write!(f, "no rejected IN punch was found"),
-            Self::InvalidAssignmentSelection(code) => {
-                write!(f, "selected answer {code} is not an assignment id")
+            Self::InvalidLaborStructureSelection(code) => {
+                write!(f, "selected answer {code} is not a job id")
             }
-            Self::UnknownAssignment(id) => write!(f, "no assignment with id {id}"),
-            Self::AssignmentNotDetermined { employee_id, date } => {
+            Self::UnknownLaborStructure(id) => write!(f, "no job with id {id}"),
+            Self::LaborStructureNotDetermined { employee_id, date } => {
                 write!(
                     f,
-                    "Assignment ID could not be determined for employee {employee_id} on {date}"
+                    "Job ID could not be determined for employee {employee_id} on {date}"
                 )
             }
         }
@@ -626,7 +626,7 @@ mod tests {
     fn a_request_carries_its_punch_rule_item_message_and_answers() {
         let punch = PunchLog::new(LocalDateTime::of(2014, 5, 6, 8, 0, 0), UFTCPunchType::Out)
             .with_emp_id("E1")
-            .with_assignment_id(4);
+            .with_labor_structure_id(4);
         let request = RequestForPostPunchResponse::new(
             punch.clone(),
             19,
@@ -645,7 +645,7 @@ mod tests {
         assert_eq!(
             (
                 request.punch_log().emp_id(),
-                request.punch_log().assignment_id()
+                request.punch_log().labor_structure_id()
             ),
             ("E1", 4)
         );
@@ -661,18 +661,18 @@ mod tests {
 pub struct PostPunchRegistry<T, A, R, D, C, L, P, G, X, U>
 where
     T: crate::rules::ports::EarningTypePort,
-    A: crate::rules::ports::AssignmentPort,
+    A: crate::rules::ports::LaborStructurePort,
     R: crate::rules::ports::RawPunchLogPort + Clone,
     D: crate::rules::ports::PropertyDataPort,
     C: crate::rules::ports::CurrentDateTimePort,
     L: crate::rules::ports::DefaultLocalePort,
     P: crate::rules::ports::CurrentPropertyIdPort,
     G: crate::rules::ports::PostPunchResponseLogPort,
-    X: crate::rules::ports::ActualAssignmentLogPort,
+    X: crate::rules::ports::ActualLaborStructureLogPort,
     U: crate::rules::ports::CurrentUserPort,
 {
     no_op: NoOpPostPunchRule,
-    assignment_selection: assignment_selection::AssignmentSelectionRule<A, X, U>,
+    labor_structure_selection: labor_structure_selection::LaborStructureSelectionRule<A, X, U>,
     prompt_fixed_hours:
         prompt_for_fixed_hours_earning::PromptForFixedHoursEarningRule<A, R, D, C, L>,
     under_reported_tips: under_reported_tips_on_out::UnderReportedTipsOnOutRule<T, A, L>,
@@ -687,39 +687,39 @@ where
 impl<T, A, R, D, C, L, P, G, X, U> PostPunchRegistry<T, A, R, D, C, L, P, G, X, U>
 where
     T: crate::rules::ports::EarningTypePort,
-    A: crate::rules::ports::AssignmentPort + Clone,
+    A: crate::rules::ports::LaborStructurePort + Clone,
     R: crate::rules::ports::RawPunchLogPort + Clone,
     D: crate::rules::ports::PropertyDataPort + Clone,
     C: crate::rules::ports::CurrentDateTimePort,
     L: crate::rules::ports::DefaultLocalePort + Clone,
     P: crate::rules::ports::CurrentPropertyIdPort,
     G: crate::rules::ports::PostPunchResponseLogPort,
-    X: crate::rules::ports::ActualAssignmentLogPort,
+    X: crate::rules::ports::ActualLaborStructureLogPort,
     U: crate::rules::ports::CurrentUserPort,
 {
     /// Build every rule over the shared ports.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         earning_types: T,
-        assignments: A,
+        labor_structures: A,
         raw_punch_logs: R,
         property_data: D,
         clock: C,
         locale: L,
         current_property: P,
         response_logs: G,
-        assignment_log: X,
+        labor_structure_log: X,
         user: U,
     ) -> Self {
         Self {
             no_op: NoOpPostPunchRule,
-            assignment_selection: assignment_selection::AssignmentSelectionRule::new(
-                assignments.clone(),
-                assignment_log,
+            labor_structure_selection: labor_structure_selection::LaborStructureSelectionRule::new(
+                labor_structures.clone(),
+                labor_structure_log,
                 user,
             ),
             prompt_fixed_hours: prompt_for_fixed_hours_earning::PromptForFixedHoursEarningRule::new(
-                assignments.clone(),
+                labor_structures.clone(),
                 raw_punch_logs.clone(),
                 property_data.clone(),
                 clock,
@@ -727,18 +727,18 @@ where
             ),
             under_reported_tips: under_reported_tips_on_out::UnderReportedTipsOnOutRule::new(
                 earning_types,
-                assignments.clone(),
+                labor_structures.clone(),
                 locale,
             ),
             certification_expiration: certification_expiration::CertificationExpirationRule::new(
-                assignments.clone(),
+                labor_structures.clone(),
                 current_property,
             ),
             missing_meal_break: missing_meal_break::MissingMealBreakRule,
             short_break: short_break::ShortBreakPostPunchRule::new(raw_punch_logs.clone()),
             missing_break: missing_break::MissingBreakPostPunchRule::new(
                 raw_punch_logs.clone(),
-                assignments,
+                labor_structures,
                 property_data,
                 response_logs,
             ),
@@ -754,14 +754,14 @@ impl<T, A, R, D, C, L, P, G, X, U> crate::rules::dispatch::RuleRegistry<dyn Post
     for PostPunchRegistry<T, A, R, D, C, L, P, G, X, U>
 where
     T: crate::rules::ports::EarningTypePort + 'static,
-    A: crate::rules::ports::AssignmentPort + 'static,
+    A: crate::rules::ports::LaborStructurePort + 'static,
     R: crate::rules::ports::RawPunchLogPort + Clone + 'static,
     D: crate::rules::ports::PropertyDataPort + 'static,
     C: crate::rules::ports::CurrentDateTimePort + 'static,
     L: crate::rules::ports::DefaultLocalePort + 'static,
     P: crate::rules::ports::CurrentPropertyIdPort + 'static,
     G: crate::rules::ports::PostPunchResponseLogPort + 'static,
-    X: crate::rules::ports::ActualAssignmentLogPort + 'static,
+    X: crate::rules::ports::ActualLaborStructureLogPort + 'static,
     U: crate::rules::ports::CurrentUserPort + 'static,
 {
     fn rule_type(&self) -> crate::rules::rule_type::RuleType {
@@ -775,7 +775,7 @@ where
         use crate::rules::rule_class::RuleClass;
         match rule_class {
             RuleClass::NoOpPpr => Some(&self.no_op),
-            RuleClass::AssignmentSelectionPpr => Some(&self.assignment_selection),
+            RuleClass::LaborStructureSelectionPpr => Some(&self.labor_structure_selection),
             RuleClass::PromptFixedHrsEarnPpr => Some(&self.prompt_fixed_hours),
             RuleClass::UnderReportedTipsOnOutPpr => Some(&self.under_reported_tips),
             RuleClass::CertExpirationPpr => Some(&self.certification_expiration),
@@ -793,7 +793,7 @@ mod registry_tests {
     use super::*;
     use crate::common::enums::punch_type::PunchType;
     use crate::common::enums::uom::UOM;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::post_punch_response_log::PostPunchResponseLog;
     use crate::entity::raw_punch_log::RawPunchLog;
     use crate::rules::algorithm::dailyearning::fixtures::{FixedEarningType, earning_type};
@@ -802,8 +802,8 @@ mod registry_tests {
 
     #[derive(Clone)]
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
             None
         }
     }
@@ -853,9 +853,9 @@ mod registry_tests {
             1
         }
     }
-    struct AssignmentLog;
-    impl ActualAssignmentLogPort for AssignmentLog {
-        fn log_actual_assignment(&self, _: &str, _: i32, _: i32, _: LocalDateTime, _: i32) {}
+    struct LaborStructureLog;
+    impl ActualLaborStructureLogPort for LaborStructureLog {
+        fn log_actual_labor_structure(&self, _: &str, _: i32, _: i32, _: LocalDateTime, _: i32) {}
     }
     struct User;
     impl CurrentUserPort for User {
@@ -890,7 +890,7 @@ mod registry_tests {
             Language,
             PropertyId,
             Logs,
-            AssignmentLog,
+            LaborStructureLog,
             User,
         );
         assert_eq!(registry.dispatchable().len(), 9);

@@ -217,12 +217,12 @@ mod tests {
 
     mod java_parity_tests {
         use super::*;
-        use crate::entity::assignment::Assignment;
-        use crate::rules::ports::AssignmentPort;
+        use crate::entity::labor_structure::LaborStructure;
+        use crate::rules::ports::LaborStructurePort;
 
-        struct NoAssignments;
-        impl AssignmentPort for NoAssignments {
-            fn find_by_id(&self, _id: i32) -> Option<Assignment> {
+        struct NoLaborStructures;
+        impl LaborStructurePort for NoLaborStructures {
+            fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
                 None
             }
         }
@@ -232,7 +232,7 @@ mod tests {
         /// both rows of the `where:` table.
         #[test]
         fn execute_sets_the_reg_rate_on_a_shift_and_base_rate_on_regular_hours_distributions() {
-            let _ = NoAssignments;
+            let _ = NoLaborStructures;
             let shift_date = LocalDate::of(2016, 6, 1);
 
             for (base_rate, min_wage, expected_rate) in [(8.5, 7.25, 8.5), (6.5, 7.25, 7.25)] {

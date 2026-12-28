@@ -42,7 +42,7 @@ use crate::rules::algorithm::shiftearning::{
     ShiftEarningRule, new_shift_earning, shift_is_eligible,
 };
 use crate::rules::ports::{
-    AssignmentPort, EarningTypePort, EmployeeEarningPort, HolidayPort, MinWagePort,
+    LaborStructurePort, EarningTypePort, EmployeeEarningPort, HolidayPort, MinWagePort,
 };
 use crate::rules::rule_config::RuleConfig;
 use joda_rs::LocalTime;
@@ -54,7 +54,7 @@ pub struct HolidayTimeOfDayRule<
     E: EmployeeEarningPort,
     M: MinWagePort,
     H: HolidayPort,
-    A: AssignmentPort,
+    A: LaborStructurePort,
 > {
     earning_types: T,
     earnings: RefCell<E>,
@@ -62,16 +62,16 @@ pub struct HolidayTimeOfDayRule<
     matcher: HolidayMatcher<H, A>,
 }
 
-impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: AssignmentPort>
+impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: LaborStructurePort>
     HolidayTimeOfDayRule<T, E, M, H, A>
 {
     /// Build the rule over the ports it reads and writes through.
-    pub fn new(earning_types: T, earnings: E, min_wage: M, holidays: H, assignments: A) -> Self {
+    pub fn new(earning_types: T, earnings: E, min_wage: M, holidays: H, labor_structures: A) -> Self {
         Self {
             earning_types,
             earnings: RefCell::new(earnings),
             min_wage,
-            matcher: HolidayMatcher::new(holidays, assignments),
+            matcher: HolidayMatcher::new(holidays, labor_structures),
         }
     }
 
@@ -102,7 +102,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
     }
 }
 
-impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: AssignmentPort>
+impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: LaborStructurePort>
     ShiftEarningRule for HolidayTimeOfDayRule<T, E, M, H, A>
 {
     fn execute(&self, shift: &EmployeeShift, time_card: &mut dyn TimeCard, rule_item: &RuleItem) {
@@ -205,7 +205,7 @@ mod tests {
     use crate::common::enums::punch_type::PunchType;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
-    use crate::entity::assignment::Assignment;
+    use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee::Employee;
     use crate::entity::employee_earning::EmployeeEarning;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -223,9 +223,9 @@ mod tests {
     const JOB: i32 = 1;
 
     struct Jobs;
-    impl AssignmentPort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<Assignment> {
-            Some(Assignment::new(id, 1, "job", "J", None))
+    impl LaborStructurePort for Jobs {
+        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+            Some(LaborStructure::new(id, 1, "job", "J", None))
         }
     }
     struct Calendar;
