@@ -67,7 +67,7 @@ mod tests {
     use joda_rs::{LocalDate, LocalDateTime};
 
     fn shift() -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(1),
             JobId::from_u128(500),
             LocalDate::of(2024, 1, 1),

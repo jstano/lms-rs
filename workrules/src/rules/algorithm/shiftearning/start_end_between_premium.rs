@@ -172,7 +172,7 @@ mod tests {
             p
         };
         let mut shift =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(9), shift_date, ShiftType::Actual, vec![start_punch])
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(9), shift_date, ShiftType::Actual, vec![start_punch])
                 .with_times(Some(row.start), row.end)
                 .with_errors(if row.errors {
                     vec![ShiftErrorType::MissingOut]
@@ -386,7 +386,7 @@ mod tests {
 
     #[test]
     fn the_amount_comes_from_the_earning_amount_parameter() {
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(9),

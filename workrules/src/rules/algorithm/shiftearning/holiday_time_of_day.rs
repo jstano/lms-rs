@@ -257,7 +257,7 @@ mod tests {
             .collect();
         let first = punches.first().unwrap().1;
         let last = punches.last().unwrap().1;
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, first.to_local_date(), ShiftType::Actual, list)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, first.to_local_date(), ShiftType::Actual, list)
             .with_times(Some(first), Some(last))
     }
     fn employee(rate: f64) -> Employee {

@@ -189,7 +189,7 @@ mod tests {
     }
     /// A worked shift 09:00-16:00 (7h) on job 5 with AUTO punches.
     fn worked(start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(5),
@@ -204,7 +204,7 @@ mod tests {
         .with_net_hours(hours_between(start, end))
     }
     fn schedule(start: LocalDateTime, end: LocalDateTime, job: JobId) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), job, day(), ShiftType::Schedule, vec![])
+        EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), job, day(), ShiftType::Schedule, vec![])
             .with_times(Some(start), Some(end))
             .with_net_hours(hours_between(start, end))
     }
@@ -294,7 +294,7 @@ mod tests {
     fn any_manual_punch_blocks_approval_and_both_in_and_out_are_required() {
         let start = at(9, 0);
         let end = at(16, 0);
-        let manual = EmployeeShift::new(
+        let manual = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(5),
@@ -312,7 +312,7 @@ mod tests {
                 .mgr_approved_by()
                 .is_none()
         );
-        let no_out = EmployeeShift::new(
+        let no_out = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(5),
@@ -435,7 +435,7 @@ mod tests {
         in_p.set_rounded_time(Some(start));
         let mut out_p = punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Auto, end);
         out_p.set_rounded_time(Some(end));
-        let s = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(5), day(), ShiftType::Actual, vec![in_p, out_p])
+        let s = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(5), day(), ShiftType::Actual, vec![in_p, out_p])
             .with_times(Some(start), Some(end))
             .with_net_hours(7.0);
         let sched = vec![schedule(start, end, JobId::from_u128(5))];

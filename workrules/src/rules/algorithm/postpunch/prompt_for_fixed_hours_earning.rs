@@ -594,7 +594,7 @@ mod tests {
         let date = today().plus_days(day_offset);
         let start = date.at_start_of_day().plus_hours(22);
         let end = date.plus_days(1).at_start_of_day().plus_hours(2);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(19),
             JOB.as_job_id(),
@@ -746,7 +746,7 @@ mod tests {
     #[test]
     fn empty_when_shift_hours_are_not_below_the_max_hours_worked() {
         let t = LocalDateTime::of(2017, 1, 1, 10, 30, 0);
-        let matching = EmployeeShift::new(
+        let matching = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(19),
             JOB.as_job_id(),
@@ -931,7 +931,7 @@ mod tests {
     }
     /// The Groovy's shift: dated 30 April 2019, job 8, IN 23:00 and OUT 08:00 next day.
     fn dated_shift(errors: bool) -> EmployeeShift {
-        let s = EmployeeShift::new(
+        let s = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(19),
             JobId::from_u128(8),
@@ -1042,7 +1042,7 @@ mod tests {
         };
         let c = TimeCardData::new()
             .with_employee(Employee::test(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
-            .with_shifts(vec![EmployeeShift::new(
+            .with_shifts(vec![EmployeeShift::test(
                 EmployeeShiftId::from_u128(1),
                 EmployeeId::from_u128(19),
                 JobId::from_u128(8),

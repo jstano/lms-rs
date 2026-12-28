@@ -135,7 +135,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
 
     fn shift(net_hours: f64, shift_date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new())
             .with_net_hours(net_hours)
     }
 

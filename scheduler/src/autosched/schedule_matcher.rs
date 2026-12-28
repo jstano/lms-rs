@@ -45,11 +45,11 @@ fn create_employee_shift_from_planned_shift(
         planned_shift.start_date_time(),
         planned_shift.job_id(),
         planned_shift.labor_structure_id(),
+        planned_shift.shift_category_id(),
     )
     .with_end_date_time(planned_shift.end_date_time())
     .with_net_hours(planned_shift.duration())
     .with_planned_shift(*planned_shift)
-    .with_shift_category_id(planned_shift.shift_category_id())
 }
 
 /// `DateUtil.daysBetween(LocalDate, LocalDate)`.
@@ -459,7 +459,7 @@ mod tests {
     }
 
     fn planned_shift(job_id: JobId, date: LocalDate) -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(1),
             job_id,
             date,
@@ -516,7 +516,7 @@ mod tests {
     }
 
     fn prior_shift(id: u128, job_id: JobId, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(id), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
+        EmployeeShift::test(EmployeeShiftId::from_u128(id), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
             .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
             .with_net_hours(8.0)
     }

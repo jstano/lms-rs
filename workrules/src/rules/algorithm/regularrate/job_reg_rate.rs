@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn job_reg_rate_updates_the_distribution_from_the_job_status() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
         let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 8.50)]);
         let dataset = TimeCardData::new().with_employee(employee);
@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn no_job_status_leaves_the_distribution_untouched() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
         let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let dataset = TimeCardData::new().with_employee(employee);
@@ -165,7 +165,7 @@ mod tests {
             let job_id = JobId::from_u128(1);
             let base_rate = 8.50;
 
-            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(0), job_id, shift_date, ShiftType::Actual, Vec::new());
+            let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(0), job_id, shift_date, ShiftType::Actual, Vec::new());
             let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
             let employee = Employee::test(EmployeeId::from_u128(0), PropertyId::from_u128(0), "", vec![job_status(job_id, base_rate)]);
             let dataset = TimeCardData::new().with_employee(employee);

@@ -211,7 +211,7 @@ mod tests {
     }
 
     fn shift(punches: Vec<EmployeeShiftPunch>) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -346,7 +346,7 @@ mod tests {
     fn rounding_across_midnight_moves_the_shift_date() {
         // The "round to midnight" row of MinuteRoundingRuleImplTest, carried
         // through the runner: the punch lands on the 2nd, and so does the shift.
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn the_reset_puts_the_shift_date_back_on_the_adjusted_in_punch() {
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

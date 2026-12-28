@@ -246,7 +246,7 @@ mod tests {
             EmployeeShiftPunch::new(EmployeeShiftPunchId::new(), PunchType::In, PunchSource::Clock, start),
             EmployeeShiftPunch::new(EmployeeShiftPunchId::new(), PunchType::Out, PunchSource::Clock, end),
         ];
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job, day(), ShiftType::Actual, punches)
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job, day(), ShiftType::Actual, punches)
             .with_times(Some(start), Some(end))
             .with_net_hours(net)
     }

@@ -86,7 +86,7 @@ mod tests {
         let back_time = break_time.plus_minutes(61);
         let out_time = back_time.plus_hours(4);
 
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),

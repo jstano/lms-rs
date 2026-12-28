@@ -215,7 +215,7 @@ mod tests {
         out: LocalDateTime,
         errors: bool,
     ) -> EmployeeShift {
-        let s = EmployeeShift::new(
+        let s = EmployeeShift::test(
             id,
             EmployeeId::from_u128(1),
             job,

@@ -145,7 +145,7 @@ mod tests {
     }
 
     fn shift(day: i32, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(day as u128),
             EmployeeId::from_u128(1),
             JOB,
@@ -213,7 +213,7 @@ mod tests {
     #[test]
     fn shifts_with_errors_and_outside_the_week_do_not_count() {
         let bad = shift(6, 30.0).with_errors(vec![ShiftErrorType::MissingOut]);
-        let outside = EmployeeShift::new(
+        let outside = EmployeeShift::test(
             EmployeeShiftId::from_u128(9),
             EmployeeId::from_u128(1),
             JOB,

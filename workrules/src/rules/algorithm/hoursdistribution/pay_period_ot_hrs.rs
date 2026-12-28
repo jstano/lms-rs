@@ -299,7 +299,7 @@ mod tests {
             Vec::new()
         };
 
-        let mut shift = EmployeeShift::new(id, EmployeeId::from_u128(1), job_id, date, ShiftType::Actual, punches)
+        let mut shift = EmployeeShift::test(id, EmployeeId::from_u128(1), job_id, date, ShiftType::Actual, punches)
             .with_hours_distributions(distributions);
         shift.calc_worked_hours();
         shift
@@ -655,7 +655,7 @@ mod java_parity_tests {
     /// `new EmployeeShift(shiftDate: …, job: job, hoursDistributions: […])` —
     /// no punches, so no worked hours.
     fn shift(date: LocalDate, original_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
             vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 date,

@@ -21,7 +21,7 @@ pub struct PreSchedule {
     job_id: JobId,
     start_date_time: LocalDateTime,
     end_date_time: LocalDateTime,
-    shift_category_id: Option<ShiftCategoryId>,
+    shift_category_id: ShiftCategoryId,
     labor_structure_id: Option<LaborStructureId>,
 }
 
@@ -32,6 +32,7 @@ impl PreSchedule {
         job_id: JobId,
         start_date_time: LocalDateTime,
         end_date_time: LocalDateTime,
+        shift_category_id: ShiftCategoryId,
     ) -> Self {
         Self {
             id,
@@ -39,16 +40,9 @@ impl PreSchedule {
             job_id,
             start_date_time,
             end_date_time,
-            shift_category_id: None,
+            shift_category_id,
             labor_structure_id: None,
         }
-    }
-
-    /// `setShiftCategory(ShiftCategory)`.
-    #[must_use]
-    pub fn with_shift_category_id(mut self, shift_category_id: ShiftCategoryId) -> Self {
-        self.shift_category_id = Some(shift_category_id);
-        self
     }
 
     /// `setAssignment(Assignment)`.
@@ -78,8 +72,8 @@ impl PreSchedule {
         self.start_date_time
     }
 
-    /// `getShiftCategory().getID()` — `null` when unset.
-    pub fn shift_category_id(&self) -> Option<ShiftCategoryId> {
+    /// `getShiftCategory().getID()`.
+    pub fn shift_category_id(&self) -> ShiftCategoryId {
         self.shift_category_id
     }
 

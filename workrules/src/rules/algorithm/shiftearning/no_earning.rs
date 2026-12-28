@@ -29,7 +29,7 @@ mod tests {
     #[test]
     fn it_never_adds_an_earning() {
         let mut card = TimeCardData::new();
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),

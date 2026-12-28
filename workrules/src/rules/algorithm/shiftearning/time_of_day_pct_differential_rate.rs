@@ -502,7 +502,7 @@ mod tests {
                 punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, end_dt),
             ]
         };
-        EmployeeShift::new(EmployeeShiftId::from_u128(9), EmployeeId::from_u128(1), JOB, today(), ShiftType::Actual, punches)
+        EmployeeShift::test(EmployeeShiftId::from_u128(9), EmployeeId::from_u128(1), JOB, today(), ShiftType::Actual, punches)
             .with_times(Some(start_dt), Some(end_dt))
             .with_net_hours(net)
             .with_hours_distributions(vec![dist(today(), net)])
@@ -512,7 +512,7 @@ mod tests {
         let start_dt = midnight().plus_hours(sh).plus_minutes(sm);
         let end_dt = midnight().plus_hours(eh).plus_minutes(em);
         let net = hours_between(start_dt, end_dt);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(9),
             EmployeeId::from_u128(1),
             JOB,
@@ -534,7 +534,7 @@ mod tests {
         let break_punch = midnight().plus_hours(23).plus_minutes(30);
         let back_punch = break_punch.plus_minutes(60);
         let net = hours_between(start_dt, end_dt) - hours_between(break_punch, back_punch);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(9),
             EmployeeId::from_u128(1),
             JOB,

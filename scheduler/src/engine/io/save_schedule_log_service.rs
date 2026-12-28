@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn writes_every_job_schedule_log_for_every_filter_it_has_and_saves_the_report() {
         let date_range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(PropertyId::from_u128(7), date_range);
+        let property = Property::test(PropertyId::from_u128(7), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         schedule_model

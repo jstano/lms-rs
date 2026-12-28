@@ -734,7 +734,7 @@ mod tests {
     }
 
     fn shift(id: u128, date: LocalDate, start: LocalTime, end: LocalTime) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(id), EmployeeId::from_u128(1), date, date.at_time(start), JobId::from_u128(1), None)
+        EmployeeShift::test(EmployeeShiftId::from_u128(id), EmployeeId::from_u128(1), date, date.at_time(start), JobId::from_u128(1), None)
             .with_end_date_time(date.at_time(end))
             .with_net_hours((end.hour() - start.hour()) as f64)
     }
@@ -841,7 +841,7 @@ mod tests {
             .with_date_range(DateRange::new(date, date));
         dataset.set_employee(active_employee(date));
 
-        let s = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
+        let s = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
             .with_end_date_time(date.at_time(LocalTime::of(8, 30, 0)))
             .with_net_hours(-0.5);
         let checker = harness.checker(&mut dataset, &exceeds, &restrictions);
@@ -862,11 +862,11 @@ mod tests {
 
         let date = LocalDate::of(2024, 1, 1);
         let employee = active_employee(date);
-        let planned_shift = crate::entity::planned_shift::PlannedShift::new(PlannedShiftId::from_u128(0), JobId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), 8.0, None)
+        let planned_shift = crate::entity::planned_shift::PlannedShift::test(PlannedShiftId::from_u128(0), JobId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), 8.0, None)
             .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)));
         let creator = crate::engine::misc::employee_shift_creator::EmployeeShiftCreator;
-        let first = creator.create_shift(&employee, planned_shift, None, 0);
-        let second = creator.create_shift(&employee, planned_shift, None, 0);
+        let first = creator.create_shift(&employee, planned_shift, ids::ShiftCategoryId::from_u128(999_999), 0);
+        let second = creator.create_shift(&employee, planned_shift, ids::ShiftCategoryId::from_u128(999_999), 0);
 
         let mut dataset = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default())
             .with_date_range(DateRange::new(date, date));
@@ -959,11 +959,11 @@ mod tests {
         dataset.set_employee(employee);
 
         let shift_for_other_job =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(200), None)
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(200), None)
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
         let shift_for_own_job =
-            EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
+            EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
 
@@ -1013,11 +1013,11 @@ mod tests {
         dataset.set_employee(employee);
 
         let shift_for_other_labor_structure =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(200)))
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(200)))
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
         let shift_for_own_labor_structure =
-            EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(1)))
+            EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(1)))
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
 

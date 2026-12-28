@@ -533,7 +533,7 @@ mod tests {
         let start = at(shift_date, start_hour, start_minute);
         let end = start.plus_seconds((net_hours * 3600.0) as i64);
 
-        EmployeeShift::new(
+        EmployeeShift::test(
             id,
             EmployeeId::from_u128(1),
             JOB,
@@ -584,7 +584,7 @@ mod tests {
         adj_hours: f64,
         shift_date: LocalDate,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_net_hours(adj_hours)
             .with_hours_distributions(vec![regular(shift_date, adj_hours)])
     }
@@ -956,7 +956,7 @@ mod java_parity_tests {
     fn a_shift_without_punches_should_not_get_daily_ot() {
         // As written: the shift is dated the day before the week, so
         // getShiftsForPeriod drops it before the punches are consulted.
-        let outside = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, day(-1), ShiftType::Actual, Vec::new())
+        let outside = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, day(-1), ShiftType::Actual, Vec::new())
             .with_times(Some(at(day(-1), 8, 0)), Some(at(day(-1), 17, 0)))
             .with_net_hours(9.0)
             .with_hours_distributions(vec![HoursDistribution::new(
@@ -973,7 +973,7 @@ mod java_parity_tests {
         // week contributes no worked interval, so the work-day measure sees
         // nothing. It is not adjustment-only — it has both times — so it is not
         // excluded by that branch either.
-        let inside = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, day(0), ShiftType::Actual, Vec::new())
+        let inside = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, day(0), ShiftType::Actual, Vec::new())
             .with_times(Some(at(day(0), 8, 0)), Some(at(day(0), 17, 0)))
             .with_net_hours(9.0)
             .with_hours_distributions(vec![HoursDistribution::new(

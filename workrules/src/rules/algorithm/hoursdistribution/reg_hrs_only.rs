@@ -55,7 +55,7 @@ mod tests {
     fn the_default_rule_moves_nothing() {
         let date = LocalDate::of(2010, 1, 4);
         let mut card = TimeCardData::new().with_shifts(vec![
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(200), date, ShiftType::Actual, Vec::new())
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(200), date, ShiftType::Actual, Vec::new())
                 .with_hours_distributions(vec![HoursDistribution::new(
                     PropertyId::from_u128(11),
                     date,

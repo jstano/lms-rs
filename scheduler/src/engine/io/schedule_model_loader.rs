@@ -220,7 +220,7 @@ mod tests {
         let range = DateRange::new(date, date);
 
         let property_port = FakePropertyPort {
-            property: Property::new(PropertyId::from_u128(1), range),
+            property: Property::test(PropertyId::from_u128(1), range),
         };
         let job_loader_port = FakeJobLoaderPort { jobs: vec![job(1)] };
         let pre_schedule_port = FakePreScheduleJobPort;
@@ -235,7 +235,7 @@ mod tests {
         let time_card_port = FakeSchedulesTimeCardPort { data_sets };
 
         let planned_shift_port = FakePlannedShiftQueryPort {
-            shifts: vec![PlannedShift::new(
+            shifts: vec![PlannedShift::test(
                 PlannedShiftId::from_u128(1),
                 JobId::from_u128(1),
                 date,

@@ -417,7 +417,7 @@ mod tests {
     }
 
     fn shift(id: EmployeeShiftId, date: LocalDate, job: JobId, start_hour: i32, net_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job, date, ShiftType::Actual, Vec::new())
             .with_times(Some(at(date, start_hour)), None)
             .with_net_hours(net_hours)
     }
@@ -696,7 +696,7 @@ mod tests {
         end: (LocalDate, i32),
         net: f64,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB_A, today(), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB_A, today(), ShiftType::Actual, Vec::new())
             .with_times(Some(at(start.0, start.1)), Some(at(end.0, end.1)))
             .with_net_hours(net)
     }
@@ -800,7 +800,7 @@ mod tests {
     fn the_make_up_earning_attaches_to_a_shift_on_a_non_home_job() {
         // 4h on the home job and 1h on another job: total 5 < 6, so one more
         // hour is paid, priced off the *other* job's shift.
-        let other = EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), OTHER_JOB, today(), ShiftType::Actual, Vec::new())
+        let other = EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), OTHER_JOB, today(), ShiftType::Actual, Vec::new())
             .with_times(Some(at(today(), 14)), None)
             .with_net_hours(1.0);
         let job_status = |id, job, home| {
@@ -904,7 +904,7 @@ mod tests {
                 today().at_time(LocalTime::of(hour, minute, 0)),
             )
         };
-        let s = EmployeeShift::new(
+        let s = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JOB_A,

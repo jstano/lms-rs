@@ -119,7 +119,7 @@ mod tests {
                 Some(time.plus_minutes(5)),
             )
         };
-        let s = EmployeeShift::new(
+        let s = EmployeeShift::test(
             id,
             EmployeeId::from_u128(1),
             job,

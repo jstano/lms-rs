@@ -126,7 +126,7 @@ mod tests {
 
     /// In 8:00, Break 12:00, Back at the given time, Out 16:00.
     fn shift(back_at: LocalDateTime) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn a_shift_with_no_break_has_nothing_to_snap_to() {
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

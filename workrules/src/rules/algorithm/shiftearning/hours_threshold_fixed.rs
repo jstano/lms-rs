@@ -80,7 +80,7 @@ mod tests {
         LocalDate::of(2014, 5, 6)
     }
     fn shift(hours: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(4), EmployeeId::from_u128(1), JobId::from_u128(9), day(), ShiftType::Actual, Vec::new()).with_net_hours(hours)
+        EmployeeShift::test(EmployeeShiftId::from_u128(4), EmployeeId::from_u128(1), JobId::from_u128(9), day(), ShiftType::Actual, Vec::new()).with_net_hours(hours)
     }
     fn item() -> RuleItem {
         RuleItem::new(

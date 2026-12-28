@@ -126,7 +126,7 @@ mod tests {
         LocalDateTime::of(2014, 5, day, h, m, 0)
     }
     fn shift(id: EmployeeShiftId, employee: EmployeeId, start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             id,
             employee,
             JobId::from_u128(9),
@@ -210,7 +210,7 @@ mod tests {
         let (c, _) = run(&current, vec![], params("8"));
         assert!(c.earnings().is_empty());
 
-        let open = EmployeeShift::new(
+        let open = EmployeeShift::test(
             EmployeeShiftId::from_u128(5),
             EmployeeId::from_u128(1),
             JobId::from_u128(9),

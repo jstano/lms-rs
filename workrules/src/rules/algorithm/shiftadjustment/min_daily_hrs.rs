@@ -95,7 +95,7 @@ mod tests {
 
     fn shift_with_worked_hours(worked_hours: f64) -> EmployeeShift {
         let date = LocalDate::of(2014, 5, 6);
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
             .with_worked_hours(worked_hours)
     }
 

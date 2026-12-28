@@ -210,7 +210,7 @@ mod tests {
         job: JobId,
     ) -> EmployeeShift {
         let at = |h| today().at_time(LocalTime::of(h, 0, 0));
-        EmployeeShift::new(
+        EmployeeShift::test(
             id,
             EmployeeId::from_u128(1),
             job,

@@ -260,7 +260,7 @@ mod tests {
                     PayPeriodType::Weekly
                 };
                 let data = dataset(today, 10.0, 15.0, pay_period, pay_period_type);
-                let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new())
+                let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new())
                     .with_reg_rate(8.0);
                 let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
                 let item = rule_item(

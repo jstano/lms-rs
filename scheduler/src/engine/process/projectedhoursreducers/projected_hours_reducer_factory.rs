@@ -100,7 +100,7 @@ mod java_parity_tests {
     ) {
         let date = LocalDate::of(2013, 1, 1);
         let range = DateRange::new(date, date);
-        let schedule_model = ScheduleModel::new(Property::new(PropertyId::from_u128(1), range), range);
+        let schedule_model = ScheduleModel::new(Property::test(PropertyId::from_u128(1), range), range);
         let mut job_data = JobData::new(job(reduction_method));
 
         factory

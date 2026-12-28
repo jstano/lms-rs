@@ -355,13 +355,12 @@ covering 4 transcribed rows).
     `RegularSchedules::regular_schedules_for_job_and_date`'s own job-match filter), so threading it
     through is behaviorally identical without reintroducing an `Option`/panic risk for an already-
     known value.
-37. **`Property.default_shift_category` is now reached by two call sites instead of zero, still
-    deferred.** `engine::misc::employee_shift_creator`'s existing doc already flagged this gap
-    (nothing modeled it, and `PreScheduleProcess` never triggered the fallback);
-    `PlannedShiftCreator::create_planned_shift_from_regular_schedule` and
-    `RegularScheduleEmployeeShiftCreator` (which always passes `None` for `shift_category_id`,
-    Java's explicit `ShiftCategory shiftCategory = null`) both leave it unset too, rather than
-    duplicate the gap undocumented a second time.
+37. **The property's default shift category is applied by the callers.** `shift_category_id` is
+    required on `EmployeeShift`, `PlannedShift` and `PreSchedule`, as the schema has it. Java's
+    `EmployeeShiftCreator` replaces a `null` category itself; here `EmployeeShiftCreator` always
+    takes one, and the callers that passed `null` in Java pass
+    `Property::default_shift_category_id`. The column is nullable, but `Property` requires it, so a
+    property without one fails when loaded, where Java would fail when saving the shift.
 
 38. **`EmployeeFilter` is a trait, not the plain value type Phase 1's finding 3 / `DATA_MODEL.md`
     §5 expected** — its seven implementations (six unit structs plus `JobLevelEmployeeFilter`,
@@ -415,10 +414,8 @@ covering 4 transcribed rows).
     within one. Solved by tracking `best: Option<(EmployeeData, EmployeeShift)>`: every employee
     that loses (fails a check, or is out-competed) is reinserted immediately; a new best displaces
     the old one (which gets `removeShiftAndCalculate`'d and reinserted on the spot); the final
-    winner is only reinserted once, after `ScheduleSaver::save_schedule`. `EmployeeShiftCreator::
-    create_shift`'s `shiftCategory` fallback (`plannedShift.getJob().getProperty().
-    getDefaultShiftCategory()`) is a third call site left deferred per finding 37 — still nothing
-    models `Property.default_shift_category`.
+    winner is only reinserted once, after `ScheduleSaver::save_schedule`. As in Java, the shift
+    takes the property's default category, not the planned shift's (finding 37).
 42. **`VariableJobSchedulingProcess`'s lazily-built `schedulingMethodMap`** collapses to a `match`
     over `entity::scheduling_method::SchedulingMethod`'s three fixed variants (new entity, plus a
     new `LaborStructure.scheduling_method` field) — same "fixed small map needs no cache" treatment as

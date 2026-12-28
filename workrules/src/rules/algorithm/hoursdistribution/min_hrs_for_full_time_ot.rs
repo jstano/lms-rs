@@ -722,7 +722,7 @@ mod tests {
     }
 
     pub(super) fn shift(id: EmployeeShiftId, hours: f64, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_net_hours(hours)
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
@@ -903,7 +903,7 @@ mod tests {
     fn a_shift_with_two_distributions_on_one_day_is_processed_twice() {
         // dailyShiftMap groups by distribution date and maps back to the shift,
         // so the shift lands in the day's list once per distribution.
-        let two_rows = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, jan(0), ShiftType::Actual, Vec::new())
+        let two_rows = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, jan(0), ShiftType::Actual, Vec::new())
             .with_net_hours(8.0)
             .with_hours_distributions(vec![
                 HoursDistribution::new(PropertyId::from_u128(1), jan(0), Some(REGULAR), 4.0, 0.0),
@@ -1096,7 +1096,7 @@ mod java_parity_tests {
 
     #[test]
     fn distributions_from_a_previous_period_are_not_counted_toward_ot() {
-        let part_closed = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, jan(-1), ShiftType::Actual, Vec::new())
+        let part_closed = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, jan(-1), ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![
                 HoursDistribution::new(PropertyId::from_u128(1), jan(-1), Some(REGULAR), 8.0, 0.0),
                 HoursDistribution::new(PropertyId::from_u128(1), jan(0), Some(REGULAR), 4.0, 0.0),

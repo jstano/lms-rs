@@ -969,7 +969,7 @@ mod tests {
     }
 
     fn shift(id: EmployeeShiftId, date: LocalDate, distributions: Vec<HoursDistribution>) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(100), JobId::from_u128(200), date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(100), JobId::from_u128(200), date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(distributions)
     }
 
@@ -1005,7 +1005,7 @@ mod tests {
 
     #[test]
     fn a_card_carries_its_schedules() {
-        let card = TimeCardData::new().with_schedules(vec![EmployeeShift::new(
+        let card = TimeCardData::new().with_schedules(vec![EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

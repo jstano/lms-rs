@@ -345,7 +345,7 @@ mod tests {
         shift_date: LocalDate,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(distributions)
     }
 
@@ -485,7 +485,7 @@ mod tests {
             ),
         ]);
         card.shifts_mut()[0] =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), exempt_job, today(), ShiftType::Actual, Vec::new())
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), exempt_job, today(), ShiftType::Actual, Vec::new())
                 .with_hours_distributions(vec![distribution(today(), 40.0)]);
 
         rule().execute(
@@ -795,7 +795,7 @@ mod java_parity_tests {
     }
 
     fn shift(shift_date: LocalDate, distributions: Vec<HoursDistribution>) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(distributions)
     }
 

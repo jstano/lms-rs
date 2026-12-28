@@ -644,7 +644,7 @@ mod tests {
     }
 
     pub(super) fn shift(id: EmployeeShiftId, job_id: JobId, hours: f64, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job_id, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job_id, date, ShiftType::Actual, Vec::new())
             .with_net_hours(hours)
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),

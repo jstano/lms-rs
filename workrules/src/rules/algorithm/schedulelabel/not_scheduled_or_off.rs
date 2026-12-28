@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn label_is_not_created_if_employee_is_scheduled() {
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1111), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1111), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new());
         assert_eq!(run(vec![shift], vec![], vec![], test_label()).0, 0);
     }
 

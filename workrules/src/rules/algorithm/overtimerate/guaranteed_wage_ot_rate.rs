@@ -222,7 +222,7 @@ mod tests {
     }
 
     fn shift(date: LocalDate, net_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(net_hours)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(net_hours)
     }
 
     mod java_parity_tests {
@@ -311,7 +311,7 @@ mod tests {
                     .with_employee(employee.clone())
                     .with_shifts(shifts.clone());
                 let this_shift =
-                    EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+                    EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                         .with_reg_rate(17.50);
                 let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
                 let item = rule_item(RuleItemId::from_u128(1), RuleParams::new());

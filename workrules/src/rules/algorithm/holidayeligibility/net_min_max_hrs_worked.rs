@@ -132,7 +132,7 @@ mod tests {
     }
     /// A worker who put in `hours` on the holiday at a regular rate of 30.
     fn card(hours: f64) -> TimeCardData {
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(7),
             JobId::from_u128(3),

@@ -87,7 +87,7 @@ mod java_parity_tests {
     }
 
     fn shift_on(date: LocalDate, job_id: JobId) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
             .with_hours_distributions(vec![HoursDistribution::new(date, 8.0, false)])
     }
 

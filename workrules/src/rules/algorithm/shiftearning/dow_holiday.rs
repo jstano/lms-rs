@@ -335,7 +335,7 @@ mod tests {
         Holiday::new(HolidayId::from_u128(day as u128), PropertyId::from_u128(1), d(day), "Holiday", HOLIDAY_TYPE)
     }
     fn punched(from: LocalDateTime, to: LocalDateTime) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JOB,
@@ -428,7 +428,7 @@ mod tests {
     fn execute_for_shift_with_errors_and_shift_date_before_calculation_date() {
         let with_errors = shift1().with_errors(vec![ShiftErrorType::MissingOut]);
         let before_calc = shift1();
-        let adjustment_only = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, d(5), ShiftType::Actual, Vec::new());
+        let adjustment_only = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, d(5), ShiftType::Actual, Vec::new());
         for (s, calc_start) in [
             (with_errors, d(1)),
             (before_calc, d(30)),

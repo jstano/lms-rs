@@ -65,6 +65,7 @@ impl<'a> PlannedShiftHelper<'a> {
                 employee,
                 job_id,
                 shift_date,
+                schedule_model.property().default_shift_category_id(),
             )
     }
 }

@@ -575,7 +575,7 @@ mod tests {
     /// A shift starting at `hour` on its date, carrying all its hours as one
     /// regular distribution.
     pub(super) fn shift_at(id: EmployeeShiftId, date: LocalDate, hour: i64, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_times(Some(date.at_start_of_day().plus_hours(hour)), None)
             .with_net_hours(hours)
             .with_hours_distributions(vec![regular(date, hours)])
@@ -990,7 +990,7 @@ mod java_parity_tests {
 
     /// A shift whose hours are split across two dates, as an overnight one is.
     fn spanning(id: EmployeeShiftId, date: LocalDate, hour: i64, first: f64, second: f64) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_times(Some(date.at_start_of_day().plus_hours(hour)), None)
             .with_hours_distributions(vec![
                 regular(date, first),

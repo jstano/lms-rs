@@ -287,11 +287,11 @@ mod tests {
     }
 
     fn shift(date: LocalDate, net_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(net_hours)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(net_hours)
     }
 
     fn schedule(date: LocalDate, net_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, date, ShiftType::Schedule, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, date, ShiftType::Schedule, Vec::new())
             .with_net_hours(net_hours)
     }
 

@@ -203,7 +203,7 @@ mod tests {
         let registry = registry();
         let runner =
             ScheduleChangeValidationRunner::new(&registry, Permission(true, RefCell::default()));
-        let original = EmployeeShift::new(
+        let original = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(11),
             JobId::from_u128(34),
@@ -211,7 +211,7 @@ mod tests {
             ShiftType::Schedule,
             Vec::new(),
         );
-        let updated = EmployeeShift::new(
+        let updated = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(11),
             JobId::from_u128(35),

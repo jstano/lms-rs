@@ -113,7 +113,7 @@ mod tests {
         to: LocalDateTime,
         job: JobId,
     ) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(11),
             job,

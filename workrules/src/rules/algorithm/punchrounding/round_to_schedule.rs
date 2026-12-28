@@ -243,7 +243,7 @@ mod tests {
 
     /// A worked shift with a single punch of the given type.
     fn shift(punch_type: PunchType, time: LocalDateTime, job_id: JobId) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             job_id,
@@ -260,7 +260,7 @@ mod tests {
 
     /// A scheduled shift spanning the given times.
     fn schedule(job_id: JobId, start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(9),
             EmployeeId::from_u128(100),
             job_id,
@@ -478,7 +478,7 @@ mod tests {
 
     #[test]
     fn a_schedule_with_no_boundary_is_skipped() {
-        let no_times = EmployeeShift::new(
+        let no_times = EmployeeShift::test(
             EmployeeShiftId::from_u128(9),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

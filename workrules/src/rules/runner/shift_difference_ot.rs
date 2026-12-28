@@ -193,7 +193,7 @@ mod tests {
             default_rule_set: &default_set,
         };
         let rule_set = set();
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), today(), ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), today(), ShiftType::Actual, Vec::new());
         let mut c = TimeCardData::new()
             .with_employee(employee())
             .with_shifts(vec![shift])
@@ -223,7 +223,7 @@ mod tests {
             default_rule_set: &default_set,
         };
         let rule_set = set();
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), today(), ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), today(), ShiftType::Actual, Vec::new());
         let mut c = TimeCardData::new()
             .with_employee(Employee::test(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(vec![shift])

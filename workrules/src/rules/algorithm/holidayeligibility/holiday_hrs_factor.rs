@@ -69,7 +69,7 @@ mod tests {
     }
     /// A worker who put in `hours` on the holiday.
     fn card(hours: f64) -> TimeCardData {
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(7),
             JobId::from_u128(3),
@@ -116,7 +116,7 @@ mod tests {
     fn the_before_and_after_check_can_zero_the_hours() {
         let fakes = Fakes::new();
         // A schedule before the holiday that was never worked.
-        let missed = EmployeeShift::new(
+        let missed = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(7),
             JobId::from_u128(3),

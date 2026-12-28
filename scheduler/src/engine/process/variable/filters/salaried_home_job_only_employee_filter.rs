@@ -102,7 +102,7 @@ mod tests {
     }
 
     fn shift() -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(1),
             JobId::from_u128(500),
             LocalDate::of(2024, 1, 1),
@@ -115,7 +115,7 @@ mod tests {
     fn model() -> ScheduleModel {
         let range =
             date_range_rs::DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 1));
-        let property = crate::entity::property::Property::new(PropertyId::from_u128(1), range);
+        let property = crate::entity::property::Property::test(PropertyId::from_u128(1), range);
         ScheduleModel::new(property, range)
     }
 

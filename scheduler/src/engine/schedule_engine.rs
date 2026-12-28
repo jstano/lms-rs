@@ -327,7 +327,7 @@ mod tests {
         schedule_mode: Option<crate::entity::schedule_mode::ScheduleMode>,
     ) -> ScheduleModel {
         let current_week = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let mut property = Property::new(PropertyId::from_u128(1), current_week);
+        let mut property = Property::test(PropertyId::from_u128(1), current_week);
         if let Some(mode) = schedule_mode {
             property = property.with_schedule_mode(mode);
         }
@@ -618,7 +618,7 @@ mod tests {
             let range = DateRange::new(date, date);
 
             // --- ScheduleModelLoader: one balance-schedules job with one qualifying employee ---
-            let mut property = Property::new(PropertyId::from_u128(1), range);
+            let mut property = Property::test(PropertyId::from_u128(1), range);
             if let Some(mode) = schedule_mode {
                 property = property.with_schedule_mode(mode);
             }

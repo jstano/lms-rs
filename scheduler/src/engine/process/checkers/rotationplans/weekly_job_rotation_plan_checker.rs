@@ -83,7 +83,7 @@ mod tests {
         let mut employee_data = EmployeeData::new(employee, ScheduleCalcDataSet::default(), 0);
 
         for (index, date) in shift_dates.iter().enumerate() {
-            let shift = EmployeeShift::new(
+            let shift = EmployeeShift::test(
                 EmployeeShiftId::from_u128(index as u128),
                 EmployeeId::from_u128(1),
                 *date,
@@ -111,7 +111,7 @@ mod tests {
         let thu = LocalDate::of(2024, 1, 4);
 
         let employee_data = employee_data_with_shifts(&[mon, tue, wed]);
-        let candidate_shift = EmployeeShift::new(
+        let candidate_shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(99),
             EmployeeId::from_u128(1),
             thu,
@@ -132,7 +132,7 @@ mod tests {
         let tue = LocalDate::of(2024, 1, 2);
 
         let employee_data = employee_data_with_shifts(&[mon]);
-        let candidate_shift = EmployeeShift::new(
+        let candidate_shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(99),
             EmployeeId::from_u128(1),
             tue,

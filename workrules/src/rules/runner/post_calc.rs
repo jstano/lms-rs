@@ -346,7 +346,7 @@ mod tests {
         )
     }
     fn shift(id: EmployeeShiftId, job: JobId, day: i32) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job, d(day), ShiftType::Actual, vec![])
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job, d(day), ShiftType::Actual, vec![])
             .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), d(day), Some(HoursDistributionType::REGULAR_ID), 8.0, 0.0)])
     }
     /// Pay period 4-17 May; calculation starts the 4th.

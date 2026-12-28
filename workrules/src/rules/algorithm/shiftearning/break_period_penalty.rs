@@ -233,7 +233,7 @@ mod tests {
             id += 2;
         }
         punches.push(p(EmployeeShiftPunchId::from_u128(id), PunchType::Out, at(out_hour, 0)));
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(7),
             EmployeeId::from_u128(1),
             JOB,

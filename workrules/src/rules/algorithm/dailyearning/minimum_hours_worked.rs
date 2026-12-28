@@ -198,7 +198,7 @@ mod tests {
     /// OUT punch `hours` later and `netHours = hours`.
     fn shift(date: LocalDate, hours: f64, job: JobId) -> EmployeeShift {
         let out = midnight(date).plus_hours(hours as i64);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             job,
@@ -375,7 +375,7 @@ mod tests {
     #[test]
     fn with_no_out_punches_the_first_shift_is_primary() {
         let no_out = |job| {
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), job, today(), ShiftType::Actual, Vec::new())
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), job, today(), ShiftType::Actual, Vec::new())
                 .with_net_hours(2.0)
         };
         let mut c = card(

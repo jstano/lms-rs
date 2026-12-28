@@ -87,7 +87,7 @@ mod tests {
     fn valid_shift(worked_hours: f64) -> EmployeeShift {
         let start = LocalDateTime::of(2014, 2, 19, 8, 0, 0);
         let end = LocalDateTime::of(2014, 2, 19, 16, 0, 0);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),

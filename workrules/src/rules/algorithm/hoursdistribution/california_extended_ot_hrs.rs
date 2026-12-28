@@ -401,7 +401,7 @@ mod tests {
     /// `newEmployeeShift(netHours, date)` — one regular distribution on the
     /// shift date carrying the whole shift.
     pub(super) fn shift(id: EmployeeShiftId, hours: f64, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_net_hours(hours)
             .with_hours_distributions(vec![regular(date, hours)])
     }
@@ -771,7 +771,7 @@ mod java_parity_tests {
         first: (LocalDate, f64),
         second: (LocalDate, f64),
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, first.0, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, first.0, ShiftType::Actual, Vec::new())
             .with_net_hours(net)
             .with_hours_distributions(vec![regular(first.0, first.1), regular(second.0, second.1)])
     }
@@ -823,7 +823,7 @@ mod java_parity_tests {
         // eight regular hours out of nine original, plus one overtime hour.
         let mut carried = HoursDistribution::new(PropertyId::from_u128(1), day(22), Some(REGULAR), 8.0, 0.0);
         carried.set_original_hours(9.0);
-        let first = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, day(22), ShiftType::Actual, Vec::new())
+        let first = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, day(22), ShiftType::Actual, Vec::new())
             .with_net_hours(9.0)
             .with_hours_distributions(vec![
                 carried,

@@ -176,7 +176,7 @@ mod tests {
         ];
         let planned = start.map(|s| PlannedShift::new(s, duration));
 
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), s_date(start), ShiftType::Schedule, punches)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), s_date(start), ShiftType::Schedule, punches)
             .with_times(start, end)
             .with_planned_shift(planned)
             .with_worked_hours(duration)

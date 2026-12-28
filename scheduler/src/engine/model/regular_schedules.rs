@@ -223,7 +223,7 @@ mod tests {
 
     fn model_with(employees: Vec<Employee>, job_data: JobData) -> ScheduleModel {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         let mut model = ScheduleModel::new(property, range);
 
         let mut job_list = JobList::new();

@@ -283,7 +283,7 @@ mod tests {
     }
 
     fn shift(date: LocalDate, net: f64, reg: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(7), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(7), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
             .with_net_hours(net)
             .with_reg_hours(reg)
     }

@@ -87,7 +87,7 @@ mod tests {
 
     /// 2014-05-06 is a Tuesday: database weekday 3.
     fn shift(hours: f64) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(4),
             EmployeeId::from_u128(1),
             JobId::from_u128(9),

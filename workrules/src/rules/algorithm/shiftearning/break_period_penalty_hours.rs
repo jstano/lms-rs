@@ -146,7 +146,7 @@ mod tests {
             id += 2;
         }
         punches.push(punch(EmployeeShiftPunchId::from_u128(id), PunchType::Out, at(17, 0)));
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(3),
             EmployeeId::from_u128(1),
             JOB,

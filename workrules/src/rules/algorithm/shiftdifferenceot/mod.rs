@@ -599,7 +599,7 @@ mod tests {
     ) -> EmployeeShift {
         let d = today().plus_days(day);
         let at = |h| d.at_time(joda_rs::LocalTime::of(h, 0, 0));
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JobId::from_u128(1), d, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JobId::from_u128(1), d, ShiftType::Actual, Vec::new())
             .with_property_id(PropertyId::from_u128(1))
             .with_times(Some(at(from)), Some(at(to)))
             .with_hours_distributions(dists)
@@ -892,7 +892,7 @@ mod tests {
     #[test]
     fn non_actual_shifts_and_salaried_exempt_jobs_are_ignored() {
         let mut shifts = single_day();
-        shifts[1] = EmployeeShift::new(
+        shifts[1] = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),

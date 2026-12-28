@@ -393,7 +393,7 @@ mod tests {
     }
 
     fn shift(date: LocalDate, job_id: JobId, worked_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), job_id, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), job_id, date, ShiftType::Actual, Vec::new())
             .with_worked_hours(worked_hours)
     }
 
@@ -472,7 +472,7 @@ mod tests {
             } else {
                 Vec::new()
             };
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), job_id, date, shift_type, Vec::new())
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), job_id, date, shift_type, Vec::new())
                 .with_worked_hours(worked_hours)
                 .with_errors(errors)
         }

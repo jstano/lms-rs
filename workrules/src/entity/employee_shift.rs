@@ -74,7 +74,7 @@ pub struct EmployeeShift {
     reg_hours: f64,
     adj_hours: f64,
     reg_rate: f64,
-    shift_category_id: Option<ShiftCategoryId>,
+    shift_category_id: ShiftCategoryId,
     planned_shift: Option<PlannedShift>,
     /// Stands in for `workedAdjustmentsEmpty()` until the adjustments entity
     /// is ported. `true` matches a shift with no worked adjustments, which is
@@ -115,6 +115,7 @@ impl EmployeeShift {
         shift_date: LocalDate,
         shift_type: ShiftType,
         punches: Vec<EmployeeShiftPunch>,
+        shift_category_id: ShiftCategoryId,
     ) -> Self {
         Self {
             id,
@@ -132,7 +133,7 @@ impl EmployeeShift {
             reg_hours: 0.0,
             adj_hours: 0.0,
             reg_rate: 0.0,
-            shift_category_id: None,
+            shift_category_id,
             planned_shift: None,
             worked_adjustments_empty: true,
             schedule_lunch_adjustment: false,
@@ -142,6 +143,20 @@ impl EmployeeShift {
             mgr_approved_by: None,
             mgr_approved_dt: None,
         }
+    }
+
+    /// A shift for tests that don't care about the shift category.
+    #[cfg(test)]
+    pub(crate) fn test(
+        id: EmployeeShiftId,
+        employee_id: EmployeeId,
+        job_id: JobId,
+        shift_date: LocalDate,
+        shift_type: ShiftType,
+        punches: Vec<EmployeeShiftPunch>,
+    ) -> Self {
+        let category = ShiftCategoryId::from_u128(999_999);
+        Self::new(id, employee_id, job_id, shift_date, shift_type, punches, category)
     }
 
     /// Set the persisted errors, as loading from the database would.
@@ -278,7 +293,7 @@ impl EmployeeShift {
 
     /// Tag the shift with a shift category. `setShiftCategory()`.
     #[must_use]
-    pub fn with_shift_category_id(mut self, shift_category_id: Option<ShiftCategoryId>) -> Self {
+    pub fn with_shift_category_id(mut self, shift_category_id: ShiftCategoryId) -> Self {
         self.shift_category_id = shift_category_id;
         self
     }
@@ -432,8 +447,8 @@ impl EmployeeShift {
         self.reg_rate = reg_rate;
     }
 
-    /// The configured tag this shift carries, if any. `getShiftCategory().getID()`.
-    pub fn shift_category_id(&self) -> Option<ShiftCategoryId> {
+    /// The configured tag this shift carries. `getShiftCategory().getID()`.
+    pub fn shift_category_id(&self) -> ShiftCategoryId {
         self.shift_category_id
     }
 
@@ -620,7 +635,7 @@ impl EmployeeShift {
     /// `setShiftCategory()`. Java also mirrors the category onto the planned
     /// shift; this crate's [`PlannedShift`] carries no category, so there is
     /// nothing to mirror.
-    pub fn set_shift_category_id(&mut self, shift_category_id: Option<ShiftCategoryId>) {
+    pub fn set_shift_category_id(&mut self, shift_category_id: ShiftCategoryId) {
         self.shift_category_id = shift_category_id;
     }
 
@@ -1308,7 +1323,7 @@ mod tests {
     }
 
     fn shift(punches: Vec<EmployeeShiftPunch>) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -1490,7 +1505,7 @@ mod tests {
     #[test]
     fn a_scheduled_shift_with_errors_still_computes_hours() {
         // calcWorkedHours short-circuits on shiftType != ACTUAL.
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

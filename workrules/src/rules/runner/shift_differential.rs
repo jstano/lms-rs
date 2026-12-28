@@ -202,8 +202,8 @@ mod tests {
     #[test]
     fn clean_up_earnings_should_not_remove_earnings_attached_to_shifts_in_closed_periods() {
         let registry = Registry(Recorder::default());
-        let open_shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), start(), ShiftType::Actual, Vec::new());
-        let closed_shift = EmployeeShift::new(
+        let open_shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), start(), ShiftType::Actual, Vec::new());
+        let closed_shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             JobId::from_u128(10),
@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn run_shift_differential_rules() {
         let registry = Registry(Recorder::default());
-        let shift = |id| EmployeeShift::new(id, EmployeeId::from_u128(1), JobId::from_u128(10), start(), ShiftType::Actual, Vec::new());
+        let shift = |id| EmployeeShift::test(id, EmployeeId::from_u128(1), JobId::from_u128(10), start(), ShiftType::Actual, Vec::new());
         let with_error = shift(EmployeeShiftId::from_u128(1)).with_errors(vec![ShiftErrorType::MissingOut]);
         let mut card = base_card().with_shifts(vec![with_error, shift(EmployeeShiftId::from_u128(2)), shift(EmployeeShiftId::from_u128(3))]);
         let item1 = RuleItem::new(
@@ -298,7 +298,7 @@ mod tests {
                 None
             }
         }
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), start(), ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), start(), ShiftType::Actual, Vec::new());
         let mut card = base_card().with_shifts(vec![shift]);
         let set = RuleSet::new(
             RuleSetId::from_u128(1),

@@ -90,7 +90,7 @@ mod tests {
         let loader = PreScheduleJobLoader::new(&port);
 
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
         let mut job_list = JobList::new();
         job_list.add_job_data(JobData::new(job(1)));

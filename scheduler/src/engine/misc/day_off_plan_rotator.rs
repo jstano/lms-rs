@@ -111,7 +111,7 @@ mod tests {
     fn rotates_every_loaded_plan_against_the_full_employee_list() {
         let period_start = LocalDate::of(2024, 1, 1);
         let range = DateRange::new(period_start, period_start);
-        let property = Property::new(PropertyId::from_u128(1), range).with_period_start_date(period_start);
+        let property = Property::test(PropertyId::from_u128(1), range).with_period_start_date(period_start);
 
         let plan1 = DayOffPlan::new(
             DayOffPlanId::from_u128(1),

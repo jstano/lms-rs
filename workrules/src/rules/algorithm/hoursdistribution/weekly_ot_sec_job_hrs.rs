@@ -301,7 +301,7 @@ mod tests {
     }
 
     fn shift(id: EmployeeShiftId, job_id: JobId, date: LocalDate, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job_id, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job_id, date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![regular(date, hours)])
     }
 
@@ -563,7 +563,7 @@ mod java_parity_tests {
         shift_date: LocalDate,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job_id, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job_id, shift_date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(distributions)
     }
 

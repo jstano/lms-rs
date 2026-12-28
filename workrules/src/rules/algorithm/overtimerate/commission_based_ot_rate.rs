@@ -199,7 +199,7 @@ mod tests {
         let date = LocalDate::of(2016, 6, 1);
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let shift =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
         let mut commission =
             EmployeeEarning::new(EmployeeEarningId::from_u128(2), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(22), date, 0.0, 0.0, EarningSource::Rule);
         commission.set_total_dollars(80.0);
@@ -225,7 +225,7 @@ mod tests {
         let date = LocalDate::of(2016, 6, 1);
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let shift =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
         let mut commission =
             EmployeeEarning::new(EmployeeEarningId::from_u128(2), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(22), date, 0.0, 0.0, EarningSource::Rule);
         commission.set_total_dollars(8.0);

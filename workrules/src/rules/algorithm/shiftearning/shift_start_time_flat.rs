@@ -126,7 +126,7 @@ mod tests {
         LocalDateTime::of(2014, 5, day, h, m, 0)
     }
     fn shift(start: LocalDateTime, end: LocalDateTime, net: f64) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(7),
             EmployeeId::from_u128(1),
             JobId::from_u128(9),
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn a_shift_without_both_times_or_with_no_in_punch_pays_nothing() {
-        let open = EmployeeShift::new(
+        let open = EmployeeShift::test(
             EmployeeShiftId::from_u128(7),
             EmployeeId::from_u128(1),
             JobId::from_u128(9),
@@ -208,7 +208,7 @@ mod tests {
         )
         .with_times(Some(at(6, 23, 0)), None);
         assert!(run(&open, night()).earnings().is_empty());
-        let no_in = EmployeeShift::new(
+        let no_in = EmployeeShift::test(
             EmployeeShiftId::from_u128(7),
             EmployeeId::from_u128(1),
             JobId::from_u128(9),

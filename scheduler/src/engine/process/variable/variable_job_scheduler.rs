@@ -204,7 +204,7 @@ mod tests {
     }
 
     fn shift_on(date: LocalDate, duration: f64) -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(0),
             JobId::from_u128(500),
             date,
@@ -237,7 +237,7 @@ mod tests {
         let mut job_list = JobList::new();
         job_list.add_job_data(job_data);
 
-        let property = Property::new(PropertyId::from_u128(1), date_range);
+        let property = Property::test(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_job_list(job_list);
         schedule_model.set_employee_list(EmployeeList::new());

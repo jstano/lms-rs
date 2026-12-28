@@ -160,7 +160,7 @@ mod tests {
         let time_card_port = FakeSchedulesTimeCardPort { data_sets };
         let loader = EmployeeListLoader::new(&employee_port, &time_card_port);
 
-        let property = crate::entity::property::Property::new(PropertyId::from_u128(1), range);
+        let property = crate::entity::property::Property::test(PropertyId::from_u128(1), range);
         let schedule_model = ScheduleModel::new(property, range);
 
         let employee_list = loader.load(&schedule_model);
@@ -187,7 +187,7 @@ mod tests {
         let time_card_port = FakeSchedulesTimeCardPort { data_sets };
         let loader = EmployeeListLoader::new(&employee_port, &time_card_port);
 
-        let property = crate::entity::property::Property::new(PropertyId::from_u128(1), range);
+        let property = crate::entity::property::Property::test(PropertyId::from_u128(1), range);
         let schedule_model = ScheduleModel::new(property, range);
 
         let employee_list = loader.load(&schedule_model);

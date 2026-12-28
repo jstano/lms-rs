@@ -172,7 +172,7 @@ mod tests {
     }
 
     fn shift(id: EmployeeShiftId, job_id: JobId, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(100), job_id, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(100), job_id, date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(11),
                 date,
@@ -318,7 +318,7 @@ mod tests {
     fn a_shift_dated_outside_the_window_still_counts_by_its_distributions() {
         // The filter is on distribution dates, so a shift dated the 11th that
         // distributed hours into the 10th counts for the 10th.
-        let overnight = EmployeeShift::new(
+        let overnight = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             HOURLY_JOB,
@@ -424,14 +424,14 @@ mod java_parity_tests {
     /// The punches the Groovy attaches are never read by this calculator; only
     /// the distribution dates and the job are.
     fn shift(shift_date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(11), shift_date, None, 8.0, 0.0)])
     }
 
     /// `empShiftWithPunchesSpanningDayCut` — a 20:00 start, so its hours land
     /// on the shift date **and** the next day.
     fn spanning_shift(shift_date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![
                 HoursDistribution::new(PropertyId::from_u128(11), shift_date, None, 4.0, 0.0),
                 HoursDistribution::new(PropertyId::from_u128(11), shift_date.plus_days(1), None, 4.0, 0.0),

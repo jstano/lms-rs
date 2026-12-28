@@ -83,7 +83,7 @@ mod tests {
     }
 
     fn shift(id: u128, date: LocalDate) -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(id),
             JobId::from_u128(1),
             date,
@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn round_robins_across_dates_instead_of_exhausting_one_date_first() {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 2));
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         let model = ScheduleModel::new(property, range);
 
         let mut job_data = JobData::new(job());
@@ -128,7 +128,7 @@ mod tests {
     #[test]
     fn shifts_outside_the_schedule_range_are_excluded() {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 1));
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         let model = ScheduleModel::new(property, range);
 
         let mut job_data = JobData::new(job());

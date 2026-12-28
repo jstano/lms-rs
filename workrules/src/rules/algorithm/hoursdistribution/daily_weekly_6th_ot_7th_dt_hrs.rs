@@ -762,7 +762,7 @@ mod tests {
     }
 
     pub(super) fn shift(id: EmployeeShiftId, hours: f64, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_net_hours(hours)
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
@@ -922,7 +922,7 @@ mod tests {
         // The filter is `distributionIsRegular()`, not `!distributionIsPremium()`.
         let mut card = card();
         card.shifts_mut()[1] =
-            EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, nov(22), ShiftType::Actual, Vec::new())
+            EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, nov(22), ShiftType::Actual, Vec::new())
                 .with_net_hours(20.0)
                 .with_hours_distributions(vec![HoursDistribution::new(
                     PropertyId::from_u128(1),

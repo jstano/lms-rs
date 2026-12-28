@@ -353,7 +353,7 @@ mod tests {
     }
 
     fn spec_shift() -> crate::entity::employee_shift::EmployeeShift {
-        crate::entity::employee_shift::EmployeeShift::new(
+        crate::entity::employee_shift::EmployeeShift::test(
             EmployeeShiftId::from_u128(0),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),

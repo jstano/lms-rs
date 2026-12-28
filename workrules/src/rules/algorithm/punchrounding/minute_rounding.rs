@@ -74,7 +74,7 @@ mod tests {
     use joda_rs::{LocalDate, LocalDateTime};
 
     fn shift_with(punch: EmployeeShiftPunch) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -184,7 +184,7 @@ mod java_parity_tests {
         source: PunchSource,
         params: RuleParams,
     ) -> LocalDateTime {
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

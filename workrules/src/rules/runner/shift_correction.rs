@@ -140,7 +140,7 @@ mod tests {
     }
 
     fn shift(id: EmployeeShiftId, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
     }
 
     fn item(id: RuleItemId, class: RuleClass, priority: Option<&str>) -> RuleItem {

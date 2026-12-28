@@ -301,7 +301,7 @@ mod tests {
         EmployeeShiftPunch::new(id, kind, PunchSource::Clock, time)
     }
     fn card(punches: Vec<EmployeeShiftPunch>) -> TimeCardData {
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(5),
@@ -535,7 +535,7 @@ mod tests {
     #[test]
     fn the_prior_punch_is_the_latest_other_punch_by_rounded_time_across_shifts() {
         // An OUT 10 minutes earlier on an earlier shift is the prior; BREAK further back is ignored.
-        let first = EmployeeShift::new(
+        let first = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(5),
@@ -547,7 +547,7 @@ mod tests {
                 punch(EmployeeShiftPunchId::from_u128(3), PunchType::Out, at(5, 20, 0)),
             ],
         );
-        let second = EmployeeShift::new(
+        let second = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             JobId::from_u128(5),

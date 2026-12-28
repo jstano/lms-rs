@@ -269,7 +269,7 @@ mod tests {
     fn shift(date: LocalDate) -> EmployeeShift {
         let at = |h, m| LocalDateTime::of(2013, 1, 1, h, m, 0);
         let p = |id, t, when| EmployeeShiftPunch::new(id, t, PunchSource::Clock, when);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JOB,

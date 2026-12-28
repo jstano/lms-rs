@@ -135,7 +135,7 @@ mod tests {
     }
 
     fn shift_with_times(shift_date: LocalDate, start: &str, end: &str) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new()).with_times(
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new()).with_times(
             Some(shift_date.at_time(LocalTime::parse(start))),
             Some(shift_date.at_time(LocalTime::parse(end))),
         )
@@ -150,7 +150,7 @@ mod tests {
         fn a_shift_that_falls_on_a_day_that_is_not_configured_is_not_restricted() {
             let dataset = TimeCardData::new();
             let shift_date = LocalDate::of(2018, 2, 28);
-            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new());
+            let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new());
             let params = rule_params! { DOW_MULTIPLE_PROP => "[0,1,2,3,5,6]" };
 
             let result = EarliestStartLatestEndTimeRule.can_employee_work_shift(
@@ -237,7 +237,7 @@ mod tests {
             // both), so this asserts the *acceptable window*'s own midnight
             // rollover, not anything about how the shift's own end date is
             // constructed.
-            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new())
+            let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new())
                 .with_times(
                     Some(shift_date.at_time(LocalTime::parse("20:00:01"))),
                     Some(shift_date.at_time(LocalTime::parse("04:59:59"))),

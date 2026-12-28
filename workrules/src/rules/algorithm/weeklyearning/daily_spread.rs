@@ -210,7 +210,7 @@ mod tests {
 
     fn shift_with_punches(in_hour: i32, out_hour: i32) -> EmployeeShift {
         let at = |h| day().at_time(joda_rs::LocalTime::of(h, 0, 0));
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JOB,
@@ -225,7 +225,7 @@ mod tests {
 
     /// The Groovy's adjustment-only shift: no punches, one WORKED adjustment.
     fn adjustment_only() -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, day(), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, day(), ShiftType::Actual, Vec::new())
             .with_worked_adjustments()
     }
 
@@ -339,7 +339,7 @@ mod tests {
         let at = |h| day().at_time(joda_rs::LocalTime::of(h, 0, 0));
         let mut in_punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(7));
         in_punch.set_adj_time(Some(at(7)));
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JOB,

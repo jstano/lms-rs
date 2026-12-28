@@ -149,7 +149,7 @@ mod tests {
     // ---- behaviour from the Java ----
 
     fn shift_with(distributions: Vec<HoursDistribution>) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),

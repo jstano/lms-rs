@@ -99,7 +99,7 @@ mod tests {
     ) -> EmployeeShift {
         let planned = (has_planned_shift && end.is_some())
             .then(|| crate::entity::planned_shift::PlannedShift::new(end.unwrap(), net_hours));
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),

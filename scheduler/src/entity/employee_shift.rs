@@ -51,7 +51,7 @@ pub struct EmployeeShift {
     planned_shift: Option<PlannedShift>,
     employee_id: EmployeeId,
     flags: i32,
-    shift_category_id: Option<ShiftCategoryId>,
+    shift_category_id: ShiftCategoryId,
     errors: Vec<EmployeeShiftError>,
     hours_distributions: Vec<HoursDistribution>,
 }
@@ -64,6 +64,7 @@ impl EmployeeShift {
         start_date_time: LocalDateTime,
         job_id: JobId,
         labor_structure_id: Option<LaborStructureId>,
+        shift_category_id: ShiftCategoryId,
     ) -> Self {
         Self {
             id,
@@ -76,10 +77,24 @@ impl EmployeeShift {
             planned_shift: None,
             employee_id,
             flags: 0,
-            shift_category_id: None,
+            shift_category_id,
             errors: Vec::new(),
             hours_distributions: Vec::new(),
         }
+    }
+
+    /// A shift for tests that don't care about the shift category.
+    #[cfg(test)]
+    pub(crate) fn test(
+        id: EmployeeShiftId,
+        employee_id: EmployeeId,
+        shift_date: LocalDate,
+        start_date_time: LocalDateTime,
+        job_id: JobId,
+        labor_structure_id: Option<LaborStructureId>,
+    ) -> Self {
+        let category = ShiftCategoryId::from_u128(999_999);
+        Self::new(id, employee_id, shift_date, start_date_time, job_id, labor_structure_id, category)
     }
 
     /// `setEndDateTime(LocalDateTime)`.
@@ -107,13 +122,6 @@ impl EmployeeShift {
     #[must_use]
     pub fn with_flags(mut self, flags: i32) -> Self {
         self.flags = flags;
-        self
-    }
-
-    /// `setShiftCategory(ShiftCategory)`.
-    #[must_use]
-    pub fn with_shift_category_id(mut self, shift_category_id: Option<ShiftCategoryId>) -> Self {
-        self.shift_category_id = shift_category_id;
         self
     }
 
@@ -175,7 +183,7 @@ impl EmployeeShift {
     }
 
     /// `getShiftCategory().getID()` — `null` when unset.
-    pub fn shift_category_id(&self) -> Option<ShiftCategoryId> {
+    pub fn shift_category_id(&self) -> ShiftCategoryId {
         self.shift_category_id
     }
 

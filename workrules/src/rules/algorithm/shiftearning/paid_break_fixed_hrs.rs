@@ -144,7 +144,7 @@ mod tests {
     /// 8:00-16:00 with a break from `(bh, bm)` for `len_min` minutes.
     fn shift(bh: i32, bm: i32, len_min: i64, net: f64) -> EmployeeShift {
         let back = at(bh, bm).plus_minutes(len_min);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(3),
             EmployeeId::from_u128(1),
             JOB,
@@ -236,7 +236,7 @@ mod tests {
     fn a_shift_without_a_break_fails_the_break_check() {
         let mut p = base();
         p.set(CHECK_MIN_BREAK_PROP, "true");
-        let no_break = EmployeeShift::new(
+        let no_break = EmployeeShift::test(
             EmployeeShiftId::from_u128(3),
             EmployeeId::from_u128(1),
             JOB,

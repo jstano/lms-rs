@@ -35,7 +35,7 @@
 //! | `PostPunchResponseLogDAO` | 3 | `getPostPunchResponseLogForDate` | `PostPunchResponseLog` |
 //! | `WatsonUserDAO` | 2 | — | `WatsonUser` |
 
-use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, LaborStructureId, PropertyId, RuleItemId, SalaryDistId, UserId};
+use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, LaborStructureId, PropertyId, RuleItemId, SalaryDistId, ShiftCategoryId, UserId};
 use crate::common::enums::shift_type::ShiftType;
 use crate::entity::accrual_transaction::AccrualTransaction;
 use crate::entity::labor_structure::LaborStructure;
@@ -700,6 +700,14 @@ pub trait OnClockPort {
 pub trait SalaryDistPort {
     /// `findByID(int)`.
     fn find_by_id(&self, id: SalaryDistId) -> Option<crate::entity::salary_dist::SalaryDist>;
+}
+
+/// A property's default shift category, for a shift built without one of its own.
+/// `Property.getDefaultShiftCategory()`.
+pub trait DefaultShiftCategoryPort {
+    /// The category's id. The column is nullable, but loading a property that has
+    /// none should fail.
+    fn default_shift_category_id(&self, property_id: PropertyId) -> ShiftCategoryId;
 }
 
 /// The id of the property the user is working in. `CurrentProperty.getProperty().getID()`.

@@ -606,7 +606,7 @@ mod tests {
         end: LocalDateTime,
         hours: f64,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, day(date_offset), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, day(date_offset), ShiftType::Actual, Vec::new())
             .with_times(Some(start), Some(end))
             .with_net_hours(hours)
             .with_hours_distributions(vec![HoursDistribution::new(
@@ -743,7 +743,7 @@ mod tests {
         let mut card = card(
             vec![
                 shift(EmployeeShiftId::from_u128(1), 0, at(0, 4, 0), at(0, 8, 0), 4.0),
-                EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, day(0), ShiftType::Actual, Vec::new())
+                EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, day(0), ShiftType::Actual, Vec::new())
                     .with_worked_adjustments()
                     .with_net_hours(4.0)
                     .with_hours_distributions(vec![HoursDistribution::new(

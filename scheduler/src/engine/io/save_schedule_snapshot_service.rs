@@ -180,12 +180,12 @@ mod tests {
         let mut job_list = JobList::new();
         job_list.add_job_data(JobData::new(job(1)));
 
-        let property = Property::new(PropertyId::from_u128(1), date_range);
+        let property = Property::test(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_job_list(job_list);
         schedule_model.set_employee_list(EmployeeList::new());
 
-        let planned_shift = PlannedShift::new(
+        let planned_shift = PlannedShift::test(
             PlannedShiftId::from_u128(10),
             JobId::from_u128(1),
             LocalDate::of(2024, 1, 1),
@@ -193,7 +193,7 @@ mod tests {
             8.0,
             None,
         );
-        let scheduled_shift = EmployeeShift::new(
+        let scheduled_shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(20),
             EmployeeId::from_u128(1),
             LocalDate::of(2024, 1, 1),

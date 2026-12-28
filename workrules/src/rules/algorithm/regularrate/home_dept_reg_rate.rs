@@ -170,7 +170,7 @@ mod tests {
 
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 7.5, true)]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_net_hours(8.0);
         let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
         let rule = HomeDeptRegRateRule::new(labor_structures);
@@ -201,7 +201,7 @@ mod tests {
 
             let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(1), 7.5, true)]);
             let dataset = TimeCardData::new().with_employee(employee);
-            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+            let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                 .with_net_hours(8.0);
             let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
             let rule = HomeDeptRegRateRule::new(labor_structures);
@@ -231,7 +231,7 @@ mod tests {
                 let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(1), 7.5, false)]);
                 let dataset = TimeCardData::new().with_employee(employee);
                 let shift =
-                    EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+                    EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                         .with_net_hours(8.0);
                 let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
                 let rule = HomeDeptRegRateRule::new(labor_structures);

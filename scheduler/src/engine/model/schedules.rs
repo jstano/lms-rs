@@ -195,7 +195,7 @@ mod tests {
     use joda_rs::LocalDateTime;
 
     fn shift(id: u128, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(id),
             EmployeeId::from_u128(1),
             date,
@@ -294,7 +294,7 @@ mod tests {
 
     #[test]
     fn find_first_and_last_shift_on_date_pick_by_start_time() {
-        let earlier = EmployeeShift::new(
+        let earlier = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             LocalDate::of(2024, 1, 10),
@@ -302,7 +302,7 @@ mod tests {
             JobId::from_u128(1),
             None,
         );
-        let later = EmployeeShift::new(
+        let later = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             LocalDate::of(2024, 1, 10),

@@ -205,16 +205,16 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 
 - [x] `employee.hire_date`, `seniority_date`, `pay_group_id`: required in schema, optional in `workrules` (`hire_date` is also optional in `scheduler`)
 - [x] `employee_job_status.seniority_date`: required in schema, optional in `workrules`
-- [ ] `employee_shift.shift_category_id`: required in schema, optional in Rust
-- [ ] `planned_shift.shift_category_id`: required in schema, optional in `scheduler`
-- [ ] `pre_schedule.shift_category_id`: required in schema, optional in `scheduler`
+- [x] `employee_shift.shift_category_id`: required in schema, optional in Rust
+- [x] `planned_shift.shift_category_id`: required in schema, optional in `scheduler`
+- [x] `pre_schedule.shift_category_id`: required in schema, optional in `scheduler`
 - [ ] `hours_distribution.hours_distribution_type_id`: part of the primary key, optional in `workrules`
 - [ ] `employee_job_status.pay_type_code`: required in schema, optional in `scheduler`
 - [ ] `employee_job_status.contract_hours`: optional in schema and `workrules`, required in `scheduler`
 - [ ] `employee_shift_punch.rounded`: optional enum in schema, `bool` in `workrules`
 - [ ] `flow_pattern.total_actual`: decimal in schema, `i32` `total_units` in `planner`
 - [ ] `flow_plan.start_date`, `end_date`: required in schema, missing in `planner`
-- [ ] Audit every remaining Rust field against its column (only spot-checked so far)
+- [ ] Audit every remaining Rust field against its column (only spot-checked so far). Known: `planner` `PlannedShift` has no `shift_category_id`
 - [ ] Decide whether entities that differ between crates (`Employee`, `EmployeeShift`, `PlannedShift`, `Property`) stay per-crate or move to a shared crate
 - [ ] Check which date `workrules` means by `period_end_date`: `property.period_end_date` or `current_pp_end_date`
 
@@ -231,6 +231,20 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-28: Phase 5, shift category on `employee_shift`, `planned_shift`, `pre_schedule`
+
+- Done as one chunk, since employee shifts take their category from the other two.
+- Decided: the columns stay required, and the fields in `scheduler` and `workrules` lost their
+  `Option`.
+- Ported Java's fallback to the property's default category in `scheduler`, where regular and
+  variable scheduling created shifts with none.
+- Decided: `scheduler` `Property` requires `default_shift_category_id`, although the column is
+  optional. A loader should fail on a property without one.
+- Decided: the missing-break rule's temporary shift takes the property default, through the new
+  `workrules` `DefaultShiftCategoryPort` (Java gives it none).
+- Tests that don't care use the `test` constructors.
+- Left: the rest of Phase 5.
 
 ### 2026-12-27: Phase 5, `employee_job_status.seniority_date`
 

@@ -280,7 +280,7 @@ mod tests {
     fn base_card(has_shifts: bool, has_earnings: bool) -> TimeCardData {
         let tomorrow = today().plus_days(1);
         let shift = |id| {
-            EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, tomorrow, ShiftType::Actual, Vec::new())
+            EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, tomorrow, ShiftType::Actual, Vec::new())
                 .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), tomorrow, None, 1.0, 0.0)])
         };
         TimeCardData::new()

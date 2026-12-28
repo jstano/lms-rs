@@ -193,7 +193,7 @@ mod tests {
     fn card(hours_per_day: f64, days: i32) -> TimeCardData {
         let shifts = (0..days)
             .map(|n| {
-                EmployeeShift::new(EmployeeShiftId::from_u128((n + 1) as u128), EmployeeId::from_u128(1), JOB, d(5 + n), ShiftType::Actual, Vec::new())
+                EmployeeShift::test(EmployeeShiftId::from_u128((n + 1) as u128), EmployeeId::from_u128(1), JOB, d(5 + n), ShiftType::Actual, Vec::new())
                     .with_net_hours(hours_per_day)
             })
             .collect();

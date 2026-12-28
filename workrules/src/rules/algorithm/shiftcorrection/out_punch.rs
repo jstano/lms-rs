@@ -115,7 +115,7 @@ mod tests {
         let mut in_punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(8, 0));
         in_punch.set_badge_no("B7");
         in_punch.set_rounded(true);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn a_shift_with_no_in_punch_is_left_alone() {
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),

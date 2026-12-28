@@ -191,7 +191,7 @@ mod java_parity_tests {
         let date2 = LocalDate::of(2013, 1, 2);
         let date_range = DateRange::new(date1, date1);
 
-        let planned_shift1 = PlannedShift::new(
+        let planned_shift1 = PlannedShift::test(
             PlannedShiftId::from_u128(1),
             JobId::from_u128(1),
             date1,
@@ -199,7 +199,7 @@ mod java_parity_tests {
             8.0,
             None,
         );
-        let planned_shift2 = PlannedShift::new(
+        let planned_shift2 = PlannedShift::test(
             PlannedShiftId::from_u128(2),
             JobId::from_u128(2),
             date1,
@@ -207,7 +207,7 @@ mod java_parity_tests {
             8.0,
             None,
         );
-        let planned_shift3 = PlannedShift::new(
+        let planned_shift3 = PlannedShift::test(
             PlannedShiftId::from_u128(3),
             JobId::from_u128(1),
             date2,
@@ -219,7 +219,7 @@ mod java_parity_tests {
         let mut job_data1 = JobData::new(job(1));
         job_data1.planned_shifts_mut().push(planned_shift1);
 
-        let employee_shift1 = EmployeeShift::new(
+        let employee_shift1 = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             date1,
@@ -228,7 +228,7 @@ mod java_parity_tests {
             None,
         )
         .with_planned_shift(planned_shift1);
-        let employee_shift2 = EmployeeShift::new(
+        let employee_shift2 = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             date1,
@@ -237,7 +237,7 @@ mod java_parity_tests {
             None,
         )
         .with_planned_shift(planned_shift2);
-        let employee_shift3 = EmployeeShift::new(
+        let employee_shift3 = EmployeeShift::test(
             EmployeeShiftId::from_u128(3),
             EmployeeId::from_u128(1),
             date2,
@@ -259,7 +259,7 @@ mod java_parity_tests {
         let mut job_list = JobList::new();
         job_list.add_job_data(job_data1);
 
-        let property = Property::new(PropertyId::from_u128(1), date_range);
+        let property = Property::test(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_job_list(job_list);
         schedule_model.set_employee_list(employee_list);

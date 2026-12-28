@@ -70,12 +70,12 @@ mod tests {
     }
 
     fn schedule_model(range: DateRange) -> ScheduleModel {
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         ScheduleModel::new(property, range)
     }
 
     fn shift(id: u128, date: LocalDate) -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(id),
             JobId::from_u128(1),
             date,

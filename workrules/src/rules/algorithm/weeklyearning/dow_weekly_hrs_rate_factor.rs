@@ -192,7 +192,7 @@ mod tests {
     /// `LaborTestUtils.shiftWithPunches`: an 8h / 4h shift whose stored net
     /// hours are the punch span.
     fn shift(id: EmployeeShiftId, date: LocalDate, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
     }
 
     fn earning(type_id: EarningTypeId, date: LocalDate) -> EmployeeEarning {

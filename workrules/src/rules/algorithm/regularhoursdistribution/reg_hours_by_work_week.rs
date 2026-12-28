@@ -135,7 +135,7 @@ mod tests {
     }
 
     fn shift_from_to(start: joda_rs::LocalDateTime, end: joda_rs::LocalDateTime) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -258,7 +258,7 @@ mod java_parity_tests {
         end: joda_rs::LocalDateTime,
         punches: Vec<EmployeeShiftPunch>,
     ) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, punches)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, punches)
             .with_property_id(PropertyId::from_u128(1))
             .with_times(Some(start), Some(end))
         .with_property_id(PropertyId::from_u128(1))
@@ -373,7 +373,7 @@ mod java_parity_tests {
     fn irrational_numbers_are_rounded_correctly() {
         let start = midnight_tomorrow().minus_hours(4).minus_minutes(2);
         let end = midnight_tomorrow().plus_hours(6);
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),

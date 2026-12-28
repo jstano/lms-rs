@@ -57,7 +57,7 @@ mod tests {
         #[test]
         fn should_always_return_ok_with_no_message() {
             let dataset = TimeCardData::new();
-            let shift = EmployeeShift::new(
+            let shift = EmployeeShift::test(
                 EmployeeShiftId::from_u128(1),
                 EmployeeId::from_u128(100),
                 JobId::from_u128(1),

@@ -101,7 +101,7 @@ impl<'a> PlannedShiftScheduler<'a> {
             let mut employee_shift = employee_shift_creator.create_shift(
                 employee_data.employee(),
                 planned_shift,
-                None,
+                schedule_model.property().default_shift_category_id(),
                 VARIABLE_FLAG,
             );
 
@@ -352,7 +352,7 @@ mod tests {
     }
 
     fn shift() -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(1),
             JobId::from_u128(500),
             LocalDate::of(2024, 1, 1),
@@ -395,7 +395,8 @@ mod tests {
     fn the_employee_with_the_better_schedule_order_wins_the_shift() {
         let date1 = LocalDate::of(2024, 1, 1);
         let date_range = DateRange::new(date1, date1);
-        let property = Property::new(PropertyId::from_u128(1), date_range);
+        let default_category = ids::ShiftCategoryId::from_u128(7);
+        let property = Property::new(PropertyId::from_u128(1), date_range, default_category);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         let mut job_list = JobList::new();
@@ -461,6 +462,8 @@ mod tests {
             schedule_model.new_shift_list().employee_shifts()[0].employee_id(),
             EmployeeId::from_u128(2)
         );
+        // The property's default category, not the planned shift's.
+        assert_eq!(schedule_model.new_shift_list().employee_shifts()[0].shift_category_id(), default_category);
 
         // Employee 2 (schedule_order 1) won; both employees are back in the employee list.
         let employee_list = schedule_model.employee_list().unwrap();

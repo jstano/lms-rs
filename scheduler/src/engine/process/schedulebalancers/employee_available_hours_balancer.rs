@@ -138,7 +138,7 @@ mod java_parity_tests {
         let mut employee_list = EmployeeList::new();
         employee_list.add_employee_data(EmployeeData::new(employee, Default::default(), 0));
 
-        let property = Property::new(PropertyId::from_u128(1), date_range);
+        let property = Property::test(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_employee_list(employee_list);
 

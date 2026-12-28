@@ -144,7 +144,7 @@ mod tests {
     }
 
     fn shift(id: u128, job_id: JobId) -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(id),
             job_id,
             LocalDate::of(2024, 1, 1),
@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn merges_grouped_jobs_planned_shifts_into_the_lowest_order_no_job() {
         let date_range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 1));
-        let property = Property::new(PropertyId::from_u128(1), date_range);
+        let property = Property::test(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         let mut job_data_10 = JobData::new(job(10));

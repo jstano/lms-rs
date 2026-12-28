@@ -104,7 +104,7 @@ mod tests {
     }
 
     fn valid_shift() -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),
@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn a_shift_with_only_one_punch_is_not_valid() {
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),

@@ -234,7 +234,7 @@ mod tests {
         category: ShiftCategoryId,
         job: JobId,
     ) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(0),
             EmployeeId::from_u128(100),
             job,
@@ -246,7 +246,7 @@ mod tests {
             ],
         )
         .with_times(Some(start), Some(end))
-        .with_shift_category_id(Some(category))
+        .with_shift_category_id(category)
     }
 
     fn actual(s: LocalDateTime, e: LocalDateTime, category: ShiftCategoryId, job: JobId) -> EmployeeShift {
@@ -445,7 +445,7 @@ mod tests {
     /// `actualWithError`: the first punch's type is flipped to BACK, leaving no IN.
     #[test]
     fn shift_with_errors() {
-        let s = EmployeeShift::new(
+        let s = EmployeeShift::test(
             EmployeeShiftId::from_u128(0),
             EmployeeId::from_u128(100),
             FRONT_DESK,
@@ -457,7 +457,7 @@ mod tests {
             ],
         )
         .with_times(Some(time(8, 0)), Some(time(16, 0)))
-        .with_shift_category_id(Some(DEF_CATEGORY));
+        .with_shift_category_id(DEF_CATEGORY);
         assert!(
             !s.derived_errors().is_empty(),
             "fixture must carry an error"

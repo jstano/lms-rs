@@ -36,7 +36,7 @@ pub struct PlannedShift {
     duration: f64,
     labor_structure_order_no: Option<i32>,
     labor_structure_id: Option<LaborStructureId>,
-    shift_category_id: Option<ShiftCategoryId>,
+    shift_category_id: ShiftCategoryId,
 }
 
 impl PlannedShift {
@@ -48,6 +48,7 @@ impl PlannedShift {
         start_date_time: LocalDateTime,
         duration: f64,
         labor_structure_order_no: Option<i32>,
+        shift_category_id: ShiftCategoryId,
     ) -> Self {
         Self {
             id,
@@ -59,8 +60,22 @@ impl PlannedShift {
             duration,
             labor_structure_order_no,
             labor_structure_id: None,
-            shift_category_id: None,
+            shift_category_id,
         }
+    }
+
+    /// A shift for tests that don't care about the shift category.
+    #[cfg(test)]
+    pub(crate) fn test(
+        id: PlannedShiftId,
+        job_id: JobId,
+        shift_date: LocalDate,
+        start_date_time: LocalDateTime,
+        duration: f64,
+        labor_structure_order_no: Option<i32>,
+    ) -> Self {
+        let category = ShiftCategoryId::from_u128(999_999);
+        Self::new(id, job_id, shift_date, start_date_time, duration, labor_structure_order_no, category)
     }
 
     /// `setEndDateTime(LocalDateTime)`.
@@ -80,13 +95,6 @@ impl PlannedShift {
     #[must_use]
     pub fn with_labor_structure_id(mut self, labor_structure_id: Option<LaborStructureId>) -> Self {
         self.labor_structure_id = labor_structure_id;
-        self
-    }
-
-    /// `setShiftCategory(ShiftCategory)`.
-    #[must_use]
-    pub fn with_shift_category_id(mut self, shift_category_id: Option<ShiftCategoryId>) -> Self {
-        self.shift_category_id = shift_category_id;
         self
     }
 
@@ -135,8 +143,8 @@ impl PlannedShift {
         self.labor_structure_id
     }
 
-    /// `getShiftCategory().getID()` — `null` when the shift has no category.
-    pub fn shift_category_id(&self) -> Option<ShiftCategoryId> {
+    /// `getShiftCategory().getID()`.
+    pub fn shift_category_id(&self) -> ShiftCategoryId {
         self.shift_category_id
     }
 

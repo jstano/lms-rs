@@ -143,7 +143,7 @@ mod tests {
     }
 
     fn shift(id: EmployeeShiftId, date: LocalDate, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
     }
 
     fn card(shifts: Vec<EmployeeShift>) -> TimeCardData {

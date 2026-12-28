@@ -139,7 +139,7 @@ mod tests {
         RuleItem::new(RuleItemId::from_u128(15), RuleSetId::from_u128(1), NOTE, class, params())
     }
     fn shift(date: LocalDate, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
     }
     fn card(s: &EmployeeShift, calc_start: LocalDate) -> TimeCardData {
         TimeCardData::new()

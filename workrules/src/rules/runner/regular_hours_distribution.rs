@@ -215,14 +215,14 @@ mod tests {
 
     #[test]
     fn an_open_shift_in_error_is_skipped_but_a_schedule_shift_in_error_is_not() {
-        let error_shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
+        let error_shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
             .with_times(Some(at(today(), 0, 0)), Some(at(today(), 8, 0)))
             .with_errors(vec![
                 crate::common::enums::shift_error_type::ShiftErrorType::MissingOut,
             ])
             .with_hours_distributions(vec![distribution(today(), HoursDistributionType::REGULAR_ID, 4.0, 4.0)]);
 
-        let schedule_shift = EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new())
+        let schedule_shift = EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new())
             .with_times(Some(at(today(), 0, 0)), Some(at(today(), 8, 0)))
             .with_net_hours(8.0)
             .with_errors(vec![
@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn an_open_shift_has_its_distributions_cleared_and_rerun() {
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
             .with_times(Some(at(today(), 0, 0)), Some(at(today(), 8, 0)))
             .with_net_hours(8.0)
             .with_hours_distributions(vec![distribution(today(), HoursDistributionType::REGULAR_ID, 4.0, 4.0)]);
@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn a_closed_shift_not_spanning_the_calculation_start_date_is_left_alone() {
         let far_past = today().minus_days(10);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), far_past, ShiftType::Actual, Vec::new())
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), far_past, ShiftType::Actual, Vec::new())
             .with_times(Some(at(far_past, 0, 0)), Some(at(far_past, 8, 0)))
             .with_hours_distributions(vec![distribution(far_past, HoursDistributionType::REGULAR_ID, 4.0, 4.0)]);
 
@@ -289,7 +289,7 @@ mod tests {
     #[test]
     fn a_closed_shift_spanning_the_calculation_start_date_resets_regular_hours() {
         let yesterday = today().minus_days(1);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), yesterday, ShiftType::Actual, Vec::new())
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), yesterday, ShiftType::Actual, Vec::new())
             .with_times(Some(at(yesterday, 20, 0)), Some(at(today(), 8, 0)))
             .with_hours_distributions(vec![
                 distribution(yesterday, HoursDistributionType::REGULAR_ID, 4.0, 4.0),
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn a_closed_shift_spanning_the_calculation_start_date_removes_open_premium_hours() {
         let yesterday = today().minus_days(1);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), yesterday, ShiftType::Actual, Vec::new())
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), yesterday, ShiftType::Actual, Vec::new())
             .with_times(Some(at(yesterday, 20, 0)), Some(at(today(), 8, 0)))
             .with_hours_distributions(vec![
                 distribution(yesterday, HoursDistributionType::REGULAR_ID, 4.0, 4.0),
@@ -410,11 +410,11 @@ mod java_parity_tests {
 
     #[test]
     fn run_rules_only_clears_distributions_on_open_shifts_that_are_not_in_error() {
-        let shift_in_error = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
+        let shift_in_error = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
             .with_times(Some(at(today(), 0, 0)), Some(at(today(), 8, 0)))
             .with_errors(vec![ShiftErrorType::MissingOut])
             .with_hours_distributions(vec![distribution(today(), HoursDistributionType::REGULAR_ID, 4.0, 4.0)]);
-        let closed_no_error = EmployeeShift::new(
+        let closed_no_error = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),
@@ -427,7 +427,7 @@ mod java_parity_tests {
             Some(at(today().minus_days(4), 8, 0)),
         )
         .with_hours_distributions(vec![distribution(today().minus_days(4), HoursDistributionType::REGULAR_ID, 4.0, 4.0)]);
-        let open_shift = EmployeeShift::new(EmployeeShiftId::from_u128(3), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new())
+        let open_shift = EmployeeShift::test(EmployeeShiftId::from_u128(3), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new())
             .with_times(Some(at(today(), 0, 0)), Some(at(today(), 8, 0)))
             .with_net_hours(8.0)
             .with_errors(vec![ShiftErrorType::MissingOut])
@@ -456,7 +456,7 @@ mod java_parity_tests {
 
     #[test]
     fn run_rules_should_only_reset_distributions_on_closed_shifts_with_open_distributions() {
-        let closed_far_past = EmployeeShift::new(
+        let closed_far_past = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),
@@ -469,7 +469,7 @@ mod java_parity_tests {
             Some(at(today().minus_days(4), 8, 0)),
         )
         .with_hours_distributions(vec![distribution(today().minus_days(3), HoursDistributionType::REGULAR_ID, 0.0, 0.0)]);
-        let closed_spanning = EmployeeShift::new(
+        let closed_spanning = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),
@@ -486,7 +486,7 @@ mod java_parity_tests {
             distribution(today(), HoursDistributionType::REGULAR_ID, 4.0, 6.0),
             distribution(today(), HoursDistributionType::REGULAR_ID, 2.0, 0.0),
         ]);
-        let open_shift = EmployeeShift::new(EmployeeShiftId::from_u128(3), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new())
+        let open_shift = EmployeeShift::test(EmployeeShiftId::from_u128(3), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new())
             .with_times(Some(at(today(), 0, 0)), Some(at(today(), 8, 0)))
             .with_errors(vec![ShiftErrorType::MissingOut])
             .with_hours_distributions(vec![distribution(today(), HoursDistributionType::REGULAR_ID, 4.0, 4.0)]);
@@ -513,7 +513,7 @@ mod java_parity_tests {
         const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
         const PREMIUM: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
 
-        let closed_far_past = EmployeeShift::new(
+        let closed_far_past = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),
@@ -531,7 +531,7 @@ mod java_parity_tests {
             0.0,
             0.0,
         )]);
-        let closed_spanning = EmployeeShift::new(
+        let closed_spanning = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),
@@ -548,7 +548,7 @@ mod java_parity_tests {
             distribution(today(), REGULAR, 4.0, 6.0),
             distribution(today(), PREMIUM, 2.0, 0.0),
         ]);
-        let open_shift = EmployeeShift::new(EmployeeShiftId::from_u128(3), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new())
+        let open_shift = EmployeeShift::test(EmployeeShiftId::from_u128(3), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new())
             .with_times(Some(at(today(), 0, 0)), Some(at(today(), 8, 0)))
             .with_errors(vec![ShiftErrorType::MissingOut])
             .with_hours_distributions(vec![distribution(today(), REGULAR, 4.0, 4.0)]);

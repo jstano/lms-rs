@@ -155,7 +155,7 @@ mod tests {
     }
 
     fn shift(day: i32, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(day as u128),
             EmployeeId::from_u128(1),
             JOB,

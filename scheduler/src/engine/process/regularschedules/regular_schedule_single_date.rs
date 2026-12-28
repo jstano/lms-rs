@@ -363,7 +363,8 @@ mod tests {
     fn exceeding_projected_hours_stops_scheduling_the_rest_of_the_date_not_just_one_shift() {
         let date = LocalDate::of(2024, 1, 1);
         let range = DateRange::new(date, date);
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let default_category = ids::ShiftCategoryId::from_u128(7);
+        let property = Property::new(PropertyId::from_u128(1), range, default_category);
         let mut schedule_model = ScheduleModel::new(property, range);
 
         let mut job_data = JobData::new(job(1));
@@ -401,6 +402,10 @@ mod tests {
             .collect();
 
         assert_eq!(scheduled_employee_ids, vec![EmployeeId::from_u128(1)]);
+        // A regular shift and the planned shift made for it take the property's default category.
+        let shift = &schedule_model.new_shift_list().employee_shifts()[0];
+        assert_eq!(shift.shift_category_id(), default_category);
+        assert_eq!(shift.planned_shift().unwrap().shift_category_id(), default_category);
     }
 
     /// A permanent employee bypasses the projected-hours gate entirely (schedules despite
@@ -411,7 +416,7 @@ mod tests {
     fn permanent_employees_bypass_the_projected_hours_gate_but_others_in_the_list_still_get_it() {
         let date = LocalDate::of(2024, 1, 1);
         let range = DateRange::new(date, date);
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
 
         let mut job_data = JobData::new(job(1));

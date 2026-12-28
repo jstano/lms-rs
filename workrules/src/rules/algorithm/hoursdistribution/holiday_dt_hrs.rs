@@ -197,7 +197,7 @@ mod tests {
     }
 
     fn shift(property_id: PropertyId, distributions: Vec<HoursDistribution>) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -455,7 +455,7 @@ mod java_parity_tests {
     }
 
     fn shift(shift_date: LocalDate, distributions: Vec<HoursDistribution>) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_property_id(PROPERTY)
             .with_hours_distributions(distributions)
     }

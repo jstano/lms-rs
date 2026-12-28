@@ -108,7 +108,7 @@ mod tests {
             vec![status],
         );
         let mut employee_data = EmployeeData::new(employee, ScheduleCalcDataSet::default(), 0);
-        employee_data.add_employee_shift(EmployeeShift::new(
+        employee_data.add_employee_shift(EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             shift_date,
@@ -127,7 +127,7 @@ mod tests {
         let tuesday = LocalDate::of(2024, 1, 2);
 
         let employee_data = employee_data_with_one_job_status_and_shift(monday);
-        let candidate_shift = EmployeeShift::new(
+        let candidate_shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(99),
             EmployeeId::from_u128(1),
             tuesday,
@@ -150,7 +150,7 @@ mod tests {
         let far_later = LocalDate::of(2024, 2, 1);
 
         let employee_data = employee_data_with_one_job_status_and_shift(monday);
-        let candidate_shift = EmployeeShift::new(
+        let candidate_shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(99),
             EmployeeId::from_u128(1),
             far_later,

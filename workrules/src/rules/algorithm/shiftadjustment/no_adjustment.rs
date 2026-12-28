@@ -34,7 +34,7 @@ mod tests {
     #[test]
     fn nothing_changes() {
         let dataset = TimeCardData::new();
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),

@@ -315,7 +315,7 @@ mod tests {
     use std::collections::HashMap;
 
     fn shift_at(id: u128, employee_id: EmployeeId, job_id: JobId, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(id),
             employee_id,
             date,
@@ -470,14 +470,14 @@ mod tests {
     #[test]
     fn deletes_old_shifts_by_id_and_saves_every_new_shift() {
         let date_range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(PropertyId::from_u128(1), date_range);
+        let property = Property::test(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         schedule_model
             .old_shift_list_mut()
             .add_employee_shift(shift_at(1, EmployeeId::from_u128(100), JobId::from_u128(1), LocalDate::of(2024, 1, 1)));
 
-        let planned_shift = PlannedShift::new(
+        let planned_shift = PlannedShift::test(
             PlannedShiftId::from_u128(10),
             JobId::from_u128(1),
             LocalDate::of(2024, 1, 1),
@@ -541,7 +541,7 @@ mod tests {
     #[test]
     fn audits_deleted_and_added_shifts_when_the_audit_flag_is_enabled() {
         let date_range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(PropertyId::from_u128(1), date_range);
+        let property = Property::test(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         schedule_model

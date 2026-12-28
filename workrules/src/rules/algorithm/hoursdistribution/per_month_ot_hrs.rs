@@ -546,7 +546,7 @@ mod tests {
         shift_date: LocalDate,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             id,
             EmployeeId::from_u128(1),
             job_id,

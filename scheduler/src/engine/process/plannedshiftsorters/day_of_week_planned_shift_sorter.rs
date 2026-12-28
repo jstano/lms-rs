@@ -56,7 +56,7 @@ mod tests {
     use joda_rs::{DayOfWeek, LocalDateTime};
 
     fn shift(id: u128, date: LocalDate) -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(id),
             JobId::from_u128(1),
             date,
@@ -77,7 +77,7 @@ mod tests {
     fn dates_are_grouped_by_the_jobs_day_of_week_priority_order() {
         // 2024-01-01 is a Monday, 2024-01-02 Tuesday, 2024-01-03 Wednesday.
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 3));
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         let model = ScheduleModel::new(property, range);
 
         let job = LaborStructure::new(

@@ -277,7 +277,7 @@ pub(crate) mod fixtures {
     /// A shift on 2021-01-01 with the given stored net hours and times, job 34, employee 11.
     pub fn shift(net: f64, from: (i32, i32), to: (i32, i32)) -> EmployeeShift {
         let at = |(h, m): (i32, i32)| LocalDateTime::of(2021, 1, 1, h, m, 0);
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(11), JobId::from_u128(34), shift_date(), ShiftType::Schedule, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(11), JobId::from_u128(34), shift_date(), ShiftType::Schedule, Vec::new())
             .with_times(Some(at(from)), Some(at(to)))
             .with_net_hours(net)
     }

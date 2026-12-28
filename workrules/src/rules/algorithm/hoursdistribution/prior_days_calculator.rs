@@ -190,7 +190,7 @@ mod tests {
     }
 
     fn shift(day: u32, date_of_hours: u32) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128((day as i32) as u128),
             EmployeeId::from_u128(100),
             JOB,
@@ -422,7 +422,7 @@ mod java_parity_tests {
     fn shift(offset_days: i64) -> EmployeeShift {
         let date = shift_date().plus_days(offset_days);
 
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
             vec![HoursDistribution::new(PropertyId::from_u128(11), date, Some(REGULAR), 8.0, 0.0)],
         )
     }

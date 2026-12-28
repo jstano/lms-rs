@@ -207,7 +207,7 @@ mod tests {
         ])
     }
     fn shift(day: i64, errors: bool) -> EmployeeShift {
-        let s = EmployeeShift::new(EmployeeShiftId::from_u128((day as i32) as u128), EmployeeId::from_u128(1), JobId::from_u128(19), offset(day), ShiftType::Actual, vec![])
+        let s = EmployeeShift::test(EmployeeShiftId::from_u128((day as i32) as u128), EmployeeId::from_u128(1), JobId::from_u128(19), offset(day), ShiftType::Actual, vec![])
             .with_net_hours(8.0);
         if errors {
             s.with_errors(vec![ShiftErrorType::MissingOut])

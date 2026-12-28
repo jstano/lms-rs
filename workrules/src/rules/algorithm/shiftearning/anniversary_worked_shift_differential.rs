@@ -176,7 +176,7 @@ mod tests {
         employee
     }
     fn shift(date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
     }
     fn item(params: RuleParams) -> RuleItem {
         RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), DESCRIPTION, RuleClass::AnnWrkdDif, params)

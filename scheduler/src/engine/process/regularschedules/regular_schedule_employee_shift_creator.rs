@@ -2,9 +2,8 @@
 //! RegularScheduleEmployeeShiftCreator`.
 //!
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/process/
-//! regularschedules/RegularScheduleEmployeeShiftCreator.java`. `ShiftCategory shiftCategory = null`
-//! is intentional in Java (regular shifts have no category, unlike `PreSchedule`'s) — passed
-//! through as `None` explicitly rather than left to a future "fix" that looks up a default.
+//! regularschedules/RegularScheduleEmployeeShiftCreator.java`. Java passes a `null`
+//! category here, which `EmployeeShiftCreator` replaces with the property's default.
 //! `EmployeeShiftFlagConstants.REGULAR_FLAG = 65536`.
 
 use ids::JobId;
@@ -56,6 +55,11 @@ impl<'a> RegularScheduleEmployeeShiftCreator<'a> {
             );
 
         self.employee_shift_creator
-            .create_shift(employee, planned_shift, None, REGULAR_FLAG)
+            .create_shift(
+                employee,
+                planned_shift,
+                schedule_model.property().default_shift_category_id(),
+                REGULAR_FLAG,
+            )
     }
 }

@@ -143,7 +143,7 @@ mod tests {
         let shift_date = LocalDate::of(2016, 6, 1);
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0, true)]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
         let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
         let item = rule_item(RuleItemId::from_u128(1), rule_params! { OVERTIME_FACTOR_PROP => "0.5" });
         let rule = HomeJobOTRateRule::new(FixedMinWage(7.25));
@@ -158,7 +158,7 @@ mod tests {
         let shift_date = LocalDate::of(2016, 6, 1);
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
         let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
         let item = rule_item(RuleItemId::from_u128(1), rule_params! { OVERTIME_FACTOR_PROP => "1.0" });
         let rule = HomeJobOTRateRule::new(FixedMinWage(7.25));

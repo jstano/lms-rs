@@ -163,7 +163,7 @@ mod tests {
         LocalDateTime::of(2012, 11, day, h, 0, 0)
     }
     fn shift(job: JobId, from: LocalDateTime, to: LocalDateTime) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             job,

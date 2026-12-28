@@ -364,7 +364,7 @@ mod tests {
 
     /// One shift on `date` carrying `hours` regular hours that day.
     pub(super) fn shift(id: EmployeeShiftId, offset: i64, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, day(offset), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, day(offset), ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![regular(day(offset), hours)])
     }
 
@@ -532,7 +532,7 @@ mod tests {
 
     #[test]
     fn an_overnight_shift_counts_as_a_worked_day_on_both_of_its_days() {
-        let overnight = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, today(), ShiftType::Actual, Vec::new())
+        let overnight = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, today(), ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![regular(today(), 4.0), regular(day(1), 4.0)]);
         let mut card = card(vec![overnight]);
 

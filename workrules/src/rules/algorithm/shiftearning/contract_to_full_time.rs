@@ -160,7 +160,7 @@ mod tests {
     /// Monday 2013-03-04 onward, one shift per day starting at 08:00.
     fn day_shift(id: EmployeeShiftId, day: i32, hours: f64) -> EmployeeShift {
         let start = LocalDateTime::of(2013, 3, day, 8, 0, 0);
-        EmployeeShift::new(
+        EmployeeShift::test(
             id,
             EmployeeId::from_u128(1),
             JOB,

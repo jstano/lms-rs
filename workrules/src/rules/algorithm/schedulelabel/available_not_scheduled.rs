@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn rule_should_not_create_a_label_if_there_is_a_shift_scheduled() {
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1111), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1111), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new());
         let mut c = card(employee()).with_schedules(vec![shift]);
         assert_eq!(run(&mut c, flex()), 0);
     }

@@ -129,7 +129,7 @@ mod tests {
         LocalDate::of(2014, 5, 11)
     }
     fn shift(id: EmployeeShiftId, day: i32, job: JobId, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             id,
             EmployeeId::from_u128(1),
             job,

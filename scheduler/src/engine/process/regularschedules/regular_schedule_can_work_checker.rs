@@ -169,7 +169,7 @@ mod tests {
     fn short_circuits_before_the_last_two_checkers_when_an_earlier_one_fails() {
         let range =
             date_range_rs::DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 1));
-        let property = crate::entity::property::Property::new(PropertyId::from_u128(1), range);
+        let property = crate::entity::property::Property::test(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
         let mut job_list = JobList::new();
         job_list.add_job_data(JobData::new(job()));
@@ -178,7 +178,7 @@ mod tests {
         let (employee, data_set) = employee_with_conflicting_time_off();
         let mut employee_data = EmployeeData::new(employee, data_set, 0);
 
-        let employee_shift = EmployeeShift::new(
+        let employee_shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(0),
             EmployeeId::from_u128(1),
             LocalDate::of(2024, 1, 1),

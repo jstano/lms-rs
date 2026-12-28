@@ -61,14 +61,14 @@ mod tests {
     fn saved_planned_shifts(is_new: bool) -> usize {
         let date = LocalDate::of(2024, 1, 1);
         let start = date.at_time(LocalTime::of(9, 0, 0));
-        let mut planned_shift = PlannedShift::new(PlannedShiftId::new(), JobId::new(), date, start, 8.0, None);
+        let mut planned_shift = PlannedShift::test(PlannedShiftId::new(), JobId::new(), date, start, 8.0, None);
         if is_new {
             planned_shift = planned_shift.as_new();
         }
-        let employee_shift = EmployeeShift::new(EmployeeShiftId::new(), EmployeeId::from_u128(1), date, start, planned_shift.job_id(), None)
+        let employee_shift = EmployeeShift::test(EmployeeShiftId::new(), EmployeeId::from_u128(1), date, start, planned_shift.job_id(), None)
             .with_planned_shift(planned_shift);
         let range = DateRange::new(date, date);
-        let mut schedule_model = ScheduleModel::new(Property::new(PropertyId::new(), range), range);
+        let mut schedule_model = ScheduleModel::new(Property::test(PropertyId::new(), range), range);
 
         ScheduleSaver.save_schedule(&mut schedule_model, employee_shift);
 

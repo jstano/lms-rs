@@ -180,7 +180,7 @@ mod tests {
             .range_containing_date(today)
             .end_date();
         let dataset = dataset_with_flsa(week_end, 10.0, 15.0);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
         let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
         let item = rule_item(
             RuleItemId::from_u128(1),
@@ -200,7 +200,7 @@ mod tests {
             .range_containing_date(today)
             .end_date();
         let dataset = dataset_with_flsa(week_end, 10.0, 15.0);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
         let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
         let item = rule_item(
             RuleItemId::from_u128(1),
@@ -232,7 +232,7 @@ mod tests {
                 (0.75, true, 11.25),
             ] {
                 let dataset = dataset_with_flsa(week_end, 10.0, 15.0);
-                let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
+                let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
                 let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
                 let item = rule_item(
                     RuleItemId::from_u128(1),

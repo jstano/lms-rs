@@ -666,7 +666,7 @@ where
     T: crate::rules::ports::EarningTypePort,
     A: crate::rules::ports::LaborStructurePort,
     R: crate::rules::ports::RawPunchLogPort + Clone,
-    D: crate::rules::ports::PropertyDataPort,
+    D: crate::rules::ports::PropertyDataPort + crate::rules::ports::DefaultShiftCategoryPort,
     C: crate::rules::ports::CurrentDateTimePort,
     L: crate::rules::ports::DefaultLocalePort,
     P: crate::rules::ports::CurrentPropertyIdPort,
@@ -692,7 +692,7 @@ where
     T: crate::rules::ports::EarningTypePort,
     A: crate::rules::ports::LaborStructurePort + Clone,
     R: crate::rules::ports::RawPunchLogPort + Clone,
-    D: crate::rules::ports::PropertyDataPort + Clone,
+    D: crate::rules::ports::PropertyDataPort + crate::rules::ports::DefaultShiftCategoryPort + Clone,
     C: crate::rules::ports::CurrentDateTimePort,
     L: crate::rules::ports::DefaultLocalePort + Clone,
     P: crate::rules::ports::CurrentPropertyIdPort,
@@ -759,7 +759,7 @@ where
     T: crate::rules::ports::EarningTypePort + 'static,
     A: crate::rules::ports::LaborStructurePort + 'static,
     R: crate::rules::ports::RawPunchLogPort + Clone + 'static,
-    D: crate::rules::ports::PropertyDataPort + 'static,
+    D: crate::rules::ports::PropertyDataPort + crate::rules::ports::DefaultShiftCategoryPort + 'static,
     C: crate::rules::ports::CurrentDateTimePort + 'static,
     L: crate::rules::ports::DefaultLocalePort + 'static,
     P: crate::rules::ports::CurrentPropertyIdPort + 'static,
@@ -827,6 +827,11 @@ mod registry_tests {
     }
     #[derive(Clone)]
     struct Data;
+    impl crate::rules::ports::DefaultShiftCategoryPort for Data {
+        fn default_shift_category_id(&self, _: PropertyId) -> ids::ShiftCategoryId {
+            ids::ShiftCategoryId::from_u128(999_999)
+        }
+    }
     impl PropertyDataPort for Data {
         fn value(&self, _: PropertyId, _: PropertyDataKey) -> Option<String> {
             None

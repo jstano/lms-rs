@@ -21,7 +21,7 @@
 //! (`RegularScheduleEmployeeShiftCreator` always passes `None` explicitly to `EmployeeShiftCreator`
 //! regardless of what the created `PlannedShift` itself carries).
 
-use ids::{JobId, LaborStructureId, PlannedShiftId};
+use ids::{JobId, LaborStructureId, PlannedShiftId, ShiftCategoryId};
 use crate::engine::model::regular_schedule::RegularSchedule;
 use crate::engine::process::checkers::employee_labor_structure_checker::EmployeeLaborStructureChecker;
 use crate::entity::employee::Employee;
@@ -51,10 +51,10 @@ impl PlannedShiftCreator {
             date_time_range.start(),
             date_time_range.duration().fractional_hours(),
             None,
+            pre_schedule.shift_category_id(),
         )
         .with_end_date_time(date_time_range.end())
         .with_labor_structure_id(labor_structure_id)
-        .with_shift_category_id(pre_schedule.shift_category_id())
         .as_new()
     }
 
@@ -66,6 +66,7 @@ impl PlannedShiftCreator {
         employee: &Employee,
         job_id: JobId,
         shift_date: LocalDate,
+        default_shift_category_id: ShiftCategoryId,
     ) -> PlannedShift {
         let date_time_range = regular_schedule.date_time_range(shift_date);
         let labor_structure_id = Self::workable_labor_structure(employee, regular_schedule.labor_structure_id());
@@ -77,6 +78,7 @@ impl PlannedShiftCreator {
             date_time_range.start(),
             date_time_range.duration().fractional_hours(),
             None,
+            default_shift_category_id,
         )
         .with_end_date_time(date_time_range.end())
         .with_labor_structure_id(labor_structure_id)

@@ -141,7 +141,7 @@ mod tests {
 
     /// An overnight shift, 22:00 to 02:00, with a 15-minute break at 23:00.
     fn overnight_shift_with_break() -> EmployeeShift {
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -181,7 +181,7 @@ mod tests {
     fn an_adjustment_is_apportioned_by_the_first_halfs_share_of_worked_hours() {
         // No break, so worked hours are the naive 4-hour span, split evenly
         // by the midnight boundary: 2 hours before, 2 after.
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

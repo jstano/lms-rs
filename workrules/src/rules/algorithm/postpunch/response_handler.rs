@@ -491,7 +491,7 @@ mod tests {
     fn an_out_punch_takes_the_date_of_the_shift_it_closes() {
         // The shift began the day before; its OUT is the punch.
         let out_time = now();
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(15),
             JobId::from_u128(3),

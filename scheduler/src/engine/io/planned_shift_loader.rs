@@ -136,7 +136,7 @@ mod tests {
         let date = LocalDate::of(2024, 1, 1);
         let port = FakePlannedShiftQueryPort {
             shifts: vec![
-                PlannedShift::new(
+                PlannedShift::test(
                     PlannedShiftId::from_u128(1),
                     JobId::from_u128(1),
                     date,
@@ -144,7 +144,7 @@ mod tests {
                     8.0,
                     None,
                 ),
-                PlannedShift::new(
+                PlannedShift::test(
                     PlannedShiftId::from_u128(2),
                     JobId::from_u128(99),
                     date,

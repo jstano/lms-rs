@@ -245,7 +245,7 @@ mod registry_tests {
         let p = |id, t, h, m| EmployeeShiftPunch::new(id, t, PunchSource::Clock, at(h, m));
         // 8:00-12:00, 12:30-17:00: the legacy sum of in/out pairs is 4 + 4.5.
         // ShiftUtil measures first-to-last (9h) less the 30 minute break.
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(1),

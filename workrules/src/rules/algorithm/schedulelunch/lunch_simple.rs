@@ -79,7 +79,7 @@ mod tests {
     ) -> EmployeeShift {
         let shift_date = LocalDate::of(2014, 5, 6);
         let planned = end.map(|end_time| PlannedShift::new(end_time, planned_duration));
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, punches)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, punches)
             .with_times(start, end)
             .with_planned_shift(planned)
             .with_worked_hours(net_hours)

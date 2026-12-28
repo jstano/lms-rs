@@ -175,7 +175,7 @@ mod tests {
 
     fn shift(id: EmployeeShiftId, hours: i64, job: JobId) -> EmployeeShift {
         let t = date().at_start_of_day().plus_hours(hours);
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job, date(), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job, date(), ShiftType::Actual, Vec::new())
             .with_times(Some(t), Some(t))
             .with_net_hours(hours as f64)
     }

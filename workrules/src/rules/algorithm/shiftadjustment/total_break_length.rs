@@ -114,7 +114,7 @@ mod tests {
         let end = LocalDateTime::of(2014, 1, 1, 17, 0, 0);
         let break_time = LocalDateTime::of(2014, 1, 1, 12, 0, 0);
 
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),

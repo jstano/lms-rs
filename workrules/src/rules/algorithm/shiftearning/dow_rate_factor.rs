@@ -137,7 +137,7 @@ mod tests {
     }
 
     fn shift() -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date(), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date(), ShiftType::Actual, Vec::new())
     }
 
     fn item(params: RuleParams) -> RuleItem {
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn the_shifts_own_job_is_priced_when_home_as_base_is_off() {
         let other_job = JobId::from_u128(77);
-        let s = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), other_job, date(), ShiftType::Actual, Vec::new())
+        let s = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), other_job, date(), ShiftType::Actual, Vec::new())
             .with_net_hours(2.0);
         let status = |job, rate, home| {
             EmployeeJobStatus::test(

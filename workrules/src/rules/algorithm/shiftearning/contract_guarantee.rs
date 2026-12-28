@@ -257,7 +257,7 @@ mod tests {
     }
     fn shift(id: EmployeeShiftId, job: JobId, hour: i32, hours: f64) -> EmployeeShift {
         let start = LocalDateTime::of(2013, 3, 4, hour, 0, 0);
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job, day(), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job, day(), ShiftType::Actual, Vec::new())
             .with_times(Some(start), Some(start.plus_hours(4)))
             .with_net_hours(hours)
     }

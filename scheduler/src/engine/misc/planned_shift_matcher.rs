@@ -138,7 +138,7 @@ mod tests {
     }
 
     fn planned_shift(labor_structure_id: Option<LaborStructureId>) -> PlannedShift {
-        PlannedShift::new(
+        PlannedShift::test(
             PlannedShiftId::from_u128(1),
             JobId::from_u128(1),
             shift_date(),
@@ -190,7 +190,7 @@ mod tests {
     fn no_match_when_time_ranges_differ_even_though_labor_structures_match() {
         let employee = employee(vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(10), 0, 0, true)]);
         let regular_schedule = regular_schedule(Some(LaborStructureId::from_u128(10)));
-        let mismatched_time = PlannedShift::new(
+        let mismatched_time = PlannedShift::test(
             PlannedShiftId::from_u128(1),
             JobId::from_u128(1),
             shift_date(),

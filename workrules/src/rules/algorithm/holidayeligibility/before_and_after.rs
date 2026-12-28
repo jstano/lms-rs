@@ -101,7 +101,7 @@ mod tests {
         LocalDate::of(2024, 5, n)
     }
     fn shift(date: LocalDate, kind: ShiftType) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(7), JobId::from_u128(1), date, kind, Vec::new())
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(7), JobId::from_u128(1), date, kind, Vec::new())
     }
     fn params(prior: bool, following: bool) -> RuleParams {
         let mut p = RuleParams::new();

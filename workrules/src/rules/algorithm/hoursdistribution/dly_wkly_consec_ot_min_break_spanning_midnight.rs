@@ -680,7 +680,7 @@ mod tests {
         end: LocalDateTime,
         hours: f64,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, day(date_offset), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, day(date_offset), ShiftType::Actual, Vec::new())
             .with_times(Some(start), Some(end))
             .with_net_hours(hours)
             .with_hours_distributions(vec![HoursDistribution::new(

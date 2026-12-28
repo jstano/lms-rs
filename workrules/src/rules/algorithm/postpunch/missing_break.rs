@@ -56,6 +56,7 @@
 //! today **and** the card already has an earning of the configured type dated today.
 
 use ids::{EmployeeShiftId, EmployeeShiftPunchId, PropertyId};
+use crate::rules::ports::DefaultShiftCategoryPort;
 use super::config::{
     CHECK_FOR_IN_BREAK_FOR_BACK_MESSAGE, CHECK_FOR_ONLY_ONE_EARNING, CHECK_FOR_REJECTED_PUNCHES,
     CHECK_MISSING_BREAKS_PROP, EARNING_HOURS_PROP, FIRST_LATE_BREAK_MESSAGE_PROP,
@@ -237,7 +238,7 @@ impl ShortOrLateBreakRequirement {
 pub struct MissingBreakPostPunchRule<
     R: RawPunchLogPort + Clone,
     A: LaborStructurePort,
-    D: PropertyDataPort,
+    D: PropertyDataPort + DefaultShiftCategoryPort,
     L: PostPunchResponseLogPort,
 > {
     raw_punch_logs: R,
@@ -290,7 +291,7 @@ struct TempShift {
 impl<
     R: RawPunchLogPort + Clone,
     A: LaborStructurePort,
-    D: PropertyDataPort,
+    D: PropertyDataPort + DefaultShiftCategoryPort,
     L: PostPunchResponseLogPort,
 > MissingBreakPostPunchRule<R, A, D, L>
 {
@@ -627,6 +628,8 @@ impl<
             now.to_local_date(),
             ShiftType::Actual,
             punches,
+            // Java's temporary shift has no category.
+            self.property_data.default_shift_category_id(property),
         )
         .with_times(Some(in_time), Some(now));
         Some(TempShift {
@@ -717,7 +720,7 @@ impl<
 impl<
     R: RawPunchLogPort + Clone,
     A: LaborStructurePort,
-    D: PropertyDataPort,
+    D: PropertyDataPort + DefaultShiftCategoryPort,
     L: PostPunchResponseLogPort,
 > PostPunchRule for MissingBreakPostPunchRule<R, A, D, L>
 {
@@ -833,7 +836,7 @@ impl<
 
 #[cfg(test)]
 mod tests {
-    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, LaborStructureId, RuleItemId, RuleSetId};
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, LaborStructureId, RuleItemId, RuleSetId, ShiftCategoryId};
     use super::super::config::{
         CHECK_FOR_ONLY_ONE_EARNING as ONLY_ONE, FIRST_LATE_BREAK_MESSAGE_PROP as FIRST_LATE,
         SECOND_LATE_BREAK_MESSAGE_PROP as SECOND_LATE,
@@ -914,6 +917,11 @@ mod tests {
         }
     }
     struct Data;
+    impl DefaultShiftCategoryPort for Data {
+        fn default_shift_category_id(&self, _: PropertyId) -> ShiftCategoryId {
+            ShiftCategoryId::from_u128(999_999)
+        }
+    }
     impl PropertyDataPort for Data {
         fn value(&self, _: PropertyId, _: PropertyDataKey) -> Option<String> {
             None
@@ -955,7 +963,7 @@ mod tests {
         EmployeeShiftPunch::new(id, kind, PunchSource::Clock, time)
     }
     fn shift(punches: Vec<EmployeeShiftPunch>, date: LocalDateTime, net: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date.to_local_date(), ShiftType::Actual, punches)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date.to_local_date(), ShiftType::Actual, punches)
             .with_net_hours(net)
     }
     fn employee() -> Employee {
@@ -1474,7 +1482,7 @@ mod tests {
         let only_in = shift(vec![p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(2, 0))], t(14, 30), 12.0);
         // The matched shift needs a BACK at the punch time to match; add one without a BREAK.
         let only_in =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, t(14, 30).to_local_date(), ShiftType::Actual, {
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, t(14, 30).to_local_date(), ShiftType::Actual, {
                 let mut v = only_in.punches().to_vec();
                 v.push(p(EmployeeShiftPunchId::from_u128(2), PunchType::Back, t(7, 30)));
                 v

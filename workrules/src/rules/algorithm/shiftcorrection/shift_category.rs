@@ -114,6 +114,9 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
+    /// The category `EmployeeShift::test` gives a shift.
+    const UNCHANGED: ShiftCategoryId = ShiftCategoryId::from_u128(999_999);
+
     fn at(h: i32, m: i32) -> LocalDateTime {
         LocalDateTime::of(2014, 5, 6, h, m, 0)
     }
@@ -123,7 +126,7 @@ mod tests {
     }
 
     fn actual(in_at: LocalDateTime, source: PunchSource, job: JobId) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             job,
@@ -137,7 +140,7 @@ mod tests {
     }
 
     fn schedule(start: LocalDateTime, job: JobId, category: ShiftCategoryId) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(9),
             EmployeeId::from_u128(100),
             job,
@@ -146,7 +149,7 @@ mod tests {
             Vec::new(),
         )
         .with_times(Some(start), Some(start.plus_hours(8)))
-        .with_shift_category_id(Some(category))
+        .with_shift_category_id(category)
     }
 
     fn run(shift: &mut EmployeeShift, schedules: Vec<EmployeeShift>, params: RuleParams) {
@@ -162,7 +165,7 @@ mod tests {
             vec![schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))],
             RuleParams::new(),
         );
-        assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(7)));
+        assert_eq!(shift.shift_category_id(), ShiftCategoryId::from_u128(7));
     }
 
     #[test]
@@ -171,7 +174,7 @@ mod tests {
         let far = schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7));
         let near = schedule(at(8, 30), JobId::from_u128(1), ShiftCategoryId::from_u128(8));
         run(&mut shift, vec![far, near], RuleParams::new());
-        assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(8)));
+        assert_eq!(shift.shift_category_id(), ShiftCategoryId::from_u128(8));
     }
 
     #[test]
@@ -180,7 +183,7 @@ mod tests {
         let early = schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7));
         let late = schedule(at(9, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(8));
         run(&mut shift, vec![early, late], RuleParams::new());
-        assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(7)));
+        assert_eq!(shift.shift_category_id(), ShiftCategoryId::from_u128(7));
     }
 
     #[test]
@@ -191,7 +194,7 @@ mod tests {
             vec![schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))],
             RuleParams::new(),
         );
-        assert_eq!(shift.shift_category_id(), None);
+        assert_eq!(shift.shift_category_id(), UNCHANGED);
     }
 
     #[test]
@@ -202,7 +205,7 @@ mod tests {
             vec![schedule(at(8, 0), JobId::from_u128(2), ShiftCategoryId::from_u128(7))],
             RuleParams::new(),
         );
-        assert_eq!(shift.shift_category_id(), None);
+        assert_eq!(shift.shift_category_id(), UNCHANGED);
     }
 
     #[test]
@@ -213,7 +216,7 @@ mod tests {
             vec![schedule(at(8, 0), JobId::from_u128(2), ShiftCategoryId::from_u128(7))],
             rule_params! { MATCH_JOB => "false" },
         );
-        assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(7)));
+        assert_eq!(shift.shift_category_id(), ShiftCategoryId::from_u128(7));
     }
 
     #[test]
@@ -222,11 +225,11 @@ mod tests {
         for start in [at(7, 0), at(9, 0)] {
             let mut shift = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
             run(&mut shift, vec![schedule(start, JobId::from_u128(1), ShiftCategoryId::from_u128(7))], params.clone());
-            assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(7)), "{start:?}");
+            assert_eq!(shift.shift_category_id(), ShiftCategoryId::from_u128(7), "{start:?}");
         }
         let mut shift = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
         run(&mut shift, vec![schedule(at(9, 1), JobId::from_u128(1), ShiftCategoryId::from_u128(7))], params);
-        assert_eq!(shift.shift_category_id(), None);
+        assert_eq!(shift.shift_category_id(), UNCHANGED);
     }
 
     /// Divergence 82: the "pre" grace widens the window *after* the punch.
@@ -235,16 +238,16 @@ mod tests {
         let params = rule_params! { GRACE_PRE_START_PROP => "120", GRACE_POST_START_PROP => "0" };
         let mut later = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
         run(&mut later, vec![schedule(at(10, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))], params.clone());
-        assert_eq!(later.shift_category_id(), Some(ShiftCategoryId::from_u128(7)));
+        assert_eq!(later.shift_category_id(), ShiftCategoryId::from_u128(7));
 
         let mut earlier = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
         run(&mut earlier, vec![schedule(at(6, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))], params);
-        assert_eq!(earlier.shift_category_id(), None);
+        assert_eq!(earlier.shift_category_id(), UNCHANGED);
     }
 
     #[test]
     fn a_shift_with_no_in_punch_is_left_alone() {
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),
@@ -257,6 +260,6 @@ mod tests {
             vec![schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))],
             RuleParams::new(),
         );
-        assert_eq!(shift.shift_category_id(), None);
+        assert_eq!(shift.shift_category_id(), UNCHANGED);
     }
 }

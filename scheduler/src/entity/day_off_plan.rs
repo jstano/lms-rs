@@ -103,7 +103,7 @@ mod tests {
 
     fn property_with_period_start(date: LocalDate) -> Property {
         let range = DateRange::new(date, date);
-        Property::new(PropertyId::from_u128(1), range).with_period_start_date(date)
+        Property::test(PropertyId::from_u128(1), range).with_period_start_date(date)
     }
 
     fn employee_on_plan(id: u128, plan: &DayOffPlan, current_pattern_no: i32) -> Employee {

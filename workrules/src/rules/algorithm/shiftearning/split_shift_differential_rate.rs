@@ -269,7 +269,7 @@ mod tests {
     }
     /// A shift 00:00-08:00 on the shift date with one punch and stored net hours.
     fn base(id: EmployeeShiftId, job: JobId, punches: Vec<EmployeeShiftPunch>, net: f64) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), job, date(), ShiftType::Actual, punches)
+        EmployeeShift::test(id, EmployeeId::from_u128(1), job, date(), ShiftType::Actual, punches)
             .with_times(Some(at(0, 0)), Some(at(8, 0)))
             .with_net_hours(net)
     }
@@ -339,9 +339,9 @@ mod tests {
     #[test]
     fn test_execute_where_employee_earning_is_not_set() {
         let with_errors = base(EmployeeShiftId::from_u128(2), JOB1, vec![], 0.0).with_errors(vec![ShiftErrorType::MissingOut]);
-        let one_time_only = EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB1, date(), ShiftType::Actual, vec![])
+        let one_time_only = EmployeeShift::test(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB1, date(), ShiftType::Actual, vec![])
             .with_times(Some(at(0, 0)), None);
-        let before_calc = EmployeeShift::new(
+        let before_calc = EmployeeShift::test(
             EmployeeShiftId::from_u128(2),
             EmployeeId::from_u128(1),
             JOB1,
@@ -376,7 +376,7 @@ mod tests {
                 "first lacks both times",
                 regular.clone(),
                 vec![
-                    EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB1, date(), ShiftType::Actual, vec![])
+                    EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB1, date(), ShiftType::Actual, vec![])
                         .with_times(Some(at(0, 0)), None),
                 ],
             ),
@@ -459,7 +459,7 @@ mod tests {
             punch(PunchType::Out, t(to, day)),
         ];
         let _ = rounded;
-        EmployeeShift::new(
+        EmployeeShift::test(
             id,
             EmployeeId::from_u128(1),
             JOB1,
@@ -544,7 +544,7 @@ mod tests {
             ]
         };
         let mk = |id: u128, shift_day: i32, punch_day: i32, from: (i32, i32), to: (i32, i32)| {
-            EmployeeShift::new(
+            EmployeeShift::test(
                 EmployeeShiftId::from_u128(id),
                 EmployeeId::from_u128(1),
                 JOB1,

@@ -213,7 +213,7 @@ mod tests {
         let b1_end = t0.plus_minutes(first);
         let b2_start = t0.plus_minutes(first + 1);
         let b2_end = b2_start.plus_minutes(second);
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JOB.as_job_id(),

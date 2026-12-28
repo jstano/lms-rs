@@ -142,7 +142,7 @@ mod tests {
     }
 
     fn shift(punch_type: PunchType, time: LocalDateTime) -> EmployeeShift {
-        EmployeeShift::new(
+        EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn a_shift_without_a_property_uses_the_default_threshold() {
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

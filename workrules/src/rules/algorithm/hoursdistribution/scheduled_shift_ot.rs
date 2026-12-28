@@ -254,7 +254,7 @@ mod tests {
         net_hours: f64,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
             .with_times(Some(start), Some(end))
             .with_net_hours(net_hours)
             .with_hours_distributions(distributions)
@@ -464,7 +464,7 @@ mod tests {
     fn a_shift_without_both_times_is_skipped() {
         let mut card = card(
             vec![
-                EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
+                EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
                     .with_net_hours(10.0)
                     .with_hours_distributions(vec![regular(today(), 10.0)]),
             ],
@@ -618,7 +618,7 @@ mod tests {
         // `isOpenForEditingFor` gate, which tests the shift date; only its
         // first day's distribution is closed.
         let overnight =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today().plus_days(1), ShiftType::Actual, Vec::new())
+            EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today().plus_days(1), ShiftType::Actual, Vec::new())
                 .with_times(Some(at(0, 22)), Some(at(1, 8)))
                 .with_net_hours(10.0)
                 .with_hours_distributions(vec![
@@ -736,7 +736,7 @@ mod java_parity_tests {
         net_hours: f64,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, EmployeeId::from_u128(1), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::test(id, EmployeeId::from_u128(1), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_times(start, end)
             .with_net_hours(net_hours)
             .with_hours_distributions(distributions)

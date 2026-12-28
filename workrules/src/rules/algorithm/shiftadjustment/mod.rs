@@ -94,7 +94,7 @@ mod tests {
     use joda_rs::{LocalDate, LocalDateTime};
 
     fn shift(errors: Vec<ShiftErrorType>, both_times: bool) -> EmployeeShift {
-        let shift = EmployeeShift::new(
+        let shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),

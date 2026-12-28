@@ -503,7 +503,7 @@ mod tests {
         span: (LocalDateTime, LocalDateTime),
         punches: Vec<EmployeeShiftPunch>,
     ) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(2), LocalDate::of(2021, 1, 1), kind, punches)
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(2), LocalDate::of(2021, 1, 1), kind, punches)
             .with_times(Some(span.0), Some(span.1))
     }
     /// `new EmployeeShift(shift)` in the Groovy: a schedule with the same span.
@@ -724,7 +724,7 @@ mod tests {
     #[test]
     fn missing_breaks_no_response_if_the_shift_is_shorter_than_the_minimum() {
         let t = at(9, 0);
-        let matching = EmployeeShift::new(
+        let matching = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(5),
@@ -752,7 +752,7 @@ mod tests {
         schedule_span: (LocalDateTime, LocalDateTime),
     ) -> TimeCardData {
         // Not ACTUAL (the Groovy leaves the type null), so net hours compute from these punches.
-        let s = EmployeeShift::new(
+        let s = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(12),
@@ -833,7 +833,7 @@ mod tests {
             (UFTCPunchType::Break, PunchType::Break),
         ] {
             let t = at(9, 0);
-            let s = EmployeeShift::new(
+            let s = EmployeeShift::test(
                 EmployeeShiftId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JobId::from_u128(5),
@@ -891,7 +891,7 @@ mod tests {
     #[test]
     fn the_prompt_is_the_custom_prompt_and_the_answers_are_yes_and_no() {
         let t = at(9, 0);
-        let s = EmployeeShift::new(
+        let s = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(5),

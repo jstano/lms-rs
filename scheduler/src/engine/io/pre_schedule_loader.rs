@@ -77,14 +77,14 @@ mod tests {
     fn loads_pre_schedules_for_the_job_lists_job_ids_and_the_models_date_range() {
         let start = LocalDateTime::of(2024, 1, 1, 9, 0, 0);
         let end = LocalDateTime::of(2024, 1, 1, 17, 0, 0);
-        let pre_schedule = PreSchedule::new(PreScheduleId::from_u128(1), EmployeeId::from_u128(4001), JobId::from_u128(1), start, end);
+        let pre_schedule = PreSchedule::new(PreScheduleId::from_u128(1), EmployeeId::from_u128(4001), JobId::from_u128(1), start, end, ids::ShiftCategoryId::from_u128(999_999));
         let port = FakePreScheduleDAOPort {
             rows: vec![pre_schedule],
         };
         let loader = PreScheduleLoader::new(&port);
 
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
         let mut job_list = JobList::new();
         job_list.add_job_data(JobData::new(job(1)));
@@ -102,7 +102,7 @@ mod tests {
         let loader = PreScheduleLoader::new(&port);
 
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(PropertyId::from_u128(1), range);
+        let property = Property::test(PropertyId::from_u128(1), range);
         let schedule_model = ScheduleModel::new(property, range);
 
         assert!(loader.load_pre_schedules(&schedule_model).is_empty());

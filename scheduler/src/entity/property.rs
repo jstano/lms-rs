@@ -7,7 +7,7 @@
 //! `getPayPeriodType()` is still not modeled — every ported call site that would need it stays
 //! inside the deferred `ContractCalculator` boundary (see `PARITY_AUDIT.md` finding 10).
 
-use ids::PropertyId;
+use ids::{PropertyId, ShiftCategoryId};
 use crate::entity::schedule_mode::ScheduleMode;
 use date_range_rs::DateRange;
 use joda_rs::LocalDate;
@@ -20,6 +20,9 @@ pub struct Property {
     /// `getDateRangeContainingDate` to find the week that contains an arbitrary date. Built via
     /// `date_range_rs::WeeklyDateRange::with_end_date`, matching Java's `WeeklyDateRange`.
     current_week: DateRange,
+    /// `getDefaultShiftCategory()`. The column is nullable, but shifts can't be generated without
+    /// one, so loading a property that has none should fail.
+    default_shift_category_id: ShiftCategoryId,
     schedule_mode: Option<ScheduleMode>,
     period_start_date: Option<LocalDate>,
     max_scheduler_passes: i32,
@@ -28,16 +31,23 @@ pub struct Property {
 }
 
 impl Property {
-    pub fn new(id: PropertyId, current_week: DateRange) -> Self {
+    pub fn new(id: PropertyId, current_week: DateRange, default_shift_category_id: ShiftCategoryId) -> Self {
         Self {
             id,
             current_week,
+            default_shift_category_id,
             schedule_mode: None,
             period_start_date: None,
             max_scheduler_passes: 0,
             max_employee_skills: 0,
             max_balance_levels: 0,
         }
+    }
+
+    /// A property for tests that don't care about the default shift category.
+    #[cfg(test)]
+    pub(crate) fn test(id: PropertyId, current_week: DateRange) -> Self {
+        Self::new(id, current_week, ShiftCategoryId::from_u128(999_999))
     }
 
     /// `setScheduleMode(ScheduleMode)`.
@@ -78,6 +88,11 @@ impl Property {
     /// `getID()`.
     pub fn id(&self) -> PropertyId {
         self.id
+    }
+
+    /// `getDefaultShiftCategory()`.
+    pub fn default_shift_category_id(&self) -> ShiftCategoryId {
+        self.default_shift_category_id
     }
 
     /// `getCurrentWeek().getDateRangeContainingDate(date)` — `ScheduleModel.getWeekForDate`

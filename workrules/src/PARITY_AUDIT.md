@@ -5603,6 +5603,13 @@ There is no runner in `calcshift/rules`; the holiday-pay process drives the rule
 `property_ids` parameter and `HolidayCalendar`; `AvgDayCalculator` and the hours queries assume the DAO returns what
 `loadHolidayEligibilityHours` does — the SQL behind both overloads was not read.
 
+## Shift categories are required
+
+`EmployeeShift::shift_category_id` is required, as the schema has it. Java's one shift without a
+category is the temporary `EmployeeShift` that `MissingBreakPostPunchRuleImpl` builds from raw
+punches and never saves. Here it takes the property's default category, read through
+`DefaultShiftCategoryPort`. The rule only reads its punches and hours.
+
 ## IDs are UUIDs
 
 IDs are the newtypes of the shared `ids` crate. Where Java (and earlier this port) used `0`

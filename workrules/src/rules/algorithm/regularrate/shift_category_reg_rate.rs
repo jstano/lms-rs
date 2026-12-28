@@ -110,9 +110,7 @@ impl<M: MinWagePort> RegularRateRule for ShiftCategoryRegRateRule<M> {
             .params()
             .fixed(&ShiftCategoryRegRateRuleConfig.default_values());
         let shift_category_ids = ids_for_key(SHIFT_CATEGORIES, &params);
-        let in_category = shift
-            .shift_category_id()
-            .is_some_and(|id| shift_category_ids.contains(&id));
+        let in_category = shift_category_ids.contains(&shift.shift_category_id());
 
         let rate = if in_category {
             self.matching_category_rate(shift, dataset, &params)
@@ -196,8 +194,8 @@ mod tests {
         let shift_date = LocalDate::of(2016, 6, 1);
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 8.5)]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
-            .with_shift_category_id(Some(ShiftCategoryId::from_u128(9)));
+        let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+            .with_shift_category_id(ShiftCategoryId::from_u128(9));
         let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
         let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000004\"]" });
         let rule = ShiftCategoryRegRateRule::new(FixedMinWage(0.0));
@@ -217,8 +215,8 @@ mod tests {
             let now = LocalDate::of(2016, 6, 1);
             let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(5), 8.5)]);
             let dataset = TimeCardData::new().with_employee(employee);
-            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), now, ShiftType::Actual, Vec::new())
-                .with_shift_category_id(Some(ShiftCategoryId::from_u128(4)));
+            let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), now, ShiftType::Actual, Vec::new())
+                .with_shift_category_id(ShiftCategoryId::from_u128(4));
             let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), now, None, 0.0, 0.0);
             let item = rule_item(
                 RuleItemId::from_u128(10),
@@ -243,8 +241,8 @@ mod tests {
             let now = LocalDate::of(2016, 6, 1);
             let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(5), 8.5)]);
             let dataset = TimeCardData::new().with_employee(employee);
-            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), now, ShiftType::Actual, Vec::new())
-                .with_shift_category_id(Some(ShiftCategoryId::from_u128(4)));
+            let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), now, ShiftType::Actual, Vec::new())
+                .with_shift_category_id(ShiftCategoryId::from_u128(4));
             let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), now, None, 0.0, 0.0);
             // `"[" + shiftCategoryID + 9 + "]"` in the Groovy is `"[49]"` —
             // string concatenation, not addition — which never matches 4.

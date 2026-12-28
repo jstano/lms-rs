@@ -102,7 +102,7 @@ mod tests {
     /// state it arrives in from the database, and what the rule depends on
     /// since its reset loop fires no callback when nothing actually changes.
     fn shift(in_at: LocalDateTime, out_at: LocalDateTime) -> EmployeeShift {
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn a_shift_with_a_break_rounds_its_net_worked_hours() {
         // 8h08m elapsed less a 30 minute break is 7h38m, rounding to 7h45m.
-        let mut shift = EmployeeShift::new(
+        let mut shift = EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

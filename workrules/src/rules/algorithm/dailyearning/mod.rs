@@ -423,7 +423,7 @@ pub(crate) mod fixtures {
 
     /// A shift carrying one distribution of `original_hours` dated `date`.
     pub fn shift_with_hours(date: LocalDate, original_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
+        EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
             vec![HoursDistribution::new(PropertyId::from_u128(1), date, None, original_hours, 0.0)],
         )
     }
