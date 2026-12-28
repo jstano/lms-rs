@@ -13,6 +13,7 @@
 //! Likewise `ShiftStartTimeFlatRuleConfig`'s `"Start Time"` and `"End Time"`,
 //! and `MinimumHoursWorkedShiftDifferentialRuleConfig`'s `"MinimumWage"`.
 
+use ids::EarningTypeId;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
 use crate::rules::rule_config::{RuleConfig, ValidationResults};
@@ -106,7 +107,7 @@ pub const MINIMUM_WAGE_PROP: &str = "MinimumWage";
 const SMALLEST_VALID_DOUBLE: f64 = 0.01;
 
 fn earning_selected(p: &RuleParams, key: &str, r: &mut ValidationResults, name: &str) {
-    if p.int_at(key) <= 0 {
+    if p.try_id_at::<EarningTypeId>(key).is_none() {
         r.push(format!("{name}: Earning must be selected."));
     }
 }
@@ -153,7 +154,7 @@ impl RuleConfig for HoursThresholdFixedRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DOLLARS_PROP, "10.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_HRS_PROP, "6.0");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p
@@ -179,7 +180,7 @@ impl RuleConfig for DOWFlatRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(RATE_PROP, "5.00");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(DOW_PROP, "1");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p
@@ -210,7 +211,7 @@ impl RuleConfig for DOWRateFactorRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(FACTOR_PROP, "0.5");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(DOW_PROP, "1");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(HOME_AS_BASE_PROP, "true");
@@ -241,7 +242,7 @@ impl RuleConfig for WeeklyJobHrsFixedRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DOLLARS_PROP, "10.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_HRS_PROP, "20");
         p.set(MAX_HRS_PROP, "40");
         p.set(ACTUAL_PUNCH_PROP, "true");
@@ -271,7 +272,7 @@ impl RuleConfig for HoursThresholdFixedWithMaxCapRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DOLLARS_PROP, "10.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_HRS_PROP, "6.0");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(MAX_OCCURRENCES, "5");
@@ -302,7 +303,7 @@ impl RuleConfig for TimeBetweenShiftsRuleConfig {
         let mut p = RuleParams::new();
         p.set(HOURS_BETWEEN_SHIFTS_PROP, "8.00");
         p.set(TIME_BETWEEN_DOLLARS_PROP, "1.00");
-        p.set(TIME_BETWEEN_EARNING_PROP, "0");
+        p.set(TIME_BETWEEN_EARNING_PROP, "");
         p
     }
     fn validate(&self, p: &RuleParams) -> ValidationResults {
@@ -338,7 +339,7 @@ impl RuleConfig for MinimumHoursWorkedShiftDifferentialRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(MINIMUM_WAGE_PROP, "false");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(RATE_FACTOR, "1");
         p.set(MIN_DAILY_HRS, "3");
         p
@@ -364,7 +365,7 @@ impl RuleConfig for ShiftStartTimeFlatRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DIFF_RATE_PROP, "0.50");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(START_TIME_PROP, "22:00:00");
         p.set(END_TIME_PROP, "06:00:00");
         p.set(ACTUAL_PUNCH_PROP, "true");
@@ -392,7 +393,7 @@ impl RuleConfig for PaidBreakFixedHrsRuleConfig {
         p.set(MIN_SHIFT_LENGTH, "6.0");
         p.set(MIN_BREAK_LENGTH, "0.5");
         p.set(HOURS_PER_PENALTY, "0.5");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(CHECK_MIN_BREAK_PROP, "false");
         p.set(BREAK_LIMIT_PROP, "5.0");
@@ -430,7 +431,7 @@ impl RuleConfig for BreakPeriodPenaltyHoursRuleConfig {
         let mut p = RuleParams::new();
         p.set(MIN_SHIFT_LENGTH, "5.0");
         p.set(MIN_BREAK_LENGTH, "0.5");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p
     }
@@ -458,7 +459,7 @@ impl RuleConfig for BreakPeriodPenaltyRuleConfig {
         p.set(SEC_MIN_SHIFT_LENGTH, "10.0");
         p.set(MAX_DAILY_PENALTY, "1");
         p.set(HOURS_PER_PENALTY, "1.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p
     }
@@ -479,7 +480,7 @@ impl RuleConfig for StartEndBetweenPremiumRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(EARLIEST_START_TIME_PROP, "00:00:00");
         p.set(LATEST_START_TIME_PROP, "05:30:00");
         p.set(EARLIEST_END_TIME_PROP, "00:00:00");
@@ -511,7 +512,7 @@ impl RuleConfig for TimeOfDayDifferentialRateRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DIFF_RATE_PROP, "5.75");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(START_TIME_PROP, "22:00:00");
         p.set(END_TIME_PROP, "06:00:00");
         p.set(ACTUAL_PUNCH_PROP, "true");
@@ -561,7 +562,7 @@ impl RuleConfig for TimeOfDayPctDifferentialRateRuleConfig {
         let mut p = RuleParams::new();
         p.set(DIFF_RATE_PROP, "0");
         p.set(PCT_WAGE_PROP, "1.00");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(START_TIME_PROP, "22:00:00");
         p.set(END_TIME_PROP, "06:00:00");
         p.set(ACTUAL_PUNCH_PROP, "true");
@@ -625,7 +626,7 @@ impl RuleConfig for DailySpreadShiftDifferentialRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(HOURS, "1.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_HRS_SPREAD, "10");
         p.set(USE_MIN_WAGE, "true");
         p.set(ACTUAL_PUNCH_PROP, "true");
@@ -659,8 +660,8 @@ impl RuleConfig for DowHolidayRuleConfig {
         let mut p = RuleParams::new();
         p.set(HOLIDAY_FACTOR_PROP, "0.5");
         p.set(DOW_FACTOR_PROP, "0.5");
-        p.set(HOLIDAY_EARNING_PROP, "0");
-        p.set(DOW_EARNING_PROP, "0");
+        p.set(HOLIDAY_EARNING_PROP, "");
+        p.set(DOW_EARNING_PROP, "");
         p.set(DOW_PROP, "[1,2,3,4,5,6,7]");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(HOME_AS_BASE_PROP, "true");
@@ -677,10 +678,10 @@ impl RuleConfig for DowHolidayRuleConfig {
         let mut r = ValidationResults::new();
         not_negative(p, DOW_FACTOR_PROP, "DOW Factor", &mut r, name);
         not_negative(p, HOLIDAY_FACTOR_PROP, "Holiday Factor", &mut r, name);
-        if p.int_at(HOLIDAY_EARNING_PROP) <= 0 {
+        if p.try_id_at::<EarningTypeId>(HOLIDAY_EARNING_PROP).is_none() {
             r.push(format!("{name}: Holiday earning must be selected."));
         }
-        if p.int_at(DOW_EARNING_PROP) <= 0 {
+        if p.try_id_at::<EarningTypeId>(DOW_EARNING_PROP).is_none() {
             r.push(format!("{name}: Day of Week earning must be selected."));
         }
         not_negative(p, DOW_HOURS_FACTOR_PROP, "DOW Hours Factor", &mut r, name);
@@ -713,7 +714,7 @@ impl RuleConfig for HolidayRateFactorRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(FACTOR_PROP, "0.5");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(HOLIDAY_TYPES_PROP, "[]");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(HOME_AS_BASE_PROP, "true");
@@ -727,7 +728,7 @@ impl RuleConfig for HolidayRateFactorRuleConfig {
         let mut r = ValidationResults::new();
         not_negative(p, FACTOR_PROP, "Rate Factor", &mut r, name);
         not_negative(p, MAX_HRS_PAID, "Max Hours Paid", &mut r, name);
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: Earning : Earning must be selected."));
         }
         r
@@ -746,7 +747,7 @@ impl RuleConfig for HolidayTimeOfDayRuleConfig {
         // `extends PriorityRuleConfig`: the only config in this family that does.
         let mut p = crate::rules::rule_config::priority_default_values();
         p.set(FACTOR_PROP, "0.5");
-        p.set(HOLIDAY_TOD_EARNING_PROP, "0");
+        p.set(HOLIDAY_TOD_EARNING_PROP, "");
         p.set(HOLIDAY_TYPES_PROP, "[]");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(HOME_AS_BASE_PROP, "true");
@@ -777,7 +778,7 @@ impl RuleConfig for AnniversaryWorkedShiftDifferentialRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(EARNING_FACTOR, "1");
         p.set(ANNIVERSARY_DATE_TYPE, "[]");
         p
@@ -812,7 +813,7 @@ impl RuleConfig for ContractToFullTimeRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(DIFF_RATE_PROP, "5.75");
         p.set(FULL_TIME_HOURS, "40.0");
@@ -841,7 +842,7 @@ impl RuleConfig for ContractGuaranteeRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(EARNING_TYPES, "[]");
         p.set(DEFAULT_RATE, "false");
         p
@@ -865,7 +866,7 @@ impl RuleConfig for SplitShiftDifferentialRateRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DIFF_RATE_PROP, "5.75");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_TIME_PROP, "1.0");
         p.set(MAX_TIME_PROP, "3.0");
         p.set(SPLIT_SHIFT_PAY_TYPES, "[\"PAY_SECOND_SHIFT_HOURS\"]");
@@ -991,16 +992,16 @@ mod tests {
     #[test]
     fn dow_accepts_zero_through_seven_unlike_the_weekly_configs() {
         for dow in ["0", "7"] {
-            let p = rule_params! { RATE_PROP => "1", EARNING => "1", DOW_PROP => dow };
+            let p = rule_params! { RATE_PROP => "1", EARNING => "00000000-0000-0000-0000-000000000001", DOW_PROP => dow };
             assert!(DOWFlatRuleConfig.validate(&p).is_empty(), "{dow}");
         }
-        let p = rule_params! { RATE_PROP => "1", EARNING => "1", DOW_PROP => "8" };
+        let p = rule_params! { RATE_PROP => "1", EARNING => "00000000-0000-0000-0000-000000000001", DOW_PROP => "8" };
         assert_eq!(DOWFlatRuleConfig.validate(&p).len(), 1);
     }
 
     #[test]
     fn weekly_job_hours_needs_max_above_min() {
-        let p = rule_params! { DOLLARS_PROP => "5", EARNING => "1", MIN_HRS_PROP => "10", MAX_HRS_PROP => "10" };
+        let p = rule_params! { DOLLARS_PROP => "5", EARNING => "00000000-0000-0000-0000-000000000001", MIN_HRS_PROP => "10", MAX_HRS_PROP => "10" };
         assert_eq!(WeeklyJobHrsFixedRuleConfig.validate(&p).len(), 1);
     }
 
@@ -1048,7 +1049,7 @@ mod tests {
                 c.rule_class()
             );
         }
-        let p = rule_params! { EARNING => "1", HOURS_PER_PENALTY => "0", MIN_SHIFT_LENGTH => "-1", MIN_BREAK_LENGTH => "-1", BREAK_LIMIT_PROP => "-1" };
+        let p = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", HOURS_PER_PENALTY => "0", MIN_SHIFT_LENGTH => "-1", MIN_BREAK_LENGTH => "-1", BREAK_LIMIT_PROP => "-1" };
         assert_eq!(PaidBreakFixedHrsRuleConfig.validate(&p).len(), 4);
     }
 
@@ -1104,7 +1105,7 @@ mod tests {
     #[test]
     fn pct_config_ranges() {
         let mut p = TimeOfDayPctDifferentialRateRuleConfig.default_values();
-        p.set(EARNING, "1");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000001");
         assert!(
             TimeOfDayPctDifferentialRateRuleConfig
                 .validate(&p)
@@ -1125,7 +1126,7 @@ mod tests {
     #[test]
     fn time_of_day_paid_hours_must_be_ordered() {
         let mut p = TimeOfDayDifferentialRateRuleConfig.default_values();
-        p.set(EARNING, "1");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000001");
         p.set(MIN_HOURS_PAID, "5");
         p.set(MAX_HOURS_PAID, "4");
         assert_eq!(TimeOfDayDifferentialRateRuleConfig.validate(&p).len(), 1);

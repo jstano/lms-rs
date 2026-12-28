@@ -122,6 +122,7 @@ impl<H: HolidayDataPort, E: EarningTypePort, M: MinWagePort> EarningRateRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -134,9 +135,9 @@ mod tests {
     use joda_rs::LocalDate;
     use std::collections::HashMap;
 
-    struct EarningTypes(HashMap<i32, EarningType>);
+    struct EarningTypes(HashMap<EarningTypeId, EarningType>);
     impl EarningTypePort for EarningTypes {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).cloned()
         }
     }
@@ -145,8 +146,8 @@ mod tests {
     impl MinWagePort for FixedMinWage {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.0
@@ -160,32 +161,32 @@ mod tests {
     impl HolidayDataPort for FixedHolidayData {
         fn week_start_of_nth_past_worked_week(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _x_weeks: i32,
             _calc_period_end_date: LocalDate,
         ) -> Option<LocalDate> {
             self.start_date
         }
-        fn eligible_hours(&self, _employee_id: i32, _period: &DateRange) -> Option<EligibleHours> {
+        fn eligible_hours(&self, _employee_id: EmployeeId, _period: &DateRange) -> Option<EligibleHours> {
             self.eligible_hours
         }
         fn load_holiday_eligibility_hours(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _period: &DateRange,
-            _property_ids: &[i32],
+            _property_ids: &[PropertyId],
         ) -> Vec<crate::rules::algorithm::holidayeligibility::hours::HolidayEligibilityHours> {
             Vec::new()
         }
-        fn number_dates_of_holiday_eligibility(&self, _employee_id: i32, _period: &DateRange) -> i32 {
+        fn number_dates_of_holiday_eligibility(&self, _employee_id: EmployeeId, _period: &DateRange) -> i32 {
             0
         }
         fn load_holiday_eligibility_hours_with_other_earnings(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _period: &DateRange,
-            _other_earnings: &[i32],
-            _property_ids: &[i32],
+            _other_earnings: &[EarningTypeId],
+            _property_ids: &[PropertyId],
         ) -> Vec<crate::rules::algorithm::holidayeligibility::hours::HolidayEligibilityHours> {
             Vec::new()
         }
@@ -193,9 +194,9 @@ mod tests {
 
     fn home_status(hourly_rate: f64) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
-            1,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(1999, 10, 10),
             LocalDate::of(3000, 10, 10),
             EmployeePayType::Hourly,
@@ -213,16 +214,16 @@ mod tests {
     #[test]
     fn the_average_day_rate_divides_net_hours_by_date_count() {
         let earning_date = LocalDate::of(2020, 6, 10);
-        let mut employee = Employee::new(100, 1, "Alex Kim", vec![home_status(20.0)]);
+        let mut employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(20.0)]);
         employee = employee.with_dates(Some(LocalDate::of(2000, 1, 1)), None, None);
         let dataset = dataset(employee, earning_date);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 8.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 8.0, 0.0, EarningSource::Rule);
         let earning_types = EarningTypes(HashMap::from([(
-            7,
+            EarningTypeId::from_u128(7),
             EarningType::new(
-                7,
-                1,
+                EarningTypeId::from_u128(7),
+                PropertyId::from_u128(1),
                 "Regular",
                 crate::common::enums::earn_type::EarnType::Regular,
                 crate::common::enums::uom::UOM::Hours,
@@ -247,16 +248,16 @@ mod tests {
     #[test]
     fn hired_after_the_window_prices_the_earning_at_zero() {
         let earning_date = LocalDate::of(2020, 6, 10);
-        let mut employee = Employee::new(100, 1, "Alex Kim", vec![home_status(20.0)]);
+        let mut employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(20.0)]);
         employee = employee.with_dates(Some(LocalDate::of(2020, 6, 9)), None, None);
         let dataset = dataset(employee, earning_date);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 8.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 8.0, 0.0, EarningSource::Rule);
         let earning_types = EarningTypes(HashMap::from([(
-            7,
+            EarningTypeId::from_u128(7),
             EarningType::new(
-                7,
-                1,
+                EarningTypeId::from_u128(7),
+                PropertyId::from_u128(1),
                 "Regular",
                 EarnType::Regular,
                 crate::common::enums::uom::UOM::Hours,

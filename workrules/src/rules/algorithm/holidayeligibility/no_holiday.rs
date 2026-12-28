@@ -36,6 +36,7 @@ impl HolidayEligibilityRule for NoHolidayRule {
 
 #[cfg(test)]
 pub(super) mod test_support {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId};
     use super::super::HolidayEligibilityServices;
     use super::super::hours::HolidayEligibilityHours;
     use super::super::period::HolidayCalendar;
@@ -51,16 +52,16 @@ pub(super) mod test_support {
     /// An employee hired in 2020 with one home job at `rate`.
     pub fn worker(rate: f64) -> Employee {
         let status = EmployeeJobStatus::new(
-            1,
-            7,
-            3,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2000, 1, 1),
             LocalDate::of(3000, 1, 1),
             EmployeePayType::Hourly,
             rate,
             true,
         );
-        Employee::new(7, 1, "e", vec![status]).with_dates(
+        Employee::new(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", vec![status]).with_dates(
             Some(LocalDate::of(2020, 1, 1)),
             None,
             None,
@@ -71,7 +72,7 @@ pub(super) mod test_support {
         pub calendar: HolidayCalendar,
         pub hours: Vec<HolidayEligibilityHours>,
         /// Hours the other-earnings overload adds: (earning type id, hours).
-        pub other_hours: Vec<(i32, HolidayEligibilityHours)>,
+        pub other_hours: Vec<(EarningTypeId, HolidayEligibilityHours)>,
         pub earning_type: Option<EarningType>,
         pub min_wage: f64,
         /// What `numberDatesOfHolidayEligibility` answers.
@@ -79,6 +80,8 @@ pub(super) mod test_support {
         pub call_in: bool,
         pub today: LocalDate,
     }
+
+    const PROPERTY_IDS: [PropertyId; 1] = [PropertyId::from_u128(1)];
 
     impl Fakes {
         /// Weeks end Sunday 2024-03-17; pay period 3/4-3/17; "today" well after.
@@ -105,7 +108,7 @@ pub(super) mod test_support {
                 min_wage: self,
                 call_ins: self,
                 clock: self,
-                property_ids: &[1],
+                property_ids: &PROPERTY_IDS,
             }
         }
     }
@@ -113,32 +116,32 @@ pub(super) mod test_support {
     impl HolidayDataPort for Fakes {
         fn week_start_of_nth_past_worked_week(
             &self,
-            _: i32,
+            _: EmployeeId,
             _: i32,
             _: LocalDate,
         ) -> Option<LocalDate> {
             None
         }
-        fn eligible_hours(&self, _: i32, _: &DateRange) -> Option<EligibleHours> {
+        fn eligible_hours(&self, _: EmployeeId, _: &DateRange) -> Option<EligibleHours> {
             None
         }
         fn load_holiday_eligibility_hours(
             &self,
-            _: i32,
+            _: EmployeeId,
             _: &DateRange,
-            _: &[i32],
+            _: &[PropertyId],
         ) -> Vec<HolidayEligibilityHours> {
             self.hours.clone()
         }
-        fn number_dates_of_holiday_eligibility(&self, _: i32, _: &DateRange) -> i32 {
+        fn number_dates_of_holiday_eligibility(&self, _: EmployeeId, _: &DateRange) -> i32 {
             self.eligible_dates
         }
         fn load_holiday_eligibility_hours_with_other_earnings(
             &self,
-            _: i32,
+            _: EmployeeId,
             _: &DateRange,
-            o: &[i32],
-            _: &[i32],
+            o: &[EarningTypeId],
+            _: &[PropertyId],
         ) -> Vec<HolidayEligibilityHours> {
             let mut all = self.hours.clone();
             all.extend(
@@ -151,17 +154,17 @@ pub(super) mod test_support {
         }
     }
     impl EarningTypePort for Fakes {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.earning_type.clone().filter(|t| t.id() == id)
         }
     }
     impl MinWagePort for Fakes {
-        fn min_wage(&self, _: i32, _: Option<i32>, _: LocalDate) -> f64 {
+        fn min_wage(&self, _: PropertyId, _: Option<JobId>, _: LocalDate) -> f64 {
             self.min_wage
         }
     }
     impl CallInAbsencePort for Fakes {
-        fn has_approved_absence_call_in(&self, _: i32, _: LocalDate) -> bool {
+        fn has_approved_absence_call_in(&self, _: EmployeeId, _: LocalDate) -> bool {
             self.call_in
         }
     }
@@ -174,6 +177,7 @@ pub(super) mod test_support {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, HolidayId, HolidayTypeId, PropertyId};
     use super::test_support::{Fakes, worker};
     use super::*;
     use crate::entity::time_card::TimeCardData;
@@ -182,10 +186,10 @@ mod tests {
     #[test]
     fn pays_nothing_but_records_the_rate_and_hours() {
         let fakes = Fakes::new();
-        let holiday = Holiday::new(1, 1, LocalDate::of(2024, 3, 20), "h", 1);
+        let holiday = Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), LocalDate::of(2024, 3, 20), "h", HolidayTypeId::from_u128(1));
         let card = TimeCardData::new().with_employee(worker(15.0));
         let mut out = EmployeeHolidayEligibility {
-            earning_type_id: Some(9),
+            earning_type_id: Some(EarningTypeId::from_u128(9)),
             eligible_hours: 4.0,
             eligible_worked: true,
             ..Default::default()

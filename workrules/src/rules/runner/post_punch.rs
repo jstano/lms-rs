@@ -22,6 +22,7 @@
 //! A rule class the registry cannot dispatch (none now: all nine dispatch) is skipped where
 //! Java's factory would throw (divergence 152).
 
+use ids::JobId;
 use crate::entity::punch_log::PunchLog;
 use crate::entity::rule_set::RuleSet;
 use crate::entity::time_card::TimeCard;
@@ -59,7 +60,7 @@ impl<'r, A: LaborStructurePort> PostPunchRuleRunner<'r, A> {
         &self,
         time_card: &dyn TimeCard,
         punch_logs: &[PunchLog],
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) -> Vec<RequestForPostPunchResponse> {
         punch_logs
             .iter()
@@ -71,7 +72,7 @@ impl<'r, A: LaborStructurePort> PostPunchRuleRunner<'r, A> {
         &self,
         time_card: &dyn TimeCard,
         punch_log: &PunchLog,
-        rule_set_for: &impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: &impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) -> Vec<RequestForPostPunchResponse> {
         let date = punch_log.punch_date_time().to_local_date();
         let Some(job_id) = self.find_job_for_punch(time_card, punch_log) else {
@@ -94,9 +95,12 @@ impl<'r, A: LaborStructurePort> PostPunchRuleRunner<'r, A> {
     }
 
     /// `findJobForPunch`: the punch's job if it names one that exists, else the home job that day.
-    fn find_job_for_punch(&self, time_card: &dyn TimeCard, punch_log: &PunchLog) -> Option<i32> {
-        if let Some(job) = self.labor_structures.find_by_id(punch_log.labor_structure_id()) {
-            return Some(job.id());
+    fn find_job_for_punch(&self, time_card: &dyn TimeCard, punch_log: &PunchLog) -> Option<JobId> {
+        if let Some(job) = punch_log
+            .labor_structure_id()
+            .and_then(|id| self.labor_structures.find_by_id(id))
+        {
+            return Some(job.id().as_job_id());
         }
         time_card
             .employee()?
@@ -125,6 +129,7 @@ fn config_for(rule_class: RuleClass) -> &'static dyn RuleConfig {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::uftc_punch_type::UFTCPunchType;
@@ -160,7 +165,7 @@ mod tests {
         ) -> Vec<RequestForPostPunchResponse> {
             self.calls
                 .borrow_mut()
-                .push(format!("{} item{}", punch.punch_date_time(), item.id()));
+                .push(format!("{} item{}", punch.punch_date_time(), item.id().uuid().as_u128()));
             if self.answers_for.contains(&punch.punch_date_time()) {
                 vec![RequestForPostPunchResponse::new(
                     punch.clone(),
@@ -207,24 +212,24 @@ mod tests {
     }
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
-            matches!(id, 1 | 3 | 10).then(|| LaborStructure::new(id, 1, "job", "J", None))
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
+            [1, 3, 10].map(LaborStructureId::from_u128).contains(&id).then(|| LaborStructure::new(id, PropertyId::from_u128(1), "job", "J", None))
         }
     }
 
     fn t(day: i32, hour: i32) -> LocalDateTime {
         LocalDateTime::of(2013, 1, day, hour, 0, 0)
     }
-    fn item(id: i32, class: RuleClass, params: crate::rules::params::RuleParams) -> RuleItem {
-        RuleItem::new(id, 1, "item", class, params)
+    fn item(id: RuleItemId, class: RuleClass, params: crate::rules::params::RuleParams) -> RuleItem {
+        RuleItem::new(id, RuleSetId::from_u128(1), "item", class, params)
     }
     fn set(items: Vec<RuleItem>) -> RuleSet {
-        RuleSet::new(1, 1, "RS", RuleType::PostPunch, 0, items)
+        RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(1), "RS", RuleType::PostPunch, 0, items)
     }
-    fn home(job: i32, from: LocalDate) -> EmployeeJobStatus {
+    fn home(job: JobId, from: LocalDate) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            1,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(1),
             job,
             from,
             from.plus_years(1),
@@ -241,14 +246,14 @@ mod tests {
     ) -> (
         Vec<RequestForPostPunchResponse>,
         Vec<String>,
-        Vec<(i32, LocalDate)>,
+        Vec<(JobId, LocalDate)>,
     ) {
         let calls: Calls = Rc::default();
         let registry = Registry(Spy {
             calls: calls.clone(),
             answers_for,
         });
-        let card = TimeCardData::new().with_employee(Employee::new(1, 1, "Pat", statuses));
+        let card = TimeCardData::new().with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses));
         let asked = RefCell::new(Vec::new());
         let results =
             PostPunchRuleRunner::new(&registry, Jobs).run_rules(&card, punches, |job, date| {
@@ -264,24 +269,24 @@ mod tests {
     #[test]
     fn for_each_punch_rules_are_run_and_results_accumulated() {
         let one = item(
-            1,
+            RuleItemId::from_u128(1),
             RuleClass::PromptFixedHrsEarnPpr,
             rule_params! { PRIORITY => "1" },
         );
         let two = item(
-            2,
+            RuleItemId::from_u128(2),
             RuleClass::PromptFixedHrsEarnPpr,
             rule_params! { PRIORITY => "2" },
         );
         let rule_set = set(vec![one, two]);
         let p = |day, job| PunchLog::new(t(day, 8), UFTCPunchType::In).with_labor_structure_id(job);
         // 1: job 1; 2: no job, home job 2; 3: job 3; 4: no job and no home job that day.
-        let punches = [p(1, 1), p(2, 0), p(3, 3), p(3, 0)];
+        let punches = [p(1, LaborStructureId::from_u128(1)), p(2, LaborStructureId::from_u128(0)), p(3, LaborStructureId::from_u128(3)), p(3, LaborStructureId::from_u128(0))];
         // Home job 2 only on 2 January: the 3rd (punch 4) has none.
         let statuses = vec![EmployeeJobStatus::new(
-            1,
-            1,
-            2,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(2),
             LocalDate::of(2013, 1, 2),
             LocalDate::of(2013, 1, 2),
             EmployeePayType::Hourly,
@@ -294,9 +299,9 @@ mod tests {
         assert_eq!(
             asked,
             vec![
-                (1, LocalDate::of(2013, 1, 1)),
-                (2, LocalDate::of(2013, 1, 2)),
-                (3, LocalDate::of(2013, 1, 3))
+                (JobId::from_u128(1), LocalDate::of(2013, 1, 1)),
+                (JobId::from_u128(2), LocalDate::of(2013, 1, 2)),
+                (JobId::from_u128(3), LocalDate::of(2013, 1, 3))
             ]
         );
         // Both items run for each of the first three punches, lowest priority first.
@@ -331,18 +336,18 @@ mod tests {
     #[test]
     fn rule_items_are_executed_in_the_correct_order_by_priority() {
         let p1 = item(
-            1,
+            RuleItemId::from_u128(1),
             RuleClass::ShortBreakPpr,
             rule_params! { PRIORITY => "1" },
         );
         let p2 = item(
-            2,
+            RuleItemId::from_u128(2),
             RuleClass::MissingMealBreakPpr,
             rule_params! { PRIORITY => "2" },
         );
-        let none = item(3, RuleClass::CertExpirationPpr, Default::default());
+        let none = item(RuleItemId::from_u128(3), RuleClass::CertExpirationPpr, Default::default());
         let rule_set = set(vec![p2, none, p1]);
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(LaborStructureId::from_u128(10));
         let (_, calls, _) = run(vec![], &[punch], vec![], &rule_set);
         assert_eq!(
             calls,
@@ -359,10 +364,10 @@ mod tests {
 
     #[test]
     fn ties_keep_rule_set_order() {
-        let a = item(1, RuleClass::ShortBreakPpr, Default::default());
-        let b = item(2, RuleClass::MissingMealBreakPpr, Default::default());
-        let c = item(3, RuleClass::CertExpirationPpr, Default::default());
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
+        let a = item(RuleItemId::from_u128(1), RuleClass::ShortBreakPpr, Default::default());
+        let b = item(RuleItemId::from_u128(2), RuleClass::MissingMealBreakPpr, Default::default());
+        let c = item(RuleItemId::from_u128(3), RuleClass::CertExpirationPpr, Default::default());
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(LaborStructureId::from_u128(10));
         let (_, calls, _) = run(vec![], &[punch], vec![], &set(vec![c, a, b]));
         let ids: Vec<&str> = calls
             .iter()
@@ -375,17 +380,17 @@ mod tests {
     fn a_priority_parameter_on_a_non_priority_rule_is_ignored() {
         // `ScheduleValidationAttestation` and `NoOp` are not priority configs: priority 1 does not lift them.
         let sva = item(
-            1,
+            RuleItemId::from_u128(1),
             RuleClass::ScheduleValidationAttestationPpr,
             rule_params! { PRIORITY => "1" },
         );
         let short = item(
-            2,
+            RuleItemId::from_u128(2),
             RuleClass::ShortBreakPpr,
             rule_params! { PRIORITY => "3" },
         );
         // Neither is dispatched by the spy registry for SVA, so only the short break's call shows.
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(LaborStructureId::from_u128(10));
         let (_, calls, _) = run(vec![], &[punch], vec![], &set(vec![sva, short]));
         assert_eq!(calls, vec![format!("{} item2", t(1, 8))]);
     }
@@ -393,16 +398,16 @@ mod tests {
     #[test]
     fn a_rule_class_the_registry_cannot_dispatch_is_skipped() {
         let skipped = item(
-            1,
+            RuleItemId::from_u128(1),
             RuleClass::LaborStructureSelectionPpr,
             rule_params! { PRIORITY => "1" },
         );
         let run_item = item(
-            2,
+            RuleItemId::from_u128(2),
             RuleClass::ShortBreakPpr,
             rule_params! { PRIORITY => "2" },
         );
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(LaborStructureId::from_u128(10));
         let (_, calls, _) = run(vec![], &[punch], vec![], &set(vec![skipped, run_item]));
         assert_eq!(calls, vec![format!("{} item2", t(1, 8))]);
     }
@@ -414,13 +419,13 @@ mod tests {
             answers_for: vec![],
         });
         let card = TimeCardData::new().with_employee(Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
-            vec![home(10, LocalDate::of(2013, 1, 1))],
+            vec![home(JobId::from_u128(10), LocalDate::of(2013, 1, 1))],
         ));
         let runner = PostPunchRuleRunner::new(&registry, Jobs);
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(10);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(LaborStructureId::from_u128(10));
         assert!(runner.run_rules(&card, &[punch], |_, _| None).is_empty());
         assert!(runner.run_rules(&card, &[], |_, _| None).is_empty());
     }
@@ -428,15 +433,15 @@ mod tests {
     #[test]
     fn a_punch_naming_an_unknown_job_falls_back_to_the_home_job() {
         // Job 99 does not exist; the employee's home job that day is 10.
-        let rule_set = set(vec![item(1, RuleClass::ShortBreakPpr, Default::default())]);
-        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(99);
+        let rule_set = set(vec![item(RuleItemId::from_u128(1), RuleClass::ShortBreakPpr, Default::default())]);
+        let punch = PunchLog::new(t(1, 8), UFTCPunchType::In).with_labor_structure_id(LaborStructureId::from_u128(99));
         let (_, calls, asked) = run(
-            vec![home(10, LocalDate::of(2013, 1, 1))],
+            vec![home(JobId::from_u128(10), LocalDate::of(2013, 1, 1))],
             &[punch],
             vec![],
             &rule_set,
         );
-        assert_eq!(asked, vec![(10, LocalDate::of(2013, 1, 1))]);
+        assert_eq!(asked, vec![(JobId::from_u128(10), LocalDate::of(2013, 1, 1))]);
         assert_eq!(calls.len(), 1);
     }
 }

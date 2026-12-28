@@ -6,6 +6,7 @@
 //! copy-paste from the in-punch-validation config; the catalogue's `NO_MPR`
 //! entry points at it by name. Here it reports `NoMpr` (divergence 127).
 
+use ids::EarningTypeId;
 use crate::common::enums::meal_punch_permission::MealPunchPermission;
 use crate::rules::algorithm::dailyearning::config::EARNING;
 use crate::rules::params::RuleParams;
@@ -41,7 +42,7 @@ impl RuleConfig for FixedMealEarningRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(DOLLARS, "5.00");
         p.set(SCHEDULED_ONLY, "true");
         p.set(GRACE_PRE_SCHED, "30");
@@ -56,7 +57,7 @@ impl RuleConfig for FixedMealEarningRuleConfig {
         if p.double_at(DOLLARS) == 0.0 {
             r.push(format!("{name}: Dollars must not be 0."));
         }
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: Earning must be selected."));
         }
         for (key, label) in [
@@ -84,7 +85,7 @@ mod tests {
     fn defaults_contain_appropriate_values() {
         let d = FixedMealEarningRuleConfig.default_values();
         assert_eq!(d.get("dollars"), Some("5.00"));
-        assert_eq!(d.get("earning"), Some("0"));
+        assert_eq!(d.get("earning"), Some(""));
         assert_eq!(d.get("scheduledOnly"), Some("true"));
         assert_eq!(d.get("gracePreSchedule"), Some("30"));
         assert_eq!(d.get("gracePostSchedule"), Some("30"));
@@ -103,27 +104,27 @@ mod tests {
         };
         // (has errors, result)
         assert!(
-            props("5.00", "1", "30", "30").is_empty(),
+            props("5.00", "00000000-0000-0000-0000-000000000001", "30", "30").is_empty(),
             "dollars greater than zero"
         );
         assert!(
-            props("-5.00", "1", "30", "30").is_empty(),
+            props("-5.00", "00000000-0000-0000-0000-000000000001", "30", "30").is_empty(),
             "dollars less than zero"
         );
         assert!(
-            !props("0", "1", "0", "0").is_empty(),
+            !props("0", "00000000-0000-0000-0000-000000000001", "0", "0").is_empty(),
             "dollars equal to zero"
         );
         assert!(
-            !props("1", "0", "0", "0").is_empty(),
+            !props("1", "", "0", "0").is_empty(),
             "earning not selected"
         );
         assert!(
-            !props("1", "1", "-1", "0").is_empty(),
+            !props("1", "00000000-0000-0000-0000-000000000001", "-1", "0").is_empty(),
             "grace pre sched less than 0"
         );
         assert!(
-            !props("1", "1", "0", "-1").is_empty(),
+            !props("1", "00000000-0000-0000-0000-000000000001", "0", "-1").is_empty(),
             "grace post sched less than 0"
         );
     }

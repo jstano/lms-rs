@@ -40,6 +40,7 @@ impl HoursDistributionRule for RegHrsOnlyRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::employee_shift::EmployeeShift;
@@ -54,9 +55,9 @@ mod tests {
     fn the_default_rule_moves_nothing() {
         let date = LocalDate::of(2010, 1, 4);
         let mut card = TimeCardData::new().with_shifts(vec![
-            EmployeeShift::new(1, 100, 200, date, ShiftType::Actual, Vec::new())
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(200), date, ShiftType::Actual, Vec::new())
                 .with_hours_distributions(vec![HoursDistribution::new(
-                    11,
+                    PropertyId::from_u128(11),
                     date,
                     Some(HoursDistributionType::REGULAR_ID),
                     12.0,
@@ -69,8 +70,8 @@ mod tests {
             &mut card,
             &DateRange::new(LocalDate::of(2010, 1, 3), LocalDate::of(2010, 1, 9)),
             &RuleItem::new(
-                1,
-                1,
+                RuleItemId::from_u128(1),
+                RuleSetId::from_u128(1),
                 "Regular hours only",
                 RuleClass::RegOnlyHdr,
                 RuleParams::new(),

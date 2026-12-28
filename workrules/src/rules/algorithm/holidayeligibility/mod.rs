@@ -32,6 +32,7 @@ pub mod percent_of_pay;
 pub mod period;
 pub mod util;
 
+use ids::PropertyId;
 use crate::common::enums::holiday_calculation_period_type::HolidayCalculationPeriodType;
 use crate::common::enums::start_calculation_from_type::StartCalculationFromType;
 use crate::entity::employee::Employee;
@@ -65,7 +66,7 @@ pub struct HolidayEligibilityServices<'a> {
     pub clock: &'a dyn CurrentDateTimePort,
     /// The ids of the properties the employee's jobs belong to
     /// (`collectPropertyIdsFromEmployeeJobStatuses`).
-    pub property_ids: &'a [i32],
+    pub property_ids: &'a [PropertyId],
 }
 
 /// `HolidayEligibilityRuleImpl.execute`.
@@ -195,7 +196,7 @@ pub(crate) fn record_earning_and_flags(
     eligibility: &mut EmployeeHolidayEligibility,
     params: &RuleParams,
 ) {
-    eligibility.earning_type_id = Some(params.int_at(util::EARNING));
+    eligibility.earning_type_id = params.id_at(util::EARNING);
     eligibility.eligible_not_worked = params.bool_at(util::ELIGIBLE_NOT_WORKED);
     eligibility.eligible_worked = params.bool_at(util::ELIGIBLE_WORKED);
 }

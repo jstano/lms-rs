@@ -69,6 +69,7 @@ impl<T: EarningTypePort> TimeOffDistributionRule for FrontLoadTimeOffDistributio
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, JobId, RuleItemId, RuleSetId};
     use super::super::even_spread::tests::{d, employee, request, types};
     use super::*;
     use crate::rule_params;
@@ -77,11 +78,11 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
 
     fn item(extra: &[(&str, &str)]) -> RuleItem {
-        let mut p = rule_params! { DEFAULT_EARNING => "7" };
+        let mut p = rule_params! { DEFAULT_EARNING => "00000000-0000-0000-0000-000000000007" };
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(1, 1, "toed", RuleClass::FrontLoadToed, p)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "toed", RuleClass::FrontLoadToed, p)
     }
     fn run(mut r: EmployeeTimeOff, extra: &[(&str, &str)]) -> EmployeeTimeOff {
         FrontLoadTimeOffDistributionRule::new(types()).execute(&mut r, &employee(), &item(extra));
@@ -98,8 +99,8 @@ mod tests {
         assert_eq!(hours(&r), vec![8.0, 8.0, 4.0]);
         let dates: Vec<_> = r.tor_distributions().iter().map(|t| t.date()).collect();
         assert_eq!(dates, vec![d(5), d(6), d(7)]);
-        assert_eq!(r.tor_distributions()[0].earning_type_id(), Some(7));
-        assert_eq!(r.tor_distributions()[0].job_id(), 19);
+        assert_eq!(r.tor_distributions()[0].earning_type_id(), Some(EarningTypeId::from_u128(7)));
+        assert_eq!(r.tor_distributions()[0].job_id(), JobId::from_u128(19));
     }
 
     #[test]

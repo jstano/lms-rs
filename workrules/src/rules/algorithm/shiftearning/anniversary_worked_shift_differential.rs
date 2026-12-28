@@ -83,7 +83,7 @@ impl<T: EarningTypePort, M: MinWagePort> ShiftEarningRule
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let factor = params.double_at(EARNING_FACTOR);
@@ -121,6 +121,7 @@ impl<T: EarningTypePort, M: MinWagePort> ShiftEarningRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -136,14 +137,14 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 19;
+    const JOB: JobId = JobId::from_u128(19);
     const DESCRIPTION: &str = "description";
 
     fn day() -> LocalDate {
         LocalDate::of(2024, 2, 28)
     }
     fn found(uom: UOM) -> EarningType {
-        EarningType::new(31, 1, "Anniv", EarnType::Regular, uom)
+        EarningType::new(EarningTypeId::from_u128(31), PropertyId::from_u128(1), "Anniv", EarnType::Regular, uom)
     }
     fn employee(
         dates: (Option<LocalDate>, Option<LocalDate>, Option<LocalDate>),
@@ -151,12 +152,12 @@ mod tests {
         date: LocalDate,
     ) -> Employee {
         Employee::new(
-            1,
-            99,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(99),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 date,
                 date,
@@ -168,10 +169,10 @@ mod tests {
         .with_dates(dates.0, dates.1, dates.2)
     }
     fn shift(date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
     }
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, DESCRIPTION, RuleClass::AnnWrkdDif, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), DESCRIPTION, RuleClass::AnnWrkdDif, params)
     }
     fn run(
         employee: Employee,
@@ -203,7 +204,7 @@ mod tests {
             shift(d),
             d.plus_days(1),
             UOM::Dollars,
-            rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE,SENIORITY_DATE,BIRTHDAY]", EARNING => "23" },
+            rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE,SENIORITY_DATE,BIRTHDAY]", EARNING => "00000000-0000-0000-0000-000000000017" },
         );
         assert!(card.earnings().is_empty());
     }
@@ -252,7 +253,7 @@ mod tests {
             shift(d),
             d,
             UOM::Dollars,
-            rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE,SENIORITY_DATE,BIRTHDAY]", EARNING => "23" },
+            rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE,SENIORITY_DATE,BIRTHDAY]", EARNING => "00000000-0000-0000-0000-000000000017" },
         );
         assert_eq!(card.earnings().len(), 3);
     }
@@ -275,18 +276,18 @@ mod tests {
                 s,
                 d,
                 uom,
-                rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE]", EARNING => "23" },
+                rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE]", EARNING => "00000000-0000-0000-0000-000000000017" },
             );
             let e = &card.earnings()[0];
-            assert_eq!(e.earning_type_id(), 31, "{uom:?}");
+            assert_eq!(e.earning_type_id(), EarningTypeId::from_u128(31), "{uom:?}");
             assert_eq!(e.earning_date(), d);
             assert_eq!(e.pay_date(), Some(d));
-            assert_eq!(e.employee_id(), 1);
+            assert_eq!(e.employee_id(), EmployeeId::from_u128(1));
             assert_eq!(e.job_id(), JOB);
             assert_eq!(e.source(), EarningSource::Rule);
             assert_eq!(e.note(), "description (Hire Date)");
-            assert_eq!(e.rule_item_id(), Some(1));
-            assert_eq!(e.shift_id(), Some(1));
+            assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(1)));
+            assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(1)));
             assert_eq!(
                 e.dollars(),
                 if uom == UOM::Dollars { 80.0 } else { 0.0 },
@@ -320,7 +321,7 @@ mod tests {
             d,
             UOM::Hours,
             rule_params! {
-                ANNIVERSARY_DATE_TYPE => "[BIRTHDAY,HIRE_DATE,BIRTHDAY]", EARNING => "23"
+                ANNIVERSARY_DATE_TYPE => "[BIRTHDAY,HIRE_DATE,BIRTHDAY]", EARNING => "00000000-0000-0000-0000-000000000017"
             },
         );
         let notes: Vec<&str> = card.earnings().iter().map(|e| e.note()).collect();
@@ -345,7 +346,7 @@ mod tests {
                 d,
                 uom,
                 rule_params! {
-                    ANNIVERSARY_DATE_TYPE => "[HIRE_DATE]", EARNING => "23", EARNING_FACTOR => "1.5"
+                    ANNIVERSARY_DATE_TYPE => "[HIRE_DATE]", EARNING => "00000000-0000-0000-0000-000000000017", EARNING_FACTOR => "1.5"
                 },
             )
         };
@@ -368,7 +369,7 @@ mod tests {
             shift(d),
             d,
             UOM::Hours,
-            rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE]", EARNING => "23" },
+            rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE]", EARNING => "00000000-0000-0000-0000-000000000017" },
         );
         assert_eq!(card.earnings().len(), 1);
     }
@@ -382,7 +383,7 @@ mod tests {
             shift(d).with_errors(vec![ShiftErrorType::MissingOut]),
             d,
             UOM::Hours,
-            rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE]", EARNING => "23" },
+            rule_params! { ANNIVERSARY_DATE_TYPE => "[HIRE_DATE]", EARNING => "00000000-0000-0000-0000-000000000017" },
         );
         assert_eq!(card.earnings().len(), 1);
     }

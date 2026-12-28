@@ -155,6 +155,7 @@ where
 /// Shared test scaffolding for the family.
 #[cfg(test)]
 pub(crate) mod fixtures {
+    use ids::{EmployeeId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::entity::employee::Employee;
     use crate::entity::time_card::TimeCardData;
@@ -174,7 +175,7 @@ pub(crate) mod fixtures {
     #[derive(Clone, Default)]
     pub struct SavedLabels {
         pub saved: Rc<RefCell<Vec<EmployeeScheduleLabel>>>,
-        pub removed: Rc<RefCell<Vec<(i32, DateRange)>>>,
+        pub removed: Rc<RefCell<Vec<(EmployeeId, DateRange)>>>,
     }
 
     impl EmployeeScheduleLabelPort for SavedLabels {
@@ -183,12 +184,12 @@ pub(crate) mod fixtures {
         }
         fn remove_rule_generated_labels_for_period(
             &mut self,
-            employee_id: i32,
+            employee_id: EmployeeId,
             period: &DateRange,
         ) {
             self.removed.borrow_mut().push((employee_id, *period));
         }
-        fn count_employee_labels_matching_text(&self, _e: i32, _t: &str, _p: &DateRange) -> i32 {
+        fn count_employee_labels_matching_text(&self, _e: EmployeeId, _t: &str, _p: &DateRange) -> i32 {
             0
         }
         fn save_all(&mut self, labels: &[EmployeeScheduleLabel]) {
@@ -200,13 +201,13 @@ pub(crate) mod fixtures {
     #[derive(Clone)]
     pub struct WeekFromToday;
     impl PropertyPort for WeekFromToday {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             today().plus_days(6)
         }
     }
 
     pub fn employee() -> Employee {
-        Employee::new(1111, 1, "Pat", Vec::new())
+        Employee::new(EmployeeId::from_u128(1111), PropertyId::from_u128(1), "Pat", Vec::new())
     }
 
     pub fn card(employee: Employee) -> TimeCardData {
@@ -216,7 +217,7 @@ pub(crate) mod fixtures {
     }
 
     pub fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1234, 1, "label", RuleClass::NoLabelLb, params)
+        RuleItem::new(RuleItemId::from_u128(1234), RuleSetId::from_u128(1), "label", RuleClass::NoLabelLb, params)
     }
 
     #[test]

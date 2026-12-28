@@ -79,6 +79,7 @@ impl ShiftAdjustmentRule for MinDailyHrsRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
@@ -89,12 +90,12 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn rule_item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, "Min daily hrs", RuleClass::MinDailyHrsSad, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "Min daily hrs", RuleClass::MinDailyHrsSad, params)
     }
 
     fn shift_with_worked_hours(worked_hours: f64) -> EmployeeShift {
         let date = LocalDate::of(2014, 5, 6);
-        EmployeeShift::new(1, 100, 1, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
             .with_worked_hours(worked_hours)
     }
 

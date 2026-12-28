@@ -4,6 +4,7 @@
 //! meal-punch rules read only who made it, in which job, and when; the rest of
 //! the punch loader's bookkeeping does not come across.
 
+use ids::JobId;
 use crate::entity::employee::Employee;
 use joda_rs::LocalDateTime;
 
@@ -11,13 +12,13 @@ use joda_rs::LocalDateTime;
 #[derive(Debug, Clone, PartialEq)]
 pub struct TempPunch {
     employee: Employee,
-    job_id: i32,
+    job_id: JobId,
     punch_date_time: LocalDateTime,
 }
 
 impl TempPunch {
     /// Build a punch.
-    pub fn new(employee: Employee, job_id: i32, punch_date_time: LocalDateTime) -> Self {
+    pub fn new(employee: Employee, job_id: JobId, punch_date_time: LocalDateTime) -> Self {
         Self {
             employee,
             job_id,
@@ -31,7 +32,7 @@ impl TempPunch {
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 

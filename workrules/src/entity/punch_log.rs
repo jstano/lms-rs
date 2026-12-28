@@ -12,6 +12,7 @@
 //! clock did not say), the clock's extra data and other info, whether it was sent
 //! offline (and when), auto-punch mode, and the GPS fix. The rules read only the first four.
 
+use ids::LaborStructureId;
 use crate::common::enums::uftc_punch_type::UFTCPunchType;
 use joda_rs::LocalDateTime;
 
@@ -21,7 +22,7 @@ pub struct PunchLog {
     punch_date_time: LocalDateTime,
     punch_type: UFTCPunchType,
     emp_id: String,
-    labor_structure_id: i32,
+    labor_structure_id: Option<LaborStructureId>,
     extra_data: Option<String>,
     offline: bool,
     offline_sent: Option<LocalDateTime>,
@@ -39,7 +40,7 @@ impl PunchLog {
             punch_date_time,
             punch_type,
             emp_id: String::new(),
-            labor_structure_id: 0,
+            labor_structure_id: None,
             extra_data: None,
             offline: false,
             offline_sent: None,
@@ -60,8 +61,8 @@ impl PunchLog {
 
     /// Set the job punched into. `setAssignmentID()`.
     #[must_use]
-    pub fn with_labor_structure_id(mut self, labor_structure_id: i32) -> Self {
-        self.labor_structure_id = labor_structure_id;
+    pub fn with_labor_structure_id(mut self, labor_structure_id: LaborStructureId) -> Self {
+        self.labor_structure_id = Some(labor_structure_id);
         self
     }
 
@@ -71,7 +72,7 @@ impl PunchLog {
     }
 
     /// The job punched into; zero if the clock did not say. `getAssignmentID()`.
-    pub fn labor_structure_id(&self) -> i32 {
+    pub fn labor_structure_id(&self) -> Option<LaborStructureId> {
         self.labor_structure_id
     }
 

@@ -19,6 +19,7 @@ impl DailyEarningRule for NoDailyEarningRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_status_type::EmployeeStatusType;
     use crate::rules::algorithm::dailyearning::fixtures::*;
@@ -31,7 +32,7 @@ mod tests {
             employee(10.0, EmployeeStatusType::Active),
             vec![shift_with_hours(today(), 8.0)],
         );
-        let item = RuleItem::new(1, 1, "none", RuleClass::NoDdf, RuleParams::new());
+        let item = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "none", RuleClass::NoDdf, RuleParams::new());
         NoDailyEarningRule.execute(&mut card, today(), &item);
         assert!(crate::entity::time_card::TimeCard::earnings(&card).is_empty());
     }

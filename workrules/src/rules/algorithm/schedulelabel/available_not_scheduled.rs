@@ -80,6 +80,7 @@ impl<L: EmployeeScheduleLabelPort, P: PropertyPort> ScheduleLabelRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, TimeOffTypeId};
     use super::*;
     use crate::common::enums::employee_avail_type::EmployeeAvailType;
     use crate::common::enums::label_source::LabelSource;
@@ -95,7 +96,7 @@ mod tests {
     use joda_rs::{LocalDateTime, LocalTime};
 
     fn label(text: &str, day: i64) -> EmployeeScheduleLabel {
-        EmployeeScheduleLabel::new(1111, today().plus_days(day), text, LabelSource::Rule)
+        EmployeeScheduleLabel::new(EmployeeId::from_u128(1111), today().plus_days(day), text, LabelSource::Rule)
     }
     fn run(c: &mut TimeCardData, params: RuleParams) -> usize {
         let saved = SavedLabels::default();
@@ -126,7 +127,7 @@ mod tests {
             start,
             end,
             TimeOffStatus::Approved,
-            0,
+            TimeOffTypeId::from_u128(0),
         )]);
         assert_eq!(run(&mut c, flex()), 0);
     }
@@ -146,7 +147,7 @@ mod tests {
 
     #[test]
     fn rule_should_not_create_a_label_if_there_is_a_shift_scheduled() {
-        let shift = EmployeeShift::new(1, 1111, 1, today(), ShiftType::Schedule, Vec::new());
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1111), JobId::from_u128(1), today(), ShiftType::Schedule, Vec::new());
         let mut c = card(employee()).with_schedules(vec![shift]);
         assert_eq!(run(&mut c, flex()), 0);
     }
@@ -189,7 +190,7 @@ mod tests {
             start,
             start.plus_hours(8),
             TimeOffStatus::Pending,
-            0,
+            TimeOffTypeId::from_u128(0),
         )]);
         assert_eq!(run(&mut c, flex()), 1);
     }
@@ -202,7 +203,7 @@ mod tests {
             end.minus_days(1),
             end,
             TimeOffStatus::Approved,
-            0,
+            TimeOffTypeId::from_u128(0),
         )]);
         assert_eq!(run(&mut c, flex()), 1);
     }
@@ -211,7 +212,7 @@ mod tests {
     fn a_full_day_request_covers_its_whole_last_day() {
         let start = today().at_start_of_day();
         let mut c = card(employee()).with_time_off_requests(vec![
-            EmployeeTimeOff::new(start, start, TimeOffStatus::Approved, 0).with_full_day(true),
+            EmployeeTimeOff::new(start, start, TimeOffStatus::Approved, TimeOffTypeId::from_u128(0)).with_full_day(true),
         ]);
         assert_eq!(run(&mut c, flex()), 0);
     }

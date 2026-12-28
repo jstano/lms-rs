@@ -26,6 +26,7 @@
 //!
 //! The note is `"Rule: <rule set> - <rule item>"` (divergence 91).
 
+use ids::EmployeeEarningId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::enums::uom::UOM;
 use crate::common::numbers::round_to;
@@ -73,7 +74,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, C: CurrentPrope
         let params = rule_item
             .params()
             .fixed(&PrepayContractCPRuleConfig.default_values());
-        self.earning_types.find_by_id(params.int_at(EARNING))
+        params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id))
     }
 
     fn note(rule_set_name: &str, rule_item: &RuleItem) -> String {
@@ -115,7 +116,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, C: CurrentPrope
         };
 
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             home.job_id(),
             earning_type.id(),
@@ -205,7 +206,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, C: CurrentPrope
 
         let date = pay_period.end_date();
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             home.job_id(),
             earning_type.id(),
@@ -270,6 +271,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, C: CurrentPrope
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -301,39 +303,39 @@ mod tests {
     }
     fn item() -> RuleItem {
         RuleItem::new(
-            7,
-            1,
+            RuleItemId::from_u128(7),
+            RuleSetId::from_u128(1),
             "dummy rule",
             RuleClass::PrepayContractCpr,
-            rule_params! { EARNING => "12" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-00000000000c" },
         )
     }
     fn earning_type(uom: UOM) -> FixedEarningType {
-        FixedEarningType(EarningType::new(12, 1, "Prepay", EarnType::Earning, uom))
+        FixedEarningType(EarningType::new(EarningTypeId::from_u128(12), PropertyId::from_u128(1), "Prepay", EarnType::Earning, uom))
     }
     fn prior_prepayment() -> EmployeeEarning {
         let mut e = EmployeeEarning::new(
-            0,
-            1,
-            5,
-            12,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
+            EarningTypeId::from_u128(12),
             march().start_date().minus_days(1),
             0.0,
             0.0,
             EarningSource::Rule,
         )
-        .from_rule(7, None);
+        .from_rule(RuleItemId::from_u128(7), None);
         e.set_dollars(7.0);
         e.calc_and_set_total_dollars();
         e
     }
     fn employee(term: LocalDate, pay_type: EmployeePayType, start: LocalDate) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![
-                EmployeeJobStatus::new(1, 1, 5, start, d(9999, 12, 31), pay_type, 20.0, true)
+                EmployeeJobStatus::new(EmployeeJobStatusId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(5), start, d(9999, 12, 31), pay_type, 20.0, true)
                     .with_salaried_fields(0.0, 0.0, Some(40.0), None),
             ],
         )
@@ -380,11 +382,11 @@ mod tests {
                 .iter()
                 .find(|e| e.earning_date() == term && e.dollars() == -7.0)
                 .unwrap_or_else(|| panic!("no adjustment for {term}"));
-            assert_eq!(adjustment.rule_item_id(), Some(7));
+            assert_eq!(adjustment.rule_item_id(), Some(RuleItemId::from_u128(7)));
             assert_eq!(adjustment.pay_date(), Some(term));
             assert_eq!(
                 (adjustment.total_dollars(), adjustment.earning_type_id()),
-                (-7.0, 12)
+                (-7.0, EarningTypeId::from_u128(12))
             );
         }
     }
@@ -394,14 +396,14 @@ mod tests {
     /// An employee who stays active and is on a contract.
     fn contract_employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![
                 EmployeeJobStatus::new(
-                    1,
-                    1,
-                    5,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(1),
+                    JobId::from_u128(5),
                     d(2012, 1, 1),
                     d(9999, 12, 31),
                     EmployeePayType::Contract,
@@ -467,24 +469,24 @@ mod tests {
     fn undo_removes_this_rule_items_earnings_in_the_period_from_the_card_and_storage() {
         let saved = SavedEarnings::default();
         let in_period =
-            EmployeeEarning::new(9, 1, 5, 12, d(2014, 3, 31), 0.0, 0.0, EarningSource::Rule)
-                .from_rule(7, None);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(9), EmployeeId::from_u128(1), JobId::from_u128(5), EarningTypeId::from_u128(12), d(2014, 3, 31), 0.0, 0.0, EarningSource::Rule)
+                .from_rule(RuleItemId::from_u128(7), None);
         let before = prior_prepayment(); // dated before the period
         let other =
-            EmployeeEarning::new(10, 1, 5, 12, d(2014, 3, 31), 0.0, 0.0, EarningSource::Rule)
-                .from_rule(99, None);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(10), EmployeeId::from_u128(1), JobId::from_u128(5), EarningTypeId::from_u128(12), d(2014, 3, 31), 0.0, 0.0, EarningSource::Rule)
+                .from_rule(RuleItemId::from_u128(99), None);
         let mut card = TimeCardData::new()
             .with_employee(contract_employee())
             .with_earnings(vec![in_period, before, other]);
         rule(UOM::Hours, saved, march()).undo(&march(), &mut card, &item());
-        let ids: Vec<i32> = card.earnings().iter().map(|e| e.id()).collect();
-        assert_eq!(ids, vec![0, 10]);
+        let ids: Vec<EmployeeEarningId> = card.earnings().iter().map(|e| e.id()).collect();
+        assert_eq!(ids, vec![EmployeeEarningId::from_u128(0), EmployeeEarningId::from_u128(10)]);
     }
 
     #[test]
     fn the_no_cp_rule_does_nothing() {
         let mut card = TimeCardData::new().with_earnings(vec![prior_prepayment()]);
-        let rule_item = RuleItem::new(1, 1, "n", RuleClass::NoCpr, Default::default());
+        let rule_item = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "n", RuleClass::NoCpr, Default::default());
         crate::rules::algorithm::closepayperiod::NoCPRule.execute(
             &march(),
             &mut card,

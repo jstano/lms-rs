@@ -16,6 +16,7 @@
 //! [`effective_hourly_pay_rate`](LaborStructure::effective_hourly_pay_rate) uses to
 //! walk the chain itself.
 
+use ids::{CertificationId, LaborStructureId, PropertyId};
 use crate::entity::labor_structure_pay_rate::LaborStructurePayRate;
 use crate::rules::ports::LaborStructurePort;
 use joda_rs::LocalDate;
@@ -23,26 +24,26 @@ use joda_rs::LocalDate;
 /// A job. `Assignment`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LaborStructure {
-    id: i32,
-    property_id: i32,
+    id: LaborStructureId,
+    property_id: PropertyId,
     name: String,
     code: String,
-    parent_labor_structure_id: Option<i32>,
+    parent_labor_structure_id: Option<LaborStructureId>,
     pay_rates: Vec<LaborStructurePayRate>,
-    certification_ids: Vec<i32>,
+    certification_ids: Vec<CertificationId>,
     abbrev: String,
     is_job: bool,
-    child_ids: Vec<i32>,
+    child_ids: Vec<LaborStructureId>,
 }
 
 impl LaborStructure {
     /// Build a job.
     pub fn new(
-        id: i32,
-        property_id: i32,
+        id: LaborStructureId,
+        property_id: PropertyId,
         name: impl Into<String>,
         code: impl Into<String>,
-        parent_labor_structure_id: Option<i32>,
+        parent_labor_structure_id: Option<LaborStructureId>,
     ) -> Self {
         Self {
             id,
@@ -76,7 +77,7 @@ impl LaborStructure {
 
     /// Set the ids of the labor structures directly under this one. `getAssignments()`.
     #[must_use]
-    pub fn with_child_ids(mut self, child_ids: Vec<i32>) -> Self {
+    pub fn with_child_ids(mut self, child_ids: Vec<LaborStructureId>) -> Self {
         self.child_ids = child_ids;
         self
     }
@@ -87,7 +88,7 @@ impl LaborStructure {
     }
 
     /// The ids of the labor structures directly under this one. `getAssignments()`.
-    pub fn child_ids(&self) -> &[i32] {
+    pub fn child_ids(&self) -> &[LaborStructureId] {
         &self.child_ids
     }
 
@@ -140,14 +141,14 @@ impl LaborStructure {
 
     /// Set the certifications the job requires. `setCertifications()`.
     #[must_use]
-    pub fn with_certification_ids(mut self, certification_ids: Vec<i32>) -> Self {
+    pub fn with_certification_ids(mut self, certification_ids: Vec<CertificationId>) -> Self {
         self.certification_ids = certification_ids;
         self
     }
 
     /// The ids of the certifications working this job requires.
     /// `getCertifications()`.
-    pub fn certification_ids(&self) -> &[i32] {
+    pub fn certification_ids(&self) -> &[CertificationId] {
         &self.certification_ids
     }
 
@@ -159,7 +160,7 @@ impl LaborStructure {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> LaborStructureId {
         self.id
     }
 
@@ -167,7 +168,7 @@ impl LaborStructure {
     ///
     /// Resolution needs this: the last fallback is the property's own rule set,
     /// reached in Java as `job.getProperty().getRuleSetForType(ruleType)`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -183,7 +184,7 @@ impl LaborStructure {
 
     /// The parent in the labour hierarchy, if this is not a top-level job.
     /// `getParentAssignment().getID()`.
-    pub fn parent_labor_structure_id(&self) -> Option<i32> {
+    pub fn parent_labor_structure_id(&self) -> Option<LaborStructureId> {
         self.parent_labor_structure_id
     }
 
@@ -242,10 +243,10 @@ mod tests {
 
     #[test]
     fn a_job_carries_its_property_and_code() {
-        let job = LaborStructure::new(200, 11, "Front Desk", "FD", None);
+        let job = LaborStructure::new(LaborStructureId::from_u128(200), PropertyId::from_u128(11), "Front Desk", "FD", None);
 
-        assert_eq!(job.id(), 200);
-        assert_eq!(job.property_id(), 11);
+        assert_eq!(job.id(), LaborStructureId::from_u128(200));
+        assert_eq!(job.property_id(), PropertyId::from_u128(11));
         assert_eq!(job.name(), "Front Desk");
         assert_eq!(job.code(), "FD");
         assert_eq!(job.parent_labor_structure_id(), None);
@@ -253,27 +254,27 @@ mod tests {
 
     #[test]
     fn a_job_may_sit_under_a_parent() {
-        let job = LaborStructure::new(201, 11, "Night Audit", "NA", Some(200));
-        assert_eq!(job.parent_labor_structure_id(), Some(200));
+        let job = LaborStructure::new(LaborStructureId::from_u128(201), PropertyId::from_u128(11), "Night Audit", "NA", Some(LaborStructureId::from_u128(200)));
+        assert_eq!(job.parent_labor_structure_id(), Some(LaborStructureId::from_u128(200)));
     }
 
     struct NoLaborStructures;
     impl LaborStructurePort for NoLaborStructures {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
 
     struct OneLaborStructure(LaborStructure);
     impl LaborStructurePort for OneLaborStructure {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             (self.0.id() == id).then(|| self.0.clone())
         }
     }
 
     #[test]
     fn the_latest_rate_on_or_before_the_date_wins() {
-        let job = LaborStructure::new(200, 11, "Front Desk", "FD", None).with_pay_rates(vec![
+        let job = LaborStructure::new(LaborStructureId::from_u128(200), PropertyId::from_u128(11), "Front Desk", "FD", None).with_pay_rates(vec![
             LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5),
             LaborStructurePayRate::new(LocalDate::of(2010, 1, 1), 8.0),
         ]);
@@ -290,9 +291,9 @@ mod tests {
 
     #[test]
     fn a_job_with_no_rate_of_its_own_falls_back_to_the_parent() {
-        let parent = LaborStructure::new(100, 11, "Department", "DEPT", None)
+        let parent = LaborStructure::new(LaborStructureId::from_u128(100), PropertyId::from_u128(11), "Department", "DEPT", None)
             .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-        let job = LaborStructure::new(200, 11, "Front Desk", "FD", Some(100));
+        let job = LaborStructure::new(LaborStructureId::from_u128(200), PropertyId::from_u128(11), "Front Desk", "FD", Some(LaborStructureId::from_u128(100)));
 
         assert_eq!(
             job.effective_hourly_pay_rate(LocalDate::of(2010, 1, 1), &OneLaborStructure(parent)),
@@ -302,7 +303,7 @@ mod tests {
 
     #[test]
     fn no_rate_anywhere_in_the_chain_is_zero() {
-        let job = LaborStructure::new(200, 11, "Front Desk", "FD", None);
+        let job = LaborStructure::new(LaborStructureId::from_u128(200), PropertyId::from_u128(11), "Front Desk", "FD", None);
         assert_eq!(
             job.effective_hourly_pay_rate(LocalDate::of(2010, 1, 1), &NoLaborStructures),
             0.0
@@ -311,7 +312,7 @@ mod tests {
 
     #[test]
     fn a_rate_effective_after_the_date_does_not_count() {
-        let job = LaborStructure::new(200, 11, "Front Desk", "FD", None)
+        let job = LaborStructure::new(LaborStructureId::from_u128(200), PropertyId::from_u128(11), "Front Desk", "FD", None)
             .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(2020, 1, 1), 8.0)]);
 
         assert_eq!(

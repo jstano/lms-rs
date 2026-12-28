@@ -106,6 +106,8 @@ fn dates_with_hours_distributions(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, HoursDistributionTypeId, JobId, PropertyId};
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use super::*;
     use crate::common::enums::employee_calculation_mode::EmployeeCalculationMode;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -116,9 +118,9 @@ mod tests {
     use crate::entity::hours_distribution::HoursDistribution;
     use crate::entity::time_card::TimeCardData;
 
-    const HOURLY_JOB: i32 = 200;
-    const EXEMPT_JOB: i32 = 300;
-    const REGULAR: i32 = 1;
+    const HOURLY_JOB: JobId = JobId::from_u128(200);
+    const EXEMPT_JOB: JobId = JobId::from_u128(300);
+    const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
 
     /// The DAO, answering a fixed number of days already running.
     struct PriorDays(i32);
@@ -130,7 +132,7 @@ mod tests {
         fn prior_consecutive_days_worked_including_earnings(
             &self,
             _time_card: &dyn TimeCard,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> i32 {
             self.0
         }
@@ -141,13 +143,13 @@ mod tests {
         let end = LocalDate::of(2011, 12, 31);
 
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Someone",
             vec![
                 EmployeeJobStatus::new(
-                    1,
-                    100,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(100),
                     HOURLY_JOB,
                     start,
                     end,
@@ -156,8 +158,8 @@ mod tests {
                     true,
                 ),
                 EmployeeJobStatus::new(
-                    2,
-                    100,
+                    EmployeeJobStatusId::from_u128(2),
+                    EmployeeId::from_u128(100),
                     EXEMPT_JOB,
                     start,
                     end,
@@ -169,10 +171,10 @@ mod tests {
         )
     }
 
-    fn shift(id: i32, job_id: i32, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, 100, job_id, date, ShiftType::Actual, Vec::new())
+    fn shift(id: EmployeeShiftId, job_id: JobId, date: LocalDate) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(100), job_id, date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![HoursDistribution::new(
-                11,
+                PropertyId::from_u128(11),
                 date,
                 Some(REGULAR),
                 8.0,
@@ -185,7 +187,7 @@ mod tests {
         days.iter()
             .map(|&day| {
                 shift(
-                    day as i32,
+                    EmployeeShiftId::from_u128((day as i32) as u128),
                     HOURLY_JOB,
                     LocalDate::of(2010, 1, day.try_into().unwrap()),
                 )
@@ -278,8 +280,8 @@ mod tests {
     #[test]
     fn a_salaried_exempt_shift_does_not_count() {
         let card = card(vec![
-            shift(9, HOURLY_JOB, LocalDate::of(2010, 1, 9)),
-            shift(10, EXEMPT_JOB, LocalDate::of(2010, 1, 10)),
+            shift(EmployeeShiftId::from_u128(9), HOURLY_JOB, LocalDate::of(2010, 1, 9)),
+            shift(EmployeeShiftId::from_u128(10), EXEMPT_JOB, LocalDate::of(2010, 1, 10)),
         ]);
 
         assert_eq!(count(&card, &PriorDays(99)), 0.0);
@@ -289,7 +291,7 @@ mod tests {
     fn a_shift_against_a_job_with_no_status_does_not_count() {
         // Java throws on the null job status; dropping the shift is the only
         // reading under which it is not known to be non-exempt.
-        let card = card(vec![shift(10, 999, LocalDate::of(2010, 1, 10))]);
+        let card = card(vec![shift(EmployeeShiftId::from_u128(10), JobId::from_u128(999), LocalDate::of(2010, 1, 10))]);
 
         assert_eq!(count(&card, &PriorDays(99)), 0.0);
     }
@@ -317,15 +319,15 @@ mod tests {
         // The filter is on distribution dates, so a shift dated the 11th that
         // distributed hours into the 10th counts for the 10th.
         let overnight = EmployeeShift::new(
-            1,
-            100,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
             HOURLY_JOB,
             LocalDate::of(2010, 1, 11),
             ShiftType::Actual,
             Vec::new(),
         )
         .with_hours_distributions(vec![HoursDistribution::new(
-            11,
+            PropertyId::from_u128(11),
             LocalDate::of(2010, 1, 10),
             Some(REGULAR),
             4.0,
@@ -344,6 +346,7 @@ mod tests {
 /// date on the card directly and names the pay period start it came from.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
@@ -352,7 +355,7 @@ mod java_parity_tests {
     use crate::entity::hours_distribution::HoursDistribution;
     use crate::entity::time_card::TimeCardData;
 
-    const JOB: i32 = 1;
+    const JOB: JobId = JobId::from_u128(1);
 
     /// `LocalDate startDate = ld(2015, 1, 12)`.
     fn start_date() -> LocalDate {
@@ -376,7 +379,7 @@ mod java_parity_tests {
         fn prior_consecutive_days_worked_including_earnings(
             &self,
             _time_card: &dyn TimeCard,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> i32 {
             0
         }
@@ -391,7 +394,7 @@ mod java_parity_tests {
         fn prior_consecutive_days_worked_including_earnings(
             &self,
             _time_card: &dyn TimeCard,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> i32 {
             self.0
         }
@@ -400,12 +403,12 @@ mod java_parity_tests {
     /// The single hourly job status spanning ten years either side.
     fn employee() -> Employee {
         Employee::new(
-            1,
-            11,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(11),
             "",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2005, 1, 12),
                 LocalDate::of(2025, 1, 12),
@@ -421,17 +424,17 @@ mod java_parity_tests {
     /// The punches the Groovy attaches are never read by this calculator; only
     /// the distribution dates and the job are.
     fn shift(shift_date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, shift_date, ShiftType::Actual, Vec::new())
-            .with_hours_distributions(vec![HoursDistribution::new(11, shift_date, None, 8.0, 0.0)])
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
+            .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(11), shift_date, None, 8.0, 0.0)])
     }
 
     /// `empShiftWithPunchesSpanningDayCut` — a 20:00 start, so its hours land
     /// on the shift date **and** the next day.
     fn spanning_shift(shift_date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![
-                HoursDistribution::new(11, shift_date, None, 4.0, 0.0),
-                HoursDistribution::new(11, shift_date.plus_days(1), None, 4.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(11), shift_date, None, 4.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(11), shift_date.plus_days(1), None, 4.0, 0.0),
             ])
     }
 

@@ -70,6 +70,7 @@ impl<T: EarningTypePort, C: CurrentDateTimePort> ScheduleChangeValidationRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::uom::UOM;
     use crate::rule_params;
@@ -82,8 +83,8 @@ mod tests {
 
     fn blank() -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "x",
             RuleClass::RemoveHoursSchedValidation,
             Default::default(),
@@ -114,7 +115,7 @@ mod tests {
         let (original, updated) = (shift(8.0, (9, 0), (17, 0)), shift(6.0, (9, 0), (15, 0)));
         for (threshold, want) in [("0", Some(expected(1.0))), ("121", None)] {
             let params =
-                rule_params! { MIN_ADJUSTMENT_THRESHOLD => threshold, EARNING_TYPE => "21" };
+                rule_params! { MIN_ADJUSTMENT_THRESHOLD => threshold, EARNING_TYPE => "00000000-0000-0000-0000-000000000015" };
             assert_eq!(
                 run(dec_30(), Some(&original), Some(&updated), params),
                 want,
@@ -128,7 +129,7 @@ mod tests {
         let (original, updated) = (shift(8.0, (9, 0), (17, 0)), shift(6.0, (9, 0), (15, 0)));
         for (days_before, want) in [(5, Some(expected(1.0))), (0, None), (11, None)] {
             let now = LocalDateTime::of(2021, 1, 1, 0, 0, 0).minus_days(days_before);
-            let params = rule_params! { EARNING_TYPE => "21" };
+            let params = rule_params! { EARNING_TYPE => "00000000-0000-0000-0000-000000000015" };
             assert_eq!(
                 run(now, Some(&original), Some(&updated), params),
                 want,
@@ -140,7 +141,7 @@ mod tests {
     #[test]
     fn returns_an_earning_request_with_the_accurate_amount_when_using_percentage_of_hours() {
         let (original, updated) = (shift(8.0, (9, 0), (17, 0)), shift(4.0, (9, 0), (13, 0)));
-        let params = rule_params! { PERCENTAGE_OF_HOURS => "true", EARNING_AMOUNT => "50.0" };
+        let params = rule_params! { PERCENTAGE_OF_HOURS => "true", EARNING_AMOUNT => "50.0" }.or_nil_id(EARNING_TYPE);
         let result = run(dec_30(), Some(&original), Some(&updated), params).unwrap();
         assert_eq!(result.hours, 2.0);
     }
@@ -150,14 +151,14 @@ mod tests {
     #[test]
     fn a_removed_shift_counts_all_its_hours_as_removed() {
         let original = shift(8.0, (9, 0), (17, 0));
-        let params = rule_params! { EARNING_TYPE => "21" };
+        let params = rule_params! { EARNING_TYPE => "00000000-0000-0000-0000-000000000015" };
         assert!(run(dec_30(), Some(&original), None, params).is_some());
     }
 
     #[test]
     fn a_longer_shift_is_not_penalised_as_a_removal() {
         let (short, long) = (shift(6.0, (9, 0), (15, 0)), shift(8.0, (9, 0), (17, 0)));
-        let params = rule_params! { EARNING_TYPE => "21" };
+        let params = rule_params! { EARNING_TYPE => "00000000-0000-0000-0000-000000000015" };
         assert!(run(dec_30(), Some(&short), Some(&long), params).is_none());
     }
 }

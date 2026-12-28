@@ -182,7 +182,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, W: JobMinWagePort> ShiftEarning
         }
 
         let premium_hours = Self::premium_hours(prior, shift, gap, use_actual, &params);
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -223,6 +223,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, W: JobMinWagePort> ShiftEarning
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -240,15 +241,15 @@ mod tests {
     use joda_rs::LocalDate;
 
     const NOTE: &str = "Rule: ruleSetName - Split Shift Differential Rate";
-    const JOB1: i32 = 1;
-    const JOB2: i32 = 2;
-    const JOB3: i32 = 3;
+    const JOB1: JobId = JobId::from_u128(1);
+    const JOB2: JobId = JobId::from_u128(2);
+    const JOB3: JobId = JobId::from_u128(3);
 
     struct Wages {
         property_asked: std::cell::Cell<u32>,
     }
     impl JobMinWagePort for Wages {
-        fn effective_min_wage(&self, job_id: i32, _d: LocalDate) -> f64 {
+        fn effective_min_wage(&self, job_id: JobId, _d: LocalDate) -> f64 {
             if job_id == JOB2 { 0.0 } else { 7.25 }
         }
         fn current_property_min_wage(&self) -> f64 {
@@ -264,25 +265,25 @@ mod tests {
         LocalDateTime::of(2013, 3, 1, h, m, 0)
     }
     fn punch(kind: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
-        EmployeeShiftPunch::new(1, kind, PunchSource::Clock, when)
+        EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), kind, PunchSource::Clock, when)
     }
     /// A shift 00:00-08:00 on the shift date with one punch and stored net hours.
-    fn base(id: i32, job: i32, punches: Vec<EmployeeShiftPunch>, net: f64) -> EmployeeShift {
-        EmployeeShift::new(id, 1, job, date(), ShiftType::Actual, punches)
+    fn base(id: EmployeeShiftId, job: JobId, punches: Vec<EmployeeShiftPunch>, net: f64) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), job, date(), ShiftType::Actual, punches)
             .with_times(Some(at(0, 0)), Some(at(8, 0)))
             .with_net_hours(net)
     }
-    fn second(job: i32) -> EmployeeShift {
-        base(2, job, vec![punch(PunchType::In, at(14, 0))], 3.0)
+    fn second(job: JobId) -> EmployeeShift {
+        base(EmployeeShiftId::from_u128(2), job, vec![punch(PunchType::In, at(14, 0))], 3.0)
     }
     fn first() -> EmployeeShift {
-        base(1, JOB1, vec![punch(PunchType::Out, at(11, 0))], 2.0)
+        base(EmployeeShiftId::from_u128(1), JOB1, vec![punch(PunchType::Out, at(11, 0))], 2.0)
     }
     fn employee() -> Employee {
         let status = |id, job, rate| {
             EmployeeJobStatus::new(
-                id,
-                1,
+                EmployeeJobStatusId::from_u128(id),
+                EmployeeId::from_u128(1),
                 job,
                 date().minus_years(1),
                 date().plus_years(1),
@@ -292,8 +293,8 @@ mod tests {
             )
         };
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![
                 status(1, JOB1, 8.0),
@@ -308,7 +309,7 @@ mod tests {
         for (k, v) in extra.iter() {
             p.set(k, v);
         }
-        RuleItem::new(1, 1, NOTE, RuleClass::SplitShiftDifRateDif, p)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), NOTE, RuleClass::SplitShiftDifRateDif, p.or_nil_id("earning"))
     }
     fn run(
         card_shifts: Vec<EmployeeShift>,
@@ -322,7 +323,7 @@ mod tests {
             .with_calculation_start_date(LocalDate::of(2013, 2, 1));
         let saved = SavedEarnings::default();
         let rule = SplitShiftDifferentialRateRule::new(
-            FixedEarningType(EarningType::new(0, 1, "Split", EarnType::Regular, uom)),
+            FixedEarningType(EarningType::new(EarningTypeId::from_u128(0), PropertyId::from_u128(1), "Split", EarnType::Regular, uom)),
             saved.clone(),
             Wages {
                 property_asked: std::cell::Cell::new(0),
@@ -337,12 +338,12 @@ mod tests {
 
     #[test]
     fn test_execute_where_employee_earning_is_not_set() {
-        let with_errors = base(2, JOB1, vec![], 0.0).with_errors(vec![ShiftErrorType::MissingOut]);
-        let one_time_only = EmployeeShift::new(2, 1, JOB1, date(), ShiftType::Actual, vec![])
+        let with_errors = base(EmployeeShiftId::from_u128(2), JOB1, vec![], 0.0).with_errors(vec![ShiftErrorType::MissingOut]);
+        let one_time_only = EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB1, date(), ShiftType::Actual, vec![])
             .with_times(Some(at(0, 0)), None);
         let before_calc = EmployeeShift::new(
-            2,
-            1,
+            EmployeeShiftId::from_u128(2),
+            EmployeeId::from_u128(1),
             JOB1,
             LocalDate::of(2013, 1, 1),
             ShiftType::Actual,
@@ -352,7 +353,7 @@ mod tests {
             Some(LocalDateTime::of(2013, 1, 1, 0, 0, 0)),
             Some(LocalDateTime::of(2013, 1, 1, 8, 0, 0)),
         );
-        let too_many = base(2, JOB1, vec![], 100.0);
+        let too_many = base(EmployeeShiftId::from_u128(2), JOB1, vec![], 100.0);
         let regular = second(JOB1);
         // (second, cards shifts) — none of these may save.
         let rows: Vec<(&str, EmployeeShift, Vec<EmployeeShift>)> = vec![
@@ -375,14 +376,14 @@ mod tests {
                 "first lacks both times",
                 regular.clone(),
                 vec![
-                    EmployeeShift::new(1, 1, JOB1, date(), ShiftType::Actual, vec![])
+                    EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB1, date(), ShiftType::Actual, vec![])
                         .with_times(Some(at(0, 0)), None),
                 ],
             ),
             (
                 "first has too many hours",
                 regular,
-                vec![base(1, JOB1, vec![punch(PunchType::Out, at(11, 0))], 100.0)],
+                vec![base(EmployeeShiftId::from_u128(1), JOB1, vec![punch(PunchType::Out, at(11, 0))], 100.0)],
             ),
         ];
         for (name, s, shifts) in rows {
@@ -390,7 +391,7 @@ mod tests {
             assert!(saved.0.borrow().is_empty(), "{name}");
         }
         // Zero premium (net -1, so max(-1, 0) = 0): nothing for any unit.
-        let zero = base(2, JOB1, vec![punch(PunchType::In, at(14, 0))], -1.0);
+        let zero = base(EmployeeShiftId::from_u128(2), JOB1, vec![punch(PunchType::In, at(14, 0))], -1.0);
         for uom in [UOM::Dollars, UOM::Hours, UOM::HoursDollars, UOM::Units] {
             let (_, saved, _) = run(vec![first()], &zero, uom, RuleParams::new());
             assert!(saved.0.borrow().is_empty(), "{uom:?}");
@@ -430,11 +431,11 @@ mod tests {
             let e = &card.earnings()[0];
             assert_eq!(e.earning_date(), date(), "row {i}");
             assert_eq!(e.pay_date(), Some(date()));
-            assert_eq!(e.employee_id(), 1);
+            assert_eq!(e.employee_id(), EmployeeId::from_u128(1));
             assert_eq!(e.job_id(), job);
             assert_eq!(e.source(), EarningSource::Rule);
             assert_eq!(e.note(), NOTE);
-            assert_eq!(e.shift_id(), Some(2));
+            assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(2)));
             assert_eq!(
                 (e.dollars(), e.hours(), e.rate()),
                 (dollars, hours, rate),
@@ -445,7 +446,7 @@ mod tests {
     }
 
     fn today_shift(
-        id: i32,
+        id: EmployeeShiftId,
         from: (i32, i32),
         to: (i32, i32),
         net: f64,
@@ -460,7 +461,7 @@ mod tests {
         let _ = rounded;
         EmployeeShift::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             JOB1,
             LocalDate::of(2013, 3, day),
             ShiftType::Actual,
@@ -473,8 +474,8 @@ mod tests {
     #[test]
     fn split_shift_enhancements_pay_the_configured_combination() {
         // Prior 8-14 (6h), second 16-20 (4h), gap 2h, fixed 0.5; actual punches.
-        let prior = today_shift(1, (8, 0), (14, 0), 6.0, false, 5);
-        let s = today_shift(2, (16, 0), (20, 0), 4.0, false, 5);
+        let prior = today_shift(EmployeeShiftId::from_u128(1), (8, 0), (14, 0), 6.0, false, 5);
+        let s = today_shift(EmployeeShiftId::from_u128(2), (16, 0), (20, 0), 4.0, false, 5);
         let rows = [
             ("[\"PAY_FIRST_SHIFT_HOURS\"]", 6.0),
             ("[\"PAY_SECOND_SHIFT_HOURS\"]", 4.0),
@@ -523,7 +524,7 @@ mod tests {
                 UOM::Hours,
                 rule_params! {
                     ACTUAL_PUNCH_PROP => "true", MAX_TIME_PROP => "3.0", SPLIT_SHIFT_PAY_TYPES => types,
-                    FIXED_AMOUNT => "0.5", EARNING => "12"
+                    FIXED_AMOUNT => "0.5", EARNING => "00000000-0000-0000-0000-00000000000c"
                 },
             );
             assert_eq!(card.earnings()[0].hours(), expected, "{types}");
@@ -542,10 +543,10 @@ mod tests {
                 punch(PunchType::Out, LocalDateTime::of(2013, 3, d, to.0, to.1, 0)),
             ]
         };
-        let mk = |id: i32, shift_day: i32, punch_day: i32, from: (i32, i32), to: (i32, i32)| {
+        let mk = |id: u128, shift_day: i32, punch_day: i32, from: (i32, i32), to: (i32, i32)| {
             EmployeeShift::new(
-                id,
-                1,
+                EmployeeShiftId::from_u128(id),
+                EmployeeId::from_u128(1),
                 JOB1,
                 LocalDate::of(2013, 3, shift_day),
                 ShiftType::Actual,
@@ -569,14 +570,14 @@ mod tests {
             &s,
             UOM::Hours,
             rule_params! {
-                DEDUCT_MIN_WAGE => "false", DIFF_RATE_PROP => "1.2", EARNING => "12",
+                DEDUCT_MIN_WAGE => "false", DIFF_RATE_PROP => "1.2", EARNING => "00000000-0000-0000-0000-00000000000c",
                 FIRST_SHIFT_MAX => "99", MAX_TIME_PROP => "6", MAX_HOURS_PAID => "99", MIN_TIME_PROP => "2",
                 MIN_HOURS_PAID => "1", SECOND_SHIFT_MAX => "99",
                 SPLIT_SHIFT_PAY_TYPES => "[\"PAY_FIRST_SHIFT_HOURS\",\"PAY_SECOND_SHIFT_HOURS\"]",
                 ACTUAL_PUNCH_PROP => "false"
             },
         );
-        assert!(card.earnings().iter().any(|e| e.shift_id() == Some(4)
+        assert!(card.earnings().iter().any(|e| e.shift_id() == Some(EmployeeShiftId::from_u128(4))
             && e.earning_date() == LocalDate::of(2013, 3, 5)
             && e.rate() == 1.2
             && e.hours() == 8.0));
@@ -616,15 +617,15 @@ mod tests {
 
     #[test]
     fn a_prior_shift_ending_exactly_when_this_one_starts_is_not_prior() {
-        let touching = base(1, JOB1, vec![punch(PunchType::Out, at(14, 0))], 2.0);
+        let touching = base(EmployeeShiftId::from_u128(1), JOB1, vec![punch(PunchType::Out, at(14, 0))], 2.0);
         let (_, saved, _) = run(vec![touching], &second(JOB1), UOM::Hours, RuleParams::new());
         assert!(saved.0.borrow().is_empty());
     }
 
     #[test]
     fn a_tie_between_prior_shifts_keeps_the_first() {
-        let a = base(1, JOB1, vec![punch(PunchType::Out, at(11, 0))], 2.0);
-        let b = base(5, JOB1, vec![punch(PunchType::Out, at(11, 0))], 3.5);
+        let a = base(EmployeeShiftId::from_u128(1), JOB1, vec![punch(PunchType::Out, at(11, 0))], 2.0);
+        let b = base(EmployeeShiftId::from_u128(5), JOB1, vec![punch(PunchType::Out, at(11, 0))], 3.5);
         let (card, _, _) = run(
             vec![a, b],
             &second(JOB1),

@@ -43,6 +43,7 @@ impl HolidayEligibilityRule for AvgHrsRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeShiftId, HolidayId, HolidayTypeId, JobId, PropertyId};
     use super::super::no_holiday::test_support::{Fakes, worker};
     use super::util::EARNING;
     use super::*;
@@ -52,7 +53,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn holiday() -> Holiday {
-        Holiday::new(1, 1, LocalDate::of(2024, 3, 20), "h", 1)
+        Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), LocalDate::of(2024, 3, 20), "h", HolidayTypeId::from_u128(1))
     }
     fn params(pairs: &[(&str, &str)]) -> RuleParams {
         let mut p = RuleParams::new();
@@ -64,9 +65,9 @@ mod tests {
     /// A worker who put in `hours` on the holiday.
     fn card(hours: f64) -> TimeCardData {
         let shift = EmployeeShift::new(
-            1,
-            7,
-            3,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 20),
             ShiftType::Actual,
             Vec::new(),
@@ -79,7 +80,7 @@ mod tests {
     }
 
     const WORKED: &[(&str, &str)] = &[
-        (EARNING, "5"),
+        (EARNING, "00000000-0000-0000-0000-000000000005"),
         ("eligibleWorked", "true"),
         ("minHrsPaid", "4"),
         ("maxHrsPaid", "8"),
@@ -114,7 +115,7 @@ mod tests {
             &holiday(),
             &params(WORKED),
         );
-        assert_eq!(out.earning_type_id, Some(5));
+        assert_eq!(out.earning_type_id, Some(EarningTypeId::from_u128(5)));
         assert!(out.eligible_worked && !out.eligible_not_worked);
         assert_eq!(out.avg_day, 5.6);
         assert_eq!(out.hours_worked, 6.0);
@@ -149,7 +150,7 @@ mod tests {
         let fakes = Fakes::new();
         let mut out = EmployeeHolidayEligibility::default();
         // Eligible only if not worked, but the employee worked.
-        let p = params(&[(EARNING, "5"), ("eligibleNotWorked", "true")]);
+        let p = params(&[(EARNING, "00000000-0000-0000-0000-000000000005"), ("eligibleNotWorked", "true")]);
         AvgHrsRule.execute(&fakes.services(), &mut out, &card(6.0), &holiday(), &p);
         assert_eq!(out.eligible_hours, 0.0);
         // Did not work: an empty history averages 0, in the 0-12 band, minimum paid 0.

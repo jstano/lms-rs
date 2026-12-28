@@ -85,6 +85,7 @@ fn find_closest_shift(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId};
     use super::*;
     use crate::entity::time_card::TimeCardData;
     use joda_rs::LocalDateTime;
@@ -100,7 +101,7 @@ mod tests {
         LocalDate::of(2024, 5, n)
     }
     fn shift(date: LocalDate, kind: ShiftType) -> EmployeeShift {
-        EmployeeShift::new(1, 7, 1, date, kind, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(7), JobId::from_u128(1), date, kind, Vec::new())
     }
     fn params(prior: bool, following: bool) -> RuleParams {
         let mut p = RuleParams::new();

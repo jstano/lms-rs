@@ -44,10 +44,9 @@ impl<S: SalaryDistPort> MissingSalaryDistRule<S> {
 impl<S: SalaryDistPort> ReconcileEmployeeRule for MissingSalaryDistRule<S> {
     fn execute(&self, employee: &mut Employee, params: &RuleParams, _today: LocalDate) {
         let params = params.fixed(&MissingSalaryDistRuleConfig.default_values());
-        let default = self.salary_dists.find_by_id(params.int_at(SALARY_DIST_ID));
-        let secondary = self
-            .salary_dists
-            .find_by_id(params.int_at(SECONDARY_SALARY_DIST_ID))
+        let default = params.id_at(SALARY_DIST_ID).and_then(|id| self.salary_dists.find_by_id(id));
+        let secondary = params.id_at(SECONDARY_SALARY_DIST_ID).and_then(|id| self
+            .salary_dists.find_by_id(id))
             .or_else(|| default.clone());
 
         employee
@@ -94,6 +93,7 @@ impl<S: SalaryDistPort> ReconcileEmployeeRule for MissingSalaryDistRule<S> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, JobId, PropertyId, SalaryDistId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -101,8 +101,8 @@ mod tests {
 
     struct Dists;
     impl SalaryDistPort for Dists {
-        fn find_by_id(&self, id: i32) -> Option<SalaryDist> {
-            (id > 0).then(|| SalaryDist::new(id, [0.0, 8.0, 8.0, 8.0, 8.0, 8.0, 0.0]))
+        fn find_by_id(&self, id: SalaryDistId) -> Option<SalaryDist> {
+            (id > SalaryDistId::from_u128(0)).then(|| SalaryDist::new(id, [0.0, 8.0, 8.0, 8.0, 8.0, 8.0, 0.0]))
         }
     }
 
@@ -110,16 +110,16 @@ mod tests {
         LocalDate::of(2024, 6, 1).plus_days(day)
     }
     fn status(
-        id: i32,
-        job: i32,
+        id: EmployeeJobStatusId,
+        job: JobId,
         start: i64,
         end: i64,
         home: bool,
-        dist: Option<i32>,
+        dist: Option<SalaryDistId>,
     ) -> EmployeeJobStatus {
         let mut s = EmployeeJobStatus::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             job,
             d(start),
             d(end),
@@ -134,8 +134,8 @@ mod tests {
     fn params(default: &str, secondary: &str) -> RuleParams {
         rule_params! { SALARY_DIST_ID => default, SECONDARY_SALARY_DIST_ID => secondary }
     }
-    fn run(statuses: Vec<EmployeeJobStatus>, p: RuleParams) -> Vec<(i32, Option<i32>)> {
-        let mut e = Employee::new(1, 1, "Pat", statuses);
+    fn run(statuses: Vec<EmployeeJobStatus>, p: RuleParams) -> Vec<(EmployeeJobStatusId, Option<SalaryDistId>)> {
+        let mut e = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses);
         MissingSalaryDistRule::new(Dists).execute(&mut e, &p, d(0));
         e.employee_job_statuses()
             .iter()
@@ -147,82 +147,82 @@ mod tests {
 
     #[test]
     fn a_status_missing_a_distribution_gets_the_default() {
-        let out = run(vec![status(1, 10, 0, 100, true, None)], params("3", "4"));
-        assert_eq!(out, vec![(1, Some(3))]);
+        let out = run(vec![status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 100, true, None)], params("00000000-0000-0000-0000-000000000003", "00000000-0000-0000-0000-000000000004"));
+        assert_eq!(out, vec![(EmployeeJobStatusId::from_u128(1), Some(SalaryDistId::from_u128(3)))]);
     }
 
     #[test]
     fn a_status_inherits_the_prior_statuss_distribution_for_the_same_job() {
         let out = run(
             vec![
-                status(1, 10, 0, 49, true, Some(9)),
-                status(2, 10, 50, 100, true, None),
+                status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 49, true, Some(SalaryDistId::from_u128((9) as u128))),
+                status(EmployeeJobStatusId::from_u128(2), JobId::from_u128(10), 50, 100, true, None),
             ],
-            params("3", "4"),
+            params("00000000-0000-0000-0000-000000000003", "00000000-0000-0000-0000-000000000004"),
         );
-        assert_eq!(out, vec![(1, Some(9)), (2, Some(9))]);
+        assert_eq!(out, vec![(EmployeeJobStatusId::from_u128(1), Some(SalaryDistId::from_u128(9))), (EmployeeJobStatusId::from_u128(2), Some(SalaryDistId::from_u128(9)))]);
     }
 
     #[test]
     fn a_home_status_given_the_default_overwrites_the_secondaries_with_the_secondary_default() {
         let out = run(
             vec![
-                status(1, 10, 0, 100, true, None),
-                status(2, 20, 0, 100, false, Some(9)),
+                status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 100, true, None),
+                status(EmployeeJobStatusId::from_u128(2), JobId::from_u128(20), 0, 100, false, Some(SalaryDistId::from_u128((9) as u128))),
             ],
-            params("3", "4"),
+            params("00000000-0000-0000-0000-000000000003", "00000000-0000-0000-0000-000000000004"),
         );
         // Sorted by job id: the home status (job 10) first.
-        assert_eq!(out, vec![(1, Some(3)), (2, Some(4))]);
+        assert_eq!(out, vec![(EmployeeJobStatusId::from_u128(1), Some(SalaryDistId::from_u128(3))), (EmployeeJobStatusId::from_u128(2), Some(SalaryDistId::from_u128(4)))]);
     }
 
     #[test]
     fn an_inherited_distribution_does_not_trigger_the_secondary_overwrite() {
         let out = run(
             vec![
-                status(1, 10, 0, 49, true, Some(9)),
-                status(2, 10, 50, 100, true, None),
-                status(3, 20, 50, 100, false, Some(8)),
+                status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 49, true, Some(SalaryDistId::from_u128((9) as u128))),
+                status(EmployeeJobStatusId::from_u128(2), JobId::from_u128(10), 50, 100, true, None),
+                status(EmployeeJobStatusId::from_u128(3), JobId::from_u128(20), 50, 100, false, Some(SalaryDistId::from_u128((8) as u128))),
             ],
-            params("3", "4"),
+            params("00000000-0000-0000-0000-000000000003", "00000000-0000-0000-0000-000000000004"),
         );
-        assert_eq!(out, vec![(1, Some(9)), (2, Some(9)), (3, Some(8))]);
+        assert_eq!(out, vec![(EmployeeJobStatusId::from_u128(1), Some(SalaryDistId::from_u128(9))), (EmployeeJobStatusId::from_u128(2), Some(SalaryDistId::from_u128(9))), (EmployeeJobStatusId::from_u128(3), Some(SalaryDistId::from_u128(8)))]);
     }
 
     #[test]
     fn a_missing_secondary_falls_back_to_the_default() {
         let out = run(
             vec![
-                status(1, 10, 0, 100, true, None),
-                status(2, 20, 0, 100, false, Some(9)),
+                status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 100, true, None),
+                status(EmployeeJobStatusId::from_u128(2), JobId::from_u128(20), 0, 100, false, Some(SalaryDistId::from_u128((9) as u128))),
             ],
-            params("3", "0"),
+            params("00000000-0000-0000-0000-000000000003", ""),
         );
-        assert_eq!(out, vec![(1, Some(3)), (2, Some(3))]);
+        assert_eq!(out, vec![(EmployeeJobStatusId::from_u128(1), Some(SalaryDistId::from_u128(3))), (EmployeeJobStatusId::from_u128(2), Some(SalaryDistId::from_u128(3)))]);
     }
 
     #[test]
     fn statuses_are_sorted_by_job_then_start_date_and_non_salaried_ones_are_ignored() {
         let mut hourly =
-            EmployeeJobStatus::new(9, 1, 5, d(0), d(100), EmployeePayType::Hourly, 10.0, false);
+            EmployeeJobStatus::new(EmployeeJobStatusId::from_u128(9), EmployeeId::from_u128(1), JobId::from_u128(5), d(0), d(100), EmployeePayType::Hourly, 10.0, false);
         hourly.set_salary_dist(None);
         let out = run(
             vec![
-                status(3, 20, 0, 100, false, None),
+                status(EmployeeJobStatusId::from_u128(3), JobId::from_u128(20), 0, 100, false, None),
                 hourly,
-                status(1, 10, 0, 100, false, None),
+                status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 100, false, None),
             ],
-            params("3", "4"),
+            params("00000000-0000-0000-0000-000000000003", "00000000-0000-0000-0000-000000000004"),
         );
-        assert_eq!(out, vec![(9, None), (1, Some(3)), (3, Some(3))]);
+        assert_eq!(out, vec![(EmployeeJobStatusId::from_u128(9), None), (EmployeeJobStatusId::from_u128(1), Some(SalaryDistId::from_u128(3))), (EmployeeJobStatusId::from_u128(3), Some(SalaryDistId::from_u128(3)))]);
     }
 
     #[test]
     fn the_rates_are_rederived_from_the_new_distribution() {
-        let mut e = Employee::new(1, 1, "Pat", vec![status(1, 10, 0, 100, false, None)]);
+        let mut e = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(10), 0, 100, false, None)]);
         // Annual-based with a 40 hour week: 104,000 / 52 / 40.
         e.employee_job_statuses_mut()[0].set_annual_based(true);
-        MissingSalaryDistRule::new(Dists).execute(&mut e, &params("3", "4"), d(0));
+        MissingSalaryDistRule::new(Dists).execute(&mut e, &params("00000000-0000-0000-0000-000000000003", "00000000-0000-0000-0000-000000000004"), d(0));
         assert_eq!(e.employee_job_statuses()[0].hourly_rate(), 50.0);
     }
 }

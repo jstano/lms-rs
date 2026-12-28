@@ -1,5 +1,6 @@
 //! `HolidayFixedHoursRuleImpl`: pays a fixed number of hours.
 
+use ids::EmployeeId;
 use super::before_and_after::has_worked;
 use super::config::{FIXED_HOURS, HolidayFixedHoursRuleConfig, NOT_ELIGIBLE_IF_CALLIN_ABSENT};
 use super::util::{self, EARNING};
@@ -27,14 +28,13 @@ impl HolidayEligibilityRule for HolidayFixedHoursRule {
     ) {
         let params = params.fixed(&HolidayFixedHoursRuleConfig.default_values());
         let employee = employee_of(dataset);
-        let earning_id = params.int_at(EARNING);
+        let earning_id = params.id_at(EARNING);
         record_earning_and_flags(eligibility, &params);
         record_hours(services, eligibility, dataset, employee, holiday, &params);
 
         // A missing earning type is a null dereference in Java (divergence 156).
-        let pay_at_least_min_wage = services
-            .earning_types
-            .find_by_id(earning_id)
+        let pay_at_least_min_wage = earning_id
+            .and_then(|id| services.earning_types.find_by_id(id))
             .is_some_and(|t| t.pay_at_least_min_wage());
         eligibility.rate = util::rate_given_factor(
             employee,
@@ -69,7 +69,7 @@ impl HolidayEligibilityRule for HolidayFixedHoursRule {
 fn has_approved_absent_call_in(
     params: &RuleParams,
     eligible_hours: f64,
-    employee_id: i32,
+    employee_id: EmployeeId,
     holiday: &Holiday,
     services: &HolidayEligibilityServices<'_>,
 ) -> bool {
@@ -82,6 +82,7 @@ fn has_approved_absent_call_in(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeShiftId, HolidayId, HolidayTypeId, JobId, PropertyId};
     use super::super::no_holiday::test_support::{Fakes, worker};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
@@ -90,7 +91,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn holiday() -> Holiday {
-        Holiday::new(1, 1, LocalDate::of(2024, 3, 20), "h", 1)
+        Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), LocalDate::of(2024, 3, 20), "h", HolidayTypeId::from_u128(1))
     }
     fn params(pairs: &[(&str, &str)]) -> RuleParams {
         let mut p = RuleParams::new();
@@ -102,9 +103,9 @@ mod tests {
     /// A worker who put in `hours` on the holiday.
     fn card(hours: f64) -> TimeCardData {
         let shift = EmployeeShift::new(
-            1,
-            7,
-            3,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 20),
             ShiftType::Actual,
             Vec::new(),
@@ -117,7 +118,7 @@ mod tests {
     }
 
     const BASE: &[(&str, &str)] = &[
-        (EARNING, "5"),
+        (EARNING, "00000000-0000-0000-0000-000000000005"),
         ("eligibleWorked", "true"),
         ("fixedHours", "7.5"),
         ("rateFactor", "1"),
@@ -135,7 +136,7 @@ mod tests {
             &params(BASE),
         );
         assert_eq!(out.eligible_hours, 7.5);
-        assert_eq!(out.earning_type_id, Some(5));
+        assert_eq!(out.earning_type_id, Some(EarningTypeId::from_u128(5)));
         // Not worked, but eligible only if worked.
         HolidayFixedHoursRule.execute(
             &fakes.services(),
@@ -166,11 +167,11 @@ mod tests {
             out.rate
         };
         fakes.earning_type = Some(
-            EarningType::new(5, 1, "Hol", EarnType::Regular, UOM::Hours)
+            EarningType::new(EarningTypeId::from_u128(5), PropertyId::from_u128(1), "Hol", EarnType::Regular, UOM::Hours)
                 .with_flags(true, false, false, false),
         );
         assert_eq!(run(&fakes), 25.0);
-        fakes.earning_type = Some(EarningType::new(5, 1, "Hol", EarnType::Regular, UOM::Hours));
+        fakes.earning_type = Some(EarningType::new(EarningTypeId::from_u128(5), PropertyId::from_u128(1), "Hol", EarnType::Regular, UOM::Hours));
         assert_eq!(run(&fakes), 20.0);
         fakes.earning_type = None;
         assert_eq!(run(&fakes), 20.0);

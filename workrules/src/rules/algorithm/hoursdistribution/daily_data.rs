@@ -26,6 +26,7 @@
 //! [`shifts_mut`](crate::entity::time_card::TimeCard::shifts_mut) when it is
 //! ready to write.
 
+use ids::{EarningTypeId, EmployeeShiftId};
 use crate::entity::time_card::TimeCard;
 use date_range_rs::DateRange;
 use joda_rs::LocalDate;
@@ -120,14 +121,14 @@ impl DailyData {
 pub fn build_daily_data_map(
     time_card: &dyn TimeCard,
     work_week: &DateRange,
-    configured_earning_type_ids: &HashSet<i32>,
+    configured_earning_type_ids: &HashSet<EarningTypeId>,
 ) -> HashMap<LocalDate, DailyData> {
     // The index form of `getEarningsForPeriod`, filtered by
     // `earningIsIncludedInRegularTypes.and(employeeJobStatusIsNotSalariedExemptForEarning)`.
     // Java dereferences the job status unguarded; divergence 32 settled that a
     // missing one excludes the record.
     let mut standalone: HashMap<LocalDate, Vec<usize>> = HashMap::new();
-    let mut by_shift: HashMap<i32, Vec<usize>> = HashMap::new();
+    let mut by_shift: HashMap<EmployeeShiftId, Vec<usize>> = HashMap::new();
 
     for (index, earning) in time_card.earnings().iter().enumerate() {
         if !work_week.contains_date(earning.earning_date())
@@ -169,7 +170,7 @@ pub fn build_daily_data_map(
 fn build_shifts_for_date(
     time_card: &dyn TimeCard,
     date: LocalDate,
-    by_shift: &HashMap<i32, Vec<usize>>,
+    by_shift: &HashMap<EmployeeShiftId, Vec<usize>>,
 ) -> Vec<ShiftWithEarnings> {
     let single_day = DateRange::new(date, date);
 

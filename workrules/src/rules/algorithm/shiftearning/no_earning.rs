@@ -18,6 +18,7 @@ impl ShiftEarningRule for NoEarningRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -29,9 +30,9 @@ mod tests {
     fn it_never_adds_an_earning() {
         let mut card = TimeCardData::new();
         let shift = EmployeeShift::new(
-            1,
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             Vec::new(),
@@ -39,7 +40,7 @@ mod tests {
         NoEarningRule.execute(
             &shift,
             &mut card,
-            &RuleItem::new(1, 1, "n", RuleClass::NoDif, RuleParams::new()),
+            &RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "n", RuleClass::NoDif, RuleParams::new()),
         );
         assert!(card.earnings().is_empty());
     }

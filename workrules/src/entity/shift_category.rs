@@ -10,17 +10,18 @@
 //! shape as `job_id`. The Java entity's productivity/training/contract flags
 //! and its property back-reference are not read by any ported rule.
 
+use ids::{PropertyId, ShiftCategoryId};
 /// A shift tag, configured per property. `ShiftCategory`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShiftCategory {
-    id: i32,
-    property_id: i32,
+    id: ShiftCategoryId,
+    property_id: PropertyId,
     name: String,
 }
 
 impl ShiftCategory {
     /// Build a shift category.
-    pub fn new(id: i32, property_id: i32, name: impl Into<String>) -> Self {
+    pub fn new(id: ShiftCategoryId, property_id: PropertyId, name: impl Into<String>) -> Self {
         Self {
             id,
             property_id,
@@ -29,12 +30,12 @@ impl ShiftCategory {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> ShiftCategoryId {
         self.id
     }
 
     /// `getProperty().getID()`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -50,9 +51,9 @@ mod tests {
 
     #[test]
     fn a_shift_category_carries_its_id_and_name() {
-        let category = ShiftCategory::new(4, 11, "Double Shift");
-        assert_eq!(category.id(), 4);
-        assert_eq!(category.property_id(), 11);
+        let category = ShiftCategory::new(ShiftCategoryId::from_u128(4), PropertyId::from_u128(11), "Double Shift");
+        assert_eq!(category.id(), ShiftCategoryId::from_u128(4));
+        assert_eq!(category.property_id(), PropertyId::from_u128(11));
         assert_eq!(category.name(), "Double Shift");
     }
 }

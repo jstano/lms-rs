@@ -18,6 +18,7 @@
 //! No Groovy spec exists for this rule; the behaviour tests below are written
 //! from the Java.
 
+use ids::JobId;
 use crate::common::numbers::{round_currency, round_to};
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::employee_shift::EmployeeShift;
@@ -51,7 +52,7 @@ impl<P: PropertyPort, M: MinWagePort> WeightedOTRateRule<P, M> {
     fn weighted_rate(
         &self,
         date: LocalDate,
-        job_id: i32,
+        job_id: JobId,
         dataset: &dyn TimeCard,
         min_wage_before_calc: bool,
     ) -> (f64, f64) {
@@ -77,7 +78,7 @@ impl<P: PropertyPort, M: MinWagePort> WeightedOTRateRule<P, M> {
     fn rate(
         &self,
         date: LocalDate,
-        job_id: i32,
+        job_id: JobId,
         dataset: &dyn TimeCard,
         params: &RuleParams,
         ot_distribution_hours: f64,
@@ -162,6 +163,7 @@ impl<P: PropertyPort, M: MinWagePort> OvertimeRateRule for WeightedOTRateRule<P,
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -178,27 +180,27 @@ mod tests {
         min_wage: f64,
     }
     impl PropertyPort for FixedEnv {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             self.period_end_date
         }
     }
     impl MinWagePort for FixedEnv {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.min_wage
         }
     }
 
-    fn rule_item(id: i32, params: RuleParams) -> RuleItem {
-        RuleItem::new(id, 1, "Weighted OT rate", RuleClass::WeightedOrr, params)
+    fn rule_item(id: RuleItemId, params: RuleParams) -> RuleItem {
+        RuleItem::new(id, RuleSetId::from_u128(1), "Weighted OT rate", RuleClass::WeightedOrr, params)
     }
 
     fn dataset_with_flsa(week_end_date: LocalDate, regular_rate: f64) -> TimeCardData {
-        let employee = Employee::new(100, 1, "Alex Kim", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let mut flsa_data_map = HashMap::new();
         flsa_data_map.insert(
             week_end_date,
@@ -228,10 +230,10 @@ mod tests {
             .range_containing_date(today)
             .end_date();
         let dataset = dataset_with_flsa(week_end, 10.0);
-        let shift = EmployeeShift::new(1, 100, 1, today, ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
         // 10 OT hours at baseRate 8.0
-        let mut distribution = HoursDistribution::new(1, today, None, 10.0, 8.0);
-        let item = rule_item(1, rule_params! { OVERTIME_FACTOR_PROP => "1.5" });
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 10.0, 8.0);
+        let item = rule_item(RuleItemId::from_u128(1), rule_params! { OVERTIME_FACTOR_PROP => "1.5" });
         let rule = WeightedOTRateRule::new(
             FixedEnv {
                 period_end_date: today,
@@ -258,9 +260,9 @@ mod tests {
             .range_containing_date(today)
             .end_date();
         let dataset = dataset_with_flsa(week_end, 10.0);
-        let shift = EmployeeShift::new(1, 100, 1, today, ShiftType::Actual, Vec::new());
-        let mut distribution = HoursDistribution::new(1, today, None, 0.0, 8.0);
-        let item = rule_item(1, rule_params! { OVERTIME_FACTOR_PROP => "1.5" });
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 8.0);
+        let item = rule_item(RuleItemId::from_u128(1), rule_params! { OVERTIME_FACTOR_PROP => "1.5" });
         let rule = WeightedOTRateRule::new(
             FixedEnv {
                 period_end_date: today,
@@ -284,10 +286,10 @@ mod tests {
             .range_containing_date(today)
             .end_date();
         let dataset = dataset_with_flsa(week_end, 10.0);
-        let mut earning = EmployeeEarning::new(1, 100, 1, 22, today, 0.0, 8.0, EarningSource::Rule);
+        let mut earning = EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(22), today, 0.0, 8.0, EarningSource::Rule);
         let item = rule_item(
-            1,
-            rule_params! { crate::rules::algorithm::overtimerate::config::PREMIUM_TYPES => "[22]" },
+            RuleItemId::from_u128(1),
+            rule_params! { crate::rules::algorithm::overtimerate::config::PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000016\"]" },
         );
         let rule = WeightedOTRateRule::new(
             FixedEnv {

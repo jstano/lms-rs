@@ -177,6 +177,7 @@ fn punch_index_of_type(shift: &EmployeeShift, punch_type: PunchType) -> Option<u
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -190,13 +191,13 @@ mod tests {
     struct NoSettings;
 
     impl PropertyDataPort for NoSettings {
-        fn value(&self, _property_id: i32, _key: PropertyDataKey) -> Option<String> {
+        fn value(&self, _property_id: PropertyId, _key: PropertyDataKey) -> Option<String> {
             None
         }
-        fn value_as_double(&self, _property_id: i32, _key: PropertyDataKey) -> Option<f64> {
+        fn value_as_double(&self, _property_id: PropertyId, _key: PropertyDataKey) -> Option<f64> {
             None
         }
-        fn value_as_boolean(&self, _property_id: i32, _key: PropertyDataKey) -> Option<bool> {
+        fn value_as_boolean(&self, _property_id: PropertyId, _key: PropertyDataKey) -> Option<bool> {
             None
         }
     }
@@ -211,36 +212,36 @@ mod tests {
 
     fn shift(punches: Vec<EmployeeShiftPunch>) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             punches,
         )
     }
 
-    fn punch(id: i32, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, punch_type, PunchSource::Clock, time)
     }
 
     fn worked_shift() -> EmployeeShift {
         shift(vec![
-            punch(1, PunchType::In, at(7, 52)),
-            punch(2, PunchType::Out, at(16, 7)),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(7, 52)),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(16, 7)),
         ])
     }
 
     fn minute_rounding_set(params: RuleParams) -> RuleSet {
         RuleSet::new(
-            1,
-            11,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(11),
             "Round to the quarter",
             RuleType::PunchRounding,
             0,
             vec![RuleItem::new(
-                10,
-                1,
+                RuleItemId::from_u128(10),
+                RuleSetId::from_u128(1),
                 "Minute rounding",
                 RuleClass::MinutePrr,
                 params,
@@ -277,7 +278,7 @@ mod tests {
     #[test]
     fn an_empty_rule_set_also_falls_back() {
         // Java tests both `ruleSet != null` and `!getRuleItems().isEmpty()`.
-        let empty = RuleSet::new(1, 11, "Empty", RuleType::PunchRounding, 0, Vec::new());
+        let empty = RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(11), "Empty", RuleType::PunchRounding, 0, Vec::new());
         let mut shift = worked_shift();
 
         runner().round_shift(&mut shift, Some(&empty), None, true);
@@ -346,13 +347,13 @@ mod tests {
         // The "round to midnight" row of MinuteRoundingRuleImplTest, carried
         // through the runner: the punch lands on the 2nd, and so does the shift.
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2013, 4, 1),
             ShiftType::Actual,
             vec![punch(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 PunchType::In,
                 LocalDateTime::of(2013, 4, 1, 23, 56, 0),
             )],
@@ -375,13 +376,13 @@ mod tests {
     #[test]
     fn the_reset_puts_the_shift_date_back_on_the_adjusted_in_punch() {
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2013, 4, 2),
             ShiftType::Actual,
             vec![punch(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 PunchType::In,
                 LocalDateTime::of(2013, 4, 1, 23, 56, 0),
             )],
@@ -397,29 +398,29 @@ mod tests {
         // Round to 5 first, then to 30. Both measure from the adjusted time, so
         // the last one wins rather than compounding.
         let rule_set = RuleSet::new(
-            1,
-            11,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(11),
             "Two rules",
             RuleType::PunchRounding,
             0,
             vec![
                 RuleItem::new(
-                    10,
-                    1,
+                    RuleItemId::from_u128(10),
+                    RuleSetId::from_u128(1),
                     "To five",
                     RuleClass::MinutePrr,
                     rule_params! { config::IN_PUNCH_ROUND_TO => "5" },
                 ),
                 RuleItem::new(
-                    11,
-                    1,
+                    RuleItemId::from_u128(11),
+                    RuleSetId::from_u128(1),
                     "To thirty",
                     RuleClass::MinutePrr,
                     rule_params! { config::IN_PUNCH_ROUND_TO => "30" },
                 ),
             ],
         );
-        let mut shift = shift(vec![punch(1, PunchType::In, at(7, 52))]);
+        let mut shift = shift(vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(7, 52))]);
 
         runner().round_shift(&mut shift, Some(&rule_set), None, true);
 
@@ -429,7 +430,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "wrong type")]
     fn a_rule_set_of_another_type_is_a_wiring_bug() {
-        let wrong = RuleSet::new(1, 11, "Accruals", RuleType::BenefitAccrual, 0, Vec::new());
+        let wrong = RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(11), "Accruals", RuleType::BenefitAccrual, 0, Vec::new());
 
         runner().round_shift(&mut worked_shift(), Some(&wrong), None, true);
     }

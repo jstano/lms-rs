@@ -225,6 +225,7 @@ where
 
 #[cfg(test)]
 mod registry_tests {
+    use ids::{LaborStructureId, PropertyId, UserId};
     use super::*;
     use crate::common::enums::uom::UOM;
     use crate::entity::labor_structure::LaborStructure;
@@ -236,26 +237,26 @@ mod registry_tests {
 
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
     #[derive(Clone)]
     struct Property;
     impl PropertyPort for Property {
-        fn period_end_date(&self, _p: i32) -> LocalDate {
+        fn period_end_date(&self, _p: PropertyId) -> LocalDate {
             LocalDate::of(2014, 5, 10)
         }
     }
     struct Data;
     impl PropertyDataPort for Data {
-        fn value(&self, _p: i32, _k: PropertyDataKey) -> Option<String> {
+        fn value(&self, _p: PropertyId, _k: PropertyDataKey) -> Option<String> {
             None
         }
-        fn value_as_double(&self, _p: i32, _k: PropertyDataKey) -> Option<f64> {
+        fn value_as_double(&self, _p: PropertyId, _k: PropertyDataKey) -> Option<f64> {
             None
         }
-        fn value_as_boolean(&self, _p: i32, _k: PropertyDataKey) -> Option<bool> {
+        fn value_as_boolean(&self, _p: PropertyId, _k: PropertyDataKey) -> Option<bool> {
             None
         }
     }
@@ -267,8 +268,8 @@ mod registry_tests {
     }
     struct User;
     impl CurrentUserPort for User {
-        fn watson_user_id(&self) -> i32 {
-            1
+        fn watson_user_id(&self) -> UserId {
+            UserId::from_u128(1)
         }
         fn client_local_date_time(&self) -> LocalDateTime {
             LocalDateTime::of(2014, 5, 6, 0, 0, 0)

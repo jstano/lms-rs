@@ -33,6 +33,7 @@
 //! [`RuleParams::int_at`]: crate::rules::params::RuleParams::int_at
 //! [`json_ids::id_list`]: crate::common::json_ids::id_list
 
+use ids::EarningTypeId;
 use crate::rules::types::earning_type_pay_map::EarningTypePayMap;
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -41,7 +42,7 @@ use std::collections::{HashMap, HashSet};
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct EarningTypePaySet {
     premium_levels: i32,
-    default_regular_earning_type_id: i32,
+    default_regular_earning_type_id: Option<EarningTypeId>,
     pay_maps: Vec<EarningTypePayMap>,
 }
 
@@ -61,8 +62,8 @@ impl EarningTypePaySet {
 
     /// `setDefaultRegularEarningTypeID`.
     #[must_use]
-    pub fn with_default_regular_earning_type_id(mut self, id: i32) -> Self {
-        self.default_regular_earning_type_id = id;
+    pub fn with_default_regular_earning_type_id(mut self, id: EarningTypeId) -> Self {
+        self.default_regular_earning_type_id = Some(id);
         self
     }
 
@@ -79,7 +80,7 @@ impl EarningTypePaySet {
     }
 
     /// `getDefaultRegularEarningTypeID()`.
-    pub fn default_regular_earning_type_id(&self) -> i32 {
+    pub fn default_regular_earning_type_id(&self) -> Option<EarningTypeId> {
         self.default_regular_earning_type_id
     }
 
@@ -98,7 +99,7 @@ impl EarningTypePaySet {
     ///
     /// A rule uses this to decide which of the card's earnings it is allowed to
     /// touch. Empty by default — see the module note.
-    pub fn configured_earning_type_ids(&self) -> HashSet<i32> {
+    pub fn configured_earning_type_ids(&self) -> HashSet<EarningTypeId> {
         let mut ids = HashSet::new();
         for pay_map in &self.pay_maps {
             ids.insert(pay_map.regular_earning_type_id());
@@ -111,7 +112,7 @@ impl EarningTypePaySet {
     ///
     /// `CaliforniaOTHrsRuleImpl` assigns this to a field and never reads it; it
     /// is kept because it is this type's API rather than that rule's.
-    pub fn pay_level_map(&self) -> HashMap<i32, i32> {
+    pub fn pay_level_map(&self) -> HashMap<EarningTypeId, i32> {
         let mut levels = HashMap::new();
         for pay_map in &self.pay_maps {
             levels.insert(pay_map.regular_earning_type_id(), 0);
@@ -126,32 +127,18 @@ impl EarningTypePaySet {
     /// `premium_level` — 0 overtime, 1 double time.
     /// `getPremiumEarningTypeID(int, int)`.
     ///
-    /// # Zero means "not configured"
-    ///
-    /// Java returns `0` when no pay map claims `regular_earning_type_id`, and
-    /// the caller hands that straight to `earningTypeDAO.findByID(0)`, which
-    /// finds nothing — so the premium earning is created against no type at
-    /// all rather than not created. Reproduced.
-    ///
-    /// **Divergence:** Java *throws* `IndexOutOfBoundsException` in the other
-    /// failure — a pay map that matches but lists fewer premium types than the
-    /// level asked for, which is what a property gets for configuring overtime
-    /// and not double time. That is a live configuration, not a corrupt
-    /// parameter, and it only fails on the days somebody works past the
-    /// double-time limit. It returns `0` here, so the two "no premium type for
-    /// this level" cases behave alike. Pinned by
-    /// `a_level_past_the_configured_premiums_is_zero_not_a_panic`.
+    /// `None` when no pay map claims `regular_earning_type_id`, or the map has
+    /// no premium type at that level.
     pub fn premium_earning_type_id(
         &self,
-        regular_earning_type_id: i32,
+        regular_earning_type_id: EarningTypeId,
         premium_level: usize,
-    ) -> i32 {
+    ) -> Option<EarningTypeId> {
         self.pay_maps
             .iter()
             .find(|pay_map| pay_map.regular_earning_type_id() == regular_earning_type_id)
             .and_then(|pay_map| pay_map.premium_earning_type_ids().get(premium_level))
             .copied()
-            .unwrap_or(0)
     }
 
     /// Parse the parameter. `setJSONString(String)`.
@@ -180,8 +167,10 @@ impl EarningTypePaySet {
 
         Some(Self {
             premium_levels: object.get("premiumLevels")?.as_i64()? as i32,
-            default_regular_earning_type_id: object.get("defaultRegularEarningTypeID")?.as_i64()?
-                as i32,
+            default_regular_earning_type_id: object
+                .get("defaultRegularEarningTypeID")
+                .and_then(Value::as_str)
+                .and_then(|value| value.parse().ok()),
             pay_maps,
         })
     }
@@ -195,7 +184,7 @@ impl EarningTypePaySet {
         );
         object.insert(
             "defaultRegularEarningTypeID".to_string(),
-            Value::from(self.default_regular_earning_type_id),
+            Value::from(self.default_regular_earning_type_id.map(|id| id.to_string())),
         );
         object.insert(
             "earningTypePayMapSet".to_string(),
@@ -219,8 +208,8 @@ mod tests {
     fn pay_set() -> EarningTypePaySet {
         EarningTypePaySet::new()
             .with_premium_levels(2)
-            .with_default_regular_earning_type_id(1)
-            .with_pay_maps(vec![EarningTypePayMap::new(1, vec![2, 3])])
+            .with_default_regular_earning_type_id(EarningTypeId::from_u128(1))
+            .with_pay_maps(vec![EarningTypePayMap::new(EarningTypeId::from_u128(1), vec![EarningTypeId::from_u128(2), EarningTypeId::from_u128(3)])])
     }
 
     #[test]
@@ -234,7 +223,7 @@ mod tests {
     fn the_configured_types_are_the_regular_and_premium_ids_together() {
         assert_eq!(
             pay_set().configured_earning_type_ids(),
-            HashSet::from([1, 2, 3])
+            HashSet::from([EarningTypeId::from_u128(1), EarningTypeId::from_u128(2), EarningTypeId::from_u128(3)])
         );
     }
 
@@ -252,35 +241,39 @@ mod tests {
     fn the_pay_level_map_numbers_regular_zero_and_premiums_upward() {
         assert_eq!(
             pay_set().pay_level_map(),
-            HashMap::from([(1, 0), (2, 1), (3, 2)])
+            HashMap::from([
+                (EarningTypeId::from_u128(1), 0),
+                (EarningTypeId::from_u128(2), 1),
+                (EarningTypeId::from_u128(3), 2),
+            ])
         );
     }
 
     #[test]
     fn a_premium_level_resolves_to_its_earning_type() {
-        assert_eq!(pay_set().premium_earning_type_id(1, 0), 2, "overtime");
-        assert_eq!(pay_set().premium_earning_type_id(1, 1), 3, "double time");
+        assert_eq!(pay_set().premium_earning_type_id(EarningTypeId::from_u128(1), 0), Some(EarningTypeId::from_u128(2)), "overtime");
+        assert_eq!(pay_set().premium_earning_type_id(EarningTypeId::from_u128(1), 1), Some(EarningTypeId::from_u128(3)), "double time");
     }
 
     #[test]
-    fn an_unmapped_regular_type_is_zero() {
-        // Java returns 0 and the caller does findByID(0), which finds nothing —
-        // so the premium earning is created against no earning type at all.
-        assert_eq!(pay_set().premium_earning_type_id(99, 0), 0);
-        assert_eq!(EarningTypePaySet::new().premium_earning_type_id(1, 0), 0);
+    fn an_unmapped_regular_type_has_no_premium_type() {
+        // Java returns 0 and creates the premium earning against no earning
+        // type at all; here there is no type, so no earning.
+        assert_eq!(pay_set().premium_earning_type_id(EarningTypeId::from_u128(99), 0), None);
+        assert_eq!(EarningTypePaySet::new().premium_earning_type_id(EarningTypeId::from_u128(1), 0), None);
     }
 
     #[test]
-    fn a_level_past_the_configured_premiums_is_zero_not_a_panic() {
+    fn a_level_past_the_configured_premiums_has_no_type_not_a_panic() {
         // Java throws IndexOutOfBoundsException here — a property that
         // configured overtime but not double time dies on the first twelve-hour
         // day. See the divergence on `premium_earning_type_id`.
         let overtime_only = EarningTypePaySet::new()
             .with_premium_levels(2)
-            .with_pay_maps(vec![EarningTypePayMap::new(1, vec![2])]);
+            .with_pay_maps(vec![EarningTypePayMap::new(EarningTypeId::from_u128(1), vec![EarningTypeId::from_u128(2)])]);
 
-        assert_eq!(overtime_only.premium_earning_type_id(1, 0), 2);
-        assert_eq!(overtime_only.premium_earning_type_id(1, 1), 0);
+        assert_eq!(overtime_only.premium_earning_type_id(EarningTypeId::from_u128(1), 0), Some(EarningTypeId::from_u128(2)));
+        assert_eq!(overtime_only.premium_earning_type_id(EarningTypeId::from_u128(1), 1), None);
     }
 
     #[test]
@@ -306,14 +299,14 @@ mod tests {
         // Java's HashSet is identity-based: EarningTypePayMap declares neither
         // equals nor hashCode.
         let duplicated = EarningTypePaySet::new().with_pay_maps(vec![
-            EarningTypePayMap::new(1, vec![2]),
-            EarningTypePayMap::new(1, vec![2]),
+            EarningTypePayMap::new(EarningTypeId::from_u128(1), vec![EarningTypeId::from_u128(2)]),
+            EarningTypePayMap::new(EarningTypeId::from_u128(1), vec![EarningTypeId::from_u128(2)]),
         ]);
 
         assert_eq!(duplicated.pay_maps().len(), 2);
         assert_eq!(
             duplicated.configured_earning_type_ids(),
-            HashSet::from([1, 2])
+            HashSet::from([EarningTypeId::from_u128(1), EarningTypeId::from_u128(2)])
         );
     }
 }

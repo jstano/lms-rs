@@ -109,6 +109,7 @@ impl ScheduleLunchRule for LunchStartTimeAndLengthRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -119,14 +120,14 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDateTime;
 
-    fn punch(id: i32, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, punch_type, PunchSource::Manual, time)
     }
 
     fn rule_item(params: RuleParams) -> RuleItem {
         RuleItem::new(
-            2,
-            1,
+            RuleItemId::from_u128(2),
+            RuleSetId::from_u128(1),
             "Lunch start time and length",
             RuleClass::LunchStartTimeAndLength,
             params,
@@ -163,19 +164,19 @@ mod tests {
         };
         let punches = vec![
             punch(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 PunchType::In,
                 start.unwrap_or(LocalDateTime::of(2014, 5, 6, 0, 0, 0)),
             ),
             punch(
-                2,
+                EmployeeShiftPunchId::from_u128(2),
                 PunchType::Out,
                 end.unwrap_or(LocalDateTime::of(2014, 5, 6, 8, 0, 0)),
             ),
         ];
         let planned = start.map(|s| PlannedShift::new(s, duration));
 
-        EmployeeShift::new(1, 100, 1, s_date(start), ShiftType::Schedule, punches)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), s_date(start), ShiftType::Schedule, punches)
             .with_times(start, end)
             .with_planned_shift(planned)
             .with_worked_hours(duration)

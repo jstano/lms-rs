@@ -67,12 +67,13 @@ impl<S: SalaryDistPort + 'static> RuleRegistry<dyn ReconcileEmployeeRule>
 
 #[cfg(test)]
 mod registry_tests {
+    use ids::SalaryDistId;
     use super::*;
     use crate::entity::salary_dist::SalaryDist;
 
     struct NoDists;
     impl SalaryDistPort for NoDists {
-        fn find_by_id(&self, _id: i32) -> Option<SalaryDist> {
+        fn find_by_id(&self, _id: SalaryDistId) -> Option<SalaryDist> {
             None
         }
     }

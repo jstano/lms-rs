@@ -18,6 +18,7 @@
 //! * it uses the **base** job-failure shapes, which set `managerOverridable` —
 //!   the lockout rule overrides all three and does not.
 
+use ids::JobId;
 use crate::common::enums::schedule_lockout_level::ScheduleLockoutLevel;
 use crate::common::enums::uftc_punch_type::UFTCPunchType;
 use crate::entity::employee::Employee;
@@ -70,7 +71,7 @@ impl PunchValidationRule for SchedLockAllowUnschedIpvRule {
         &self,
         employee: Option<&Employee>,
         punch_log: Option<&PunchLog>,
-        job_id: i32,
+        job_id: JobId,
         scheduled_shifts: &[ScheduleShiftForPunchValidation],
         params: &RuleParams,
     ) -> TimeClockServerResult {
@@ -147,9 +148,9 @@ fn within_grace_period(
 /// `getGracePeriodResult`. Uses the **base** job-failure shapes.
 fn grace_period_result(
     params: &RuleParams,
-    job_id: i32,
+    job_id: JobId,
     job_lock_level: ScheduleLockoutLevel,
-    schedule_job_id: i32,
+    schedule_job_id: JobId,
 ) -> TimeClockServerResult {
     if job_id == schedule_job_id {
         return TimeClockServerResult::success();
@@ -169,10 +170,10 @@ fn failure_result(
     params: &RuleParams,
     lockout: bool,
     warn: bool,
-    job_id: i32,
+    job_id: JobId,
     job_lock_level: ScheduleLockoutLevel,
     in_punch: LocalDateTime,
-    schedule_job_id: i32,
+    schedule_job_id: JobId,
     grace: &GracePeriods,
 ) -> TimeClockServerResult {
     // Both switches: the bands between the warn and lockout windows warn.
@@ -223,9 +224,9 @@ fn failure_result(
 /// `getWarningPeriodFailure`. Uses the **base** job-failure shapes.
 fn warning_period_failure(
     params: &RuleParams,
-    job_id: i32,
+    job_id: JobId,
     job_lock_level: ScheduleLockoutLevel,
-    schedule_job_id: i32,
+    schedule_job_id: JobId,
 ) -> TimeClockServerResult {
     if job_id != schedule_job_id {
         match job_lock_level {
@@ -240,6 +241,7 @@ fn warning_period_failure(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -252,17 +254,17 @@ mod tests {
 
     fn employee() -> Employee {
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Alex Kim",
-            vec![status(1, 0), status(2, 1), status(3, 99)],
+            vec![status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(0)), status(EmployeeJobStatusId::from_u128(2), JobId::from_u128(1)), status(EmployeeJobStatusId::from_u128(3), JobId::from_u128(99))],
         )
     }
 
-    fn status(id: i32, job_id: i32) -> EmployeeJobStatus {
+    fn status(id: EmployeeJobStatusId, job_id: JobId) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
             id,
-            100,
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(2010, 1, 1),
             LocalDate::of(2010, 12, 31),
@@ -274,7 +276,7 @@ mod tests {
 
     fn schedules() -> Vec<ScheduleShiftForPunchValidation> {
         vec![ScheduleShiftForPunchValidation::new(
-            1,
+            JobId::from_u128(1),
             noon(),
             noon().plus_hours(8),
         )]
@@ -289,7 +291,7 @@ mod tests {
         let result = SchedLockAllowUnschedIpvRule.execute(
             Some(&employee()),
             Some(&punch),
-            0,
+            JobId::from_u128(0),
             &[],
             &rule_params! { LOCKOUT => "true" },
         );
@@ -309,7 +311,7 @@ mod tests {
         let result = SchedLockAllowUnschedIpvRule.execute(
             Some(&employee()),
             Some(&punch),
-            99,
+            JobId::from_u128(99),
             &schedules(),
             &rule_params! { LOCKOUT => "true", JOB_LOCK_LEVEL => "LOCK" },
         );
@@ -325,7 +327,7 @@ mod tests {
         let result = SchedLockAllowUnschedIpvRule.execute(
             Some(&employee()),
             Some(&punch),
-            1,
+            JobId::from_u128(1),
             &schedules(),
             &rule_params! { LOCKOUT => "true" },
         );
@@ -343,6 +345,7 @@ mod tests {
 /// resource key, as elsewhere in this family.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -358,15 +361,15 @@ mod java_parity_tests {
     /// — any job resolves.
     fn employee() -> Employee {
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Mock",
-            (0..=99)
+            (0..=99u128)
                 .map(|job_id| {
                     EmployeeJobStatus::new(
-                        job_id,
-                        100,
-                        job_id,
+                        EmployeeJobStatusId::from_u128(job_id),
+                        EmployeeId::from_u128(100),
+                        JobId::from_u128(job_id),
                         LocalDate::of(2010, 1, 1),
                         LocalDate::of(2010, 12, 31),
                         EmployeePayType::Hourly,
@@ -381,13 +384,13 @@ mod java_parity_tests {
     /// The spec's single schedule, on job 1, starting at noon.
     fn scheduled_shifts() -> Vec<ScheduleShiftForPunchValidation> {
         vec![ScheduleShiftForPunchValidation::new(
-            1,
+            JobId::from_u128(1),
             noon_today(),
             noon_today().plus_hours(1),
         )]
     }
 
-    fn run(offset_minutes: i64, job_id: i32, params: RuleParams) -> TimeClockServerResult {
+    fn run(offset_minutes: i64, job_id: JobId, params: RuleParams) -> TimeClockServerResult {
         let punch = PunchLog::new(noon_today().plus_minutes(offset_minutes), UFTCPunchType::In);
         SchedLockAllowUnschedIpvRule.execute(
             Some(&employee()),
@@ -408,7 +411,7 @@ mod java_parity_tests {
 
     #[test]
     fn not_selecting_lockout_or_warn_always_returns_a_successful_result() {
-        let result = SchedLockAllowUnschedIpvRule.execute(None, None, 0, &[], &RuleParams::new());
+        let result = SchedLockAllowUnschedIpvRule.execute(None, None, JobId::from_u128(0), &[], &RuleParams::new());
         assert!(result.is_success());
     }
 
@@ -423,7 +426,7 @@ mod java_parity_tests {
         let result = SchedLockAllowUnschedIpvRule.execute(
             None,
             Some(&punch),
-            0,
+            JobId::from_u128(0),
             &[],
             &rule_params! { LOCKOUT => "true" },
         );
@@ -436,7 +439,7 @@ mod java_parity_tests {
         let result = SchedLockAllowUnschedIpvRule.execute(
             Some(&employee()),
             Some(&PunchLog::new(noon_today(), UFTCPunchType::In)),
-            0,
+            JobId::from_u128(0),
             &[],
             &rule_params! { LOCKOUT => "true" },
         );
@@ -470,7 +473,7 @@ mod java_parity_tests {
         #[case] overridable: bool,
     ) {
         // jobID 99 against a schedule on job 1.
-        let result = run(offset_minutes, 99, switches(lockout, warn, job_lock_level));
+        let result = run(offset_minutes, JobId::from_u128(99), switches(lockout, warn, job_lock_level));
 
         assert!(!result.is_success());
         assert_eq!(result.overridable(), overridable);
@@ -496,12 +499,12 @@ mod java_parity_tests {
     fn in_punches_outside_of_the_grace_times_return_a_schedule_warning_failure(
         #[case] lockout: bool,
         #[case] job_lock_level: &str,
-        #[case] job_id: i32,
+        #[case] job_id: u128,
         #[case] offset_minutes: i64,
     ) {
         let result = run(
             offset_minutes,
-            job_id,
+            JobId::from_u128(job_id),
             switches(lockout, true, job_lock_level),
         );
 
@@ -525,7 +528,7 @@ mod java_parity_tests {
         #[case] warn: bool,
         #[case] offset_minutes: i64,
     ) {
-        let result = run(offset_minutes, 0, switches(lockout, warn, "NONE"));
+        let result = run(offset_minutes, JobId::from_u128(0), switches(lockout, warn, "NONE"));
 
         assert!(!result.is_success());
         assert!(result.overridable());
@@ -539,7 +542,7 @@ mod java_parity_tests {
     #[case(239)]
     #[case(-239)]
     fn in_punches_between_the_lockout_and_allowed_times_lock_out(#[case] offset_minutes: i64) {
-        let result = run(offset_minutes, 0, rule_params! { LOCKOUT => "true" });
+        let result = run(offset_minutes, JobId::from_u128(0), rule_params! { LOCKOUT => "true" });
 
         assert!(!result.is_success());
         assert!(!result.overridable());
@@ -560,12 +563,12 @@ mod java_parity_tests {
         #[case] lockout: bool,
         #[case] warn: bool,
         #[case] job_lock_level: &str,
-        #[case] job_id: i32,
+        #[case] job_id: u128,
         #[case] offset_minutes: i64,
     ) {
         let result = run(
             offset_minutes,
-            job_id,
+            JobId::from_u128(job_id),
             switches(lockout, warn, job_lock_level),
         );
 

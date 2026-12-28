@@ -57,6 +57,7 @@ impl ShiftAdjustmentRule for MinBreakRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::punch_type::PunchType;
@@ -70,10 +71,10 @@ mod tests {
     use joda_rs::LocalDateTime;
 
     fn rule_item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, "Min break", RuleClass::MinBreakSad, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "Min break", RuleClass::MinBreakSad, params)
     }
 
-    fn punch(id: i32, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, punch_type, PunchSource::Manual, time)
     }
 
@@ -86,16 +87,16 @@ mod tests {
         let out_time = back_time.plus_hours(4);
 
         EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             in_time.to_local_date(),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, in_time),
-                punch(2, PunchType::Break, break_time),
-                punch(3, PunchType::Back, back_time),
-                punch(4, PunchType::Out, out_time),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, in_time),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, break_time),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, back_time),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, out_time),
             ],
         )
         .with_times(Some(in_time), Some(out_time))

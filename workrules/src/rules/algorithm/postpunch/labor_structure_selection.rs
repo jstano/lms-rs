@@ -14,6 +14,7 @@
 //! them. No such labor structure, or any other punch type, asks nothing. The rule has no settings
 //! (its config is only a priority).
 
+use ids::LaborStructureId;
 use super::{
     OfflinePostPunchRuleItem, PostPunchError, PostPunchResponseDto, PostPunchRule,
     RequestForPostPunchResponse, TimekeepingEarning,
@@ -64,7 +65,10 @@ impl<A: LaborStructurePort, X: ActualLaborStructureLogPort, U: CurrentUserPort> 
     ) -> Vec<RequestForPostPunchResponse> {
         // Java looks the job up before checking the punch type, and dereferences it; a punch
         // with no known job asks nothing here (divergence 153).
-        let Some(job) = self.labor_structures.find_by_id(punch_log.labor_structure_id()) else {
+        let Some(job) = punch_log
+            .labor_structure_id()
+            .and_then(|id| self.labor_structures.find_by_id(id))
+        else {
             return Vec::new();
         };
         if !matches!(
@@ -109,14 +113,14 @@ impl<A: LaborStructurePort, X: ActualLaborStructureLogPort, U: CurrentUserPort> 
         let selected = request
             .selected_response()
             .ok_or(PostPunchError::NoResponseSelected)?;
-        let labor_structure_id: i32 = selected
+        let labor_structure_id: LaborStructureId = selected
             .code()
             .parse()
             .map_err(|_| PostPunchError::InvalidLaborStructureSelection(selected.code().to_string()))?;
         let punch = request.punch_log();
-        let job = self
-            .labor_structures
-            .find_by_id(punch.labor_structure_id())
+        let job = punch
+            .labor_structure_id()
+            .and_then(|id| self.labor_structures.find_by_id(id))
             .ok_or(PostPunchError::UnknownLaborStructure(punch.labor_structure_id()))?;
         self.labor_structure_log.log_actual_labor_structure(
             punch.emp_id(),
@@ -140,6 +144,7 @@ impl<A: LaborStructurePort, X: ActualLaborStructureLogPort, U: CurrentUserPort> 
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, PropertyId, RuleItemId, RuleSetId, UserId};
     use super::*;
     use crate::entity::labor_structure::LaborStructure;
     use crate::entity::employee::Employee;
@@ -153,43 +158,43 @@ mod tests {
 
     /// The Groovy's tree: dep(3) > job(4) > labor structure 5, labor structure 6 > sub 7, sub 8.
     #[derive(Clone)]
-    struct Tree(HashMap<i32, LaborStructure>);
+    struct Tree(HashMap<LaborStructureId, LaborStructure>);
     impl Tree {
         fn new() -> Self {
-            let mk = |id, name: &str, parent: Option<i32>, kids: Vec<i32>, job: bool| {
+            let mk = |id, name: &str, parent: Option<LaborStructureId>, kids: Vec<LaborStructureId>, job: bool| {
                 (
                     id,
-                    LaborStructure::new(id, 2, name, "", parent)
+                    LaborStructure::new(id, PropertyId::from_u128(2), name, "", parent)
                         .with_child_ids(kids)
                         .with_is_job(job),
                 )
             };
             Tree(HashMap::from([
-                mk(3, "dep", None, vec![4], false),
-                mk(4, "job", Some(3), vec![5, 6], true),
-                mk(5, "ass5", Some(4), vec![], false),
-                mk(6, "ass6", Some(4), vec![7, 8], false),
-                mk(7, "sub", Some(6), vec![], false),
-                mk(8, "sub8", Some(6), vec![], false),
-                mk(12, "plain", None, vec![], true),
+                mk(LaborStructureId::from_u128(3), "dep", None, vec![LaborStructureId::from_u128((4) as u128)], false),
+                mk(LaborStructureId::from_u128(4), "job", Some(LaborStructureId::from_u128((3) as u128)), vec![LaborStructureId::from_u128((5) as u128), LaborStructureId::from_u128(6)], true),
+                mk(LaborStructureId::from_u128(5), "ass5", Some(LaborStructureId::from_u128((4) as u128)), vec![], false),
+                mk(LaborStructureId::from_u128(6), "ass6", Some(LaborStructureId::from_u128((4) as u128)), vec![LaborStructureId::from_u128((7) as u128), LaborStructureId::from_u128(8)], false),
+                mk(LaborStructureId::from_u128(7), "sub", Some(LaborStructureId::from_u128((6) as u128)), vec![], false),
+                mk(LaborStructureId::from_u128(8), "sub8", Some(LaborStructureId::from_u128((6) as u128)), vec![], false),
+                mk(LaborStructureId::from_u128(12), "plain", None, vec![], true),
             ]))
         }
     }
     impl LaborStructurePort for Tree {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             self.0.get(&id).cloned()
         }
     }
-    type Logged = Rc<RefCell<Vec<(String, i32, i32, LocalDateTime, i32)>>>;
+    type Logged = Rc<RefCell<Vec<(String, LaborStructureId, UserId, LocalDateTime, PropertyId)>>>;
     struct Log(Logged);
     impl ActualLaborStructureLogPort for Log {
         fn log_actual_labor_structure(
             &self,
             emp: &str,
-            labor_structure: i32,
-            user: i32,
+            labor_structure: LaborStructureId,
+            user: UserId,
             at: LocalDateTime,
-            property: i32,
+            property: PropertyId,
         ) {
             self.0
                 .borrow_mut()
@@ -198,8 +203,8 @@ mod tests {
     }
     struct User;
     impl CurrentUserPort for User {
-        fn watson_user_id(&self) -> i32 {
-            3
+        fn watson_user_id(&self) -> UserId {
+            UserId::from_u128(3)
         }
         fn client_local_date_time(&self) -> LocalDateTime {
             LocalDateTime::of(2014, 5, 6, 0, 0, 0)
@@ -212,8 +217,8 @@ mod tests {
             logged,
         )
     }
-    fn employee(labor_structures: &[(i32, bool)]) -> Employee {
-        Employee::new(1, 2, "emp", vec![]).with_labor_structures(
+    fn employee(labor_structures: &[(LaborStructureId, bool)]) -> Employee {
+        Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(2), "emp", vec![]).with_labor_structures(
             labor_structures
                 .iter()
                 .map(|(id, active)| EmployeeLaborStructure::new(*id, *active))
@@ -222,14 +227,14 @@ mod tests {
     }
     fn item() -> RuleItem {
         RuleItem::new(
-            7,
-            1,
+            RuleItemId::from_u128(7),
+            RuleSetId::from_u128(1),
             "as",
             RuleClass::LaborStructureSelectionPpr,
             Default::default(),
         )
     }
-    fn log(kind: UFTCPunchType, job: i32) -> PunchLog {
+    fn log(kind: UFTCPunchType, job: LaborStructureId) -> PunchLog {
         PunchLog::new(LocalDateTime::of(2014, 5, 6, 9, 0, 0), kind).with_labor_structure_id(job)
     }
     fn run(emp: Employee, punch: &PunchLog) -> Vec<RequestForPostPunchResponse> {
@@ -243,12 +248,12 @@ mod tests {
     #[test]
     fn does_nothing_if_there_are_no_labor_structures_for_the_current_job() {
         // The employee holds a labor structure, but under a different job; job 12 has no children.
-        assert!(run(employee(&[(5, true)]), &log(UFTCPunchType::In, 12)).is_empty());
+        assert!(run(employee(&[(LaborStructureId::from_u128((5) as u128), true)]), &log(UFTCPunchType::In, LaborStructureId::from_u128(12))).is_empty());
     }
 
     #[test]
     fn does_nothing_if_the_employee_does_not_have_any_labor_structures_on_the_current_job() {
-        assert!(run(employee(&[]), &log(UFTCPunchType::In, 4)).is_empty());
+        assert!(run(employee(&[]), &log(UFTCPunchType::In, LaborStructureId::from_u128(4))).is_empty());
     }
 
     #[test]
@@ -258,7 +263,7 @@ mod tests {
             .filter(|k| !matches!(k, UFTCPunchType::In | UFTCPunchType::Back))
         {
             assert!(
-                run(employee(&[(5, true)]), &log(*kind, 4)).is_empty(),
+                run(employee(&[(LaborStructureId::from_u128((5) as u128), true)]), &log(*kind, LaborStructureId::from_u128(4))).is_empty(),
                 "{kind:?}"
             );
         }
@@ -268,7 +273,7 @@ mod tests {
     fn prompts_the_user_to_select_from_the_available_labor_structures_when_punching_in_or_back() {
         // The employee holds 5, 6 and 7 (not 8).
         for kind in [UFTCPunchType::In, UFTCPunchType::Back] {
-            let r = run(employee(&[(5, true), (6, true), (7, true)]), &log(kind, 4));
+            let r = run(employee(&[(LaborStructureId::from_u128((5) as u128), true), (LaborStructureId::from_u128((6) as u128), true), (LaborStructureId::from_u128((7) as u128), true)]), &log(kind, LaborStructureId::from_u128(4)));
             assert_eq!(r.len(), 1, "{kind:?}");
             assert_eq!(
                 r[0].message(),
@@ -282,13 +287,13 @@ mod tests {
             assert_eq!(
                 answers,
                 vec![
-                    ("job\\ass5", "5"),
-                    ("job\\ass6", "6"),
-                    ("job\\ass6\\sub", "7"),
-                    ("None", "4")
+                    ("job\\ass5", "00000000-0000-0000-0000-000000000005"),
+                    ("job\\ass6", "00000000-0000-0000-0000-000000000006"),
+                    ("job\\ass6\\sub", "00000000-0000-0000-0000-000000000007"),
+                    ("None", "00000000-0000-0000-0000-000000000004")
                 ]
             );
-            assert_eq!(r[0].rule_item_id(), 7);
+            assert_eq!(r[0].rule_item_id(), RuleItemId::from_u128(7));
         }
     }
 
@@ -297,14 +302,20 @@ mod tests {
         let (rule, logged) = rule();
         let punch = PunchLog::new(LocalDateTime::of(2014, 5, 6, 9, 0, 0), UFTCPunchType::In)
             .with_emp_id("123")
-            .with_labor_structure_id(4);
-        let request = RequestForPostPunchResponse::new(punch.clone(), 0, vec![], "")
-            .with_selected_response(PostPunchResponseDto::new("", "5"));
+            .with_labor_structure_id(LaborStructureId::from_u128(4));
+        let request = RequestForPostPunchResponse::new(punch.clone(), RuleItemId::from_u128(0), vec![], "")
+            .with_selected_response(PostPunchResponseDto::new("", "00000000-0000-0000-0000-000000000005"));
         let r = rule.handle_response(&TimeCardData::new(), &request, &item(), "RS");
         assert_eq!(r, Ok(None));
         assert_eq!(
             *logged.borrow(),
-            vec![("123".to_string(), 5, 3, punch.punch_date_time(), 2)]
+            vec![(
+                "123".to_string(),
+                LaborStructureId::from_u128(5),
+                UserId::from_u128(3),
+                punch.punch_date_time(),
+                PropertyId::from_u128(2)
+            )]
         );
     }
 
@@ -313,62 +324,62 @@ mod tests {
     #[test]
     fn inactive_employee_labor_structures_do_not_count() {
         let r = run(
-            employee(&[(5, false), (6, true)]),
-            &log(UFTCPunchType::In, 4),
+            employee(&[(LaborStructureId::from_u128(5), false), (LaborStructureId::from_u128(6), true)]),
+            &log(UFTCPunchType::In, LaborStructureId::from_u128(4)),
         );
         let codes: Vec<&str> = r[0].responses().iter().map(|d| d.code()).collect();
-        assert_eq!(codes, vec!["6", "4"]);
+        assert_eq!(codes, vec!["00000000-0000-0000-0000-000000000006", "00000000-0000-0000-0000-000000000004"]);
     }
 
     #[test]
     fn names_use_the_abbreviation_and_stop_at_the_job_level() {
         let tree = Tree::new();
-        let mut with_abbrev = tree.0[&6].clone();
+        let mut with_abbrev = tree.0[&LaborStructureId::from_u128(6)].clone();
         with_abbrev = with_abbrev.with_abbrev("A6");
         let mut map = tree.0.clone();
-        map.insert(6, with_abbrev);
+        map.insert(LaborStructureId::from_u128(6), with_abbrev);
         let tree = Tree(map);
         assert_eq!(
-            tree.find_by_id(7).unwrap().full_name_from_job(&tree),
+            tree.find_by_id(LaborStructureId::from_u128(7)).unwrap().full_name_from_job(&tree),
             "job\\A6\\sub"
         );
         // The job itself shows just its own name; the department above it never appears.
-        assert_eq!(tree.find_by_id(4).unwrap().full_name_from_job(&tree), "job");
-        assert_eq!(tree.find_by_id(3).unwrap().full_name_from_job(&tree), "dep");
+        assert_eq!(tree.find_by_id(LaborStructureId::from_u128(4)).unwrap().full_name_from_job(&tree), "job");
+        assert_eq!(tree.find_by_id(LaborStructureId::from_u128(3)).unwrap().full_name_from_job(&tree), "dep");
     }
 
     #[test]
     fn the_job_s_labor_structures_come_children_first_then_each_childs_descendants() {
         let tree = Tree::new();
-        let ids: Vec<i32> = tree
-            .find_by_id(4)
+        let ids: Vec<LaborStructureId> = tree
+            .find_by_id(LaborStructureId::from_u128(4))
             .unwrap()
             .labor_structures_and_sub_labor_structures(&tree)
             .iter()
             .map(|a| a.id())
             .collect();
-        assert_eq!(ids, vec![5, 6, 7, 8]);
-        let from_dep: Vec<i32> = tree
-            .find_by_id(3)
+        assert_eq!(ids, vec![LaborStructureId::from_u128(5), LaborStructureId::from_u128(6), LaborStructureId::from_u128(7), LaborStructureId::from_u128(8)]);
+        let from_dep: Vec<LaborStructureId> = tree
+            .find_by_id(LaborStructureId::from_u128(3))
             .unwrap()
             .labor_structures_and_sub_labor_structures(&tree)
             .iter()
             .map(|a| a.id())
             .collect();
-        assert_eq!(from_dep, vec![4, 5, 6, 7, 8]);
+        assert_eq!(from_dep, vec![LaborStructureId::from_u128(4), LaborStructureId::from_u128(5), LaborStructureId::from_u128(6), LaborStructureId::from_u128(7), LaborStructureId::from_u128(8)]);
     }
 
     #[test]
     fn an_unknown_job_asks_nothing_and_a_non_numeric_answer_is_an_error() {
-        assert!(run(employee(&[(5, true)]), &log(UFTCPunchType::In, 99)).is_empty());
+        assert!(run(employee(&[(LaborStructureId::from_u128(5), true)]), &log(UFTCPunchType::In, LaborStructureId::from_u128(99))).is_empty());
         let (rule, _) = rule();
-        let request = RequestForPostPunchResponse::new(log(UFTCPunchType::In, 4), 0, vec![], "")
+        let request = RequestForPostPunchResponse::new(log(UFTCPunchType::In, LaborStructureId::from_u128(4)), RuleItemId::from_u128(0), vec![], "")
             .with_selected_response(PostPunchResponseDto::new("x", "five"));
         assert_eq!(
             rule.handle_response(&TimeCardData::new(), &request, &item(), "RS"),
             Err(PostPunchError::InvalidLaborStructureSelection("five".into()))
         );
-        let unanswered = RequestForPostPunchResponse::new(log(UFTCPunchType::In, 4), 0, vec![], "");
+        let unanswered = RequestForPostPunchResponse::new(log(UFTCPunchType::In, LaborStructureId::from_u128(4)), RuleItemId::from_u128(0), vec![], "");
         assert_eq!(
             rule.handle_response(&TimeCardData::new(), &unanswered, &item(), "RS"),
             Err(PostPunchError::NoResponseSelected)

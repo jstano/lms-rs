@@ -72,7 +72,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -113,6 +113,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -128,7 +129,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     const NOTE: &str = "Rule: ruleSet - Day of Week Rate Factor Earning";
-    const JOB: i32 = 12;
+    const JOB: JobId = JobId::from_u128(12);
 
     /// 2013-09-05 is a Thursday: database weekday 5.
     fn date() -> LocalDate {
@@ -136,11 +137,11 @@ mod tests {
     }
 
     fn shift() -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, date(), ShiftType::Actual, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date(), ShiftType::Actual, Vec::new())
     }
 
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, NOTE, RuleClass::DowFactorDif, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), NOTE, RuleClass::DowFactorDif, params)
     }
 
     // ---- java_parity_tests: DOWRateFactorRuleImplTest.groovy ----
@@ -160,7 +161,7 @@ mod tests {
         ];
         for (s, calc_start, dow) in rows {
             let mut card = TimeCardData::new()
-                .with_employee(Employee::new(1, 1, "Pat", Vec::new()))
+                .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
                 .with_shifts(vec![s.clone()])
                 .with_calculation_start_date(calc_start);
             let saved = SavedEarnings::default();
@@ -173,7 +174,7 @@ mod tests {
                 &s,
                 &mut card,
                 &item(rule_params! {
-                    EARNING => "0", FACTOR_PROP => "1", DOW_PROP => dow,
+                    EARNING => "00000000-0000-0000-0000-000000000000", FACTOR_PROP => "1", DOW_PROP => dow,
                     ACTUAL_PUNCH_PROP => "false", HOME_AS_BASE_PROP => "true"
                 }),
             );
@@ -194,12 +195,12 @@ mod tests {
                 .with_net_hours(8.0)
                 .with_reallocated_to_earning_hours(adj);
             let employee = Employee::new(
-                1,
-                1,
+                EmployeeId::from_u128(1),
+                PropertyId::from_u128(1),
                 "Pat",
                 vec![EmployeeJobStatus::new(
-                    1,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(1),
                     JOB,
                     date(),
                     LocalDate::of(9999, 12, 31),
@@ -222,7 +223,7 @@ mod tests {
                 &s,
                 &mut card,
                 &item(rule_params! {
-                    EARNING => "0", FACTOR_PROP => "1", DOW_PROP => "5",
+                    EARNING => "00000000-0000-0000-0000-000000000000", FACTOR_PROP => "1", DOW_PROP => "5",
                     ACTUAL_PUNCH_PROP => "false", HOME_AS_BASE_PROP => home_as_base
                 }),
             );
@@ -230,12 +231,12 @@ mod tests {
             let e = &card.earnings()[0];
             assert_eq!(e.earning_date(), date());
             assert_eq!(e.pay_date(), Some(date()));
-            assert_eq!(e.employee_id(), 1);
+            assert_eq!(e.employee_id(), EmployeeId::from_u128(1));
             assert_eq!(e.job_id(), JOB);
             assert_eq!(e.source(), EarningSource::Rule);
             assert_eq!(e.note(), NOTE);
-            assert_eq!(e.rule_item_id(), Some(1));
-            assert_eq!(e.shift_id(), Some(1));
+            assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(1)));
+            assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(1)));
             assert_eq!(
                 (e.dollars(), e.hours(), e.rate()),
                 (dollars, hours, rate),
@@ -250,12 +251,12 @@ mod tests {
     fn the_factor_scales_the_rate_and_the_dollars() {
         let s = shift().with_net_hours(8.0);
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 date(),
                 LocalDate::of(9999, 12, 31),
@@ -270,7 +271,7 @@ mod tests {
                 .with_shifts(vec![s.clone()]);
             DOWRateFactorRule::new(FixedEarningType(earning_type(uom)), SavedEarnings::default(), FixedMinWage(0.0))
                 .execute(&s, &mut c, &item(rule_params! {
-                    EARNING => "1", FACTOR_PROP => factor, DOW_PROP => "5", ACTUAL_PUNCH_PROP => "false"
+                    EARNING => "00000000-0000-0000-0000-000000000001", FACTOR_PROP => factor, DOW_PROP => "5", ACTUAL_PUNCH_PROP => "false"
                 }));
             c
         };
@@ -285,13 +286,13 @@ mod tests {
 
     #[test]
     fn the_shifts_own_job_is_priced_when_home_as_base_is_off() {
-        let other_job = 77;
-        let s = EmployeeShift::new(1, 1, other_job, date(), ShiftType::Actual, Vec::new())
+        let other_job = JobId::from_u128(77);
+        let s = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), other_job, date(), ShiftType::Actual, Vec::new())
             .with_net_hours(2.0);
         let status = |job, rate, home| {
             EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 job,
                 date(),
                 LocalDate::of(9999, 12, 31),
@@ -301,8 +302,8 @@ mod tests {
             )
         };
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![status(JOB, 8.0, true), status(other_job, 20.0, false)],
         );
@@ -311,7 +312,7 @@ mod tests {
             .with_shifts(vec![s.clone()]);
         DOWRateFactorRule::new(FixedEarningType(earning_type(UOM::Hours)), SavedEarnings::default(), FixedMinWage(0.0))
             .execute(&s, &mut c, &item(rule_params! {
-                EARNING => "1", FACTOR_PROP => "1", DOW_PROP => "5", ACTUAL_PUNCH_PROP => "false", HOME_AS_BASE_PROP => "false"
+                EARNING => "00000000-0000-0000-0000-000000000001", FACTOR_PROP => "1", DOW_PROP => "5", ACTUAL_PUNCH_PROP => "false", HOME_AS_BASE_PROP => "false"
             }));
         assert_eq!(c.earnings()[0].rate(), 20.0);
         assert_eq!(c.earnings()[0].job_id(), other_job);

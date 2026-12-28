@@ -72,6 +72,7 @@
 //! `computeDailyDoubleTime`. Clearing it removes ordinary daily double time and
 //! leaves the seventh day's untouched.
 
+use ids::{EarningTypeId, EmployeeEarningId, HoursDistributionTypeId, RuleItemId};
 use crate::common::numbers::round_hours;
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::hours_distribution::HoursDistribution;
@@ -236,14 +237,14 @@ impl DayTotals {
 
 /// The two bucket ids this rule writes into.
 struct Buckets {
-    overtime: i32,
-    double_time: i32,
+    overtime: HoursDistributionTypeId,
+    double_time: HoursDistributionTypeId,
 }
 
 /// Everything `addEarnings` needs that is not on the accumulators.
 struct EarningContext<'a> {
     pay_set: &'a EarningTypePaySet,
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     note: &'a str,
 }
 
@@ -393,40 +394,37 @@ impl<P: EmployeeEarningPort> DailyWeekly7thDTHrsRule<P> {
                 .premium_earning_type_id(regular_type_id, level)
         };
 
+        // Hours only move off the regular type when there is a type to take them.
+        let mut moves = Vec::new();
+        if double_time_hours > 0.0 {
+            moves.push((premium_type_id(DOUBLE_TIME_LEVEL), double_time_hours));
+            if premium_hours - double_time_hours > 0.0 {
+                moves.push((
+                    premium_type_id(OVERTIME_LEVEL),
+                    round_hours(premium_hours - double_time_hours),
+                ));
+            }
+        } else {
+            moves.push((premium_type_id(OVERTIME_LEVEL), premium_hours));
+        }
+        let moves: Vec<_> = moves
+            .into_iter()
+            .filter_map(|(type_id, hours)| Some((type_id?, hours)))
+            .collect();
+        if moves.is_empty() {
+            return;
+        }
+
         self.create_earning(
             time_card,
             earning_index,
-            round_hours(-premium_hours),
+            round_hours(-moves.iter().map(|(_, hours)| hours).sum::<f64>()),
             regular_type_id,
             context,
         );
 
-        if double_time_hours > 0.0 {
-            self.create_earning(
-                time_card,
-                earning_index,
-                double_time_hours,
-                premium_type_id(DOUBLE_TIME_LEVEL),
-                context,
-            );
-
-            if premium_hours - double_time_hours > 0.0 {
-                self.create_earning(
-                    time_card,
-                    earning_index,
-                    round_hours(premium_hours - double_time_hours),
-                    premium_type_id(OVERTIME_LEVEL),
-                    context,
-                );
-            }
-        } else {
-            self.create_earning(
-                time_card,
-                earning_index,
-                premium_hours,
-                premium_type_id(OVERTIME_LEVEL),
-                context,
-            );
+        for (type_id, hours) in moves {
+            self.create_earning(time_card, earning_index, hours, type_id, context);
         }
     }
 
@@ -437,13 +435,13 @@ impl<P: EmployeeEarningPort> DailyWeekly7thDTHrsRule<P> {
         time_card: &mut dyn TimeCard,
         source_index: usize,
         hours: f64,
-        earning_type_id: i32,
+        earning_type_id: EarningTypeId,
         context: &EarningContext<'_>,
     ) {
         let source = &time_card.earnings()[source_index];
 
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             source.employee_id(),
             source.job_id(),
             earning_type_id,
@@ -471,7 +469,7 @@ fn compute_distribution_hours(
     day: &mut DayTotals,
     shift_index: usize,
     buckets: &Buckets,
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     pay_daily_dt: bool,
 ) {
     let date = day.date();
@@ -507,7 +505,7 @@ fn create_distribution(
     shift_index: usize,
     distribution_index: usize,
     buckets: &Buckets,
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     week: &mut WeekTotals,
     day: &mut DayTotals,
     pay_daily_dt: bool,
@@ -524,7 +522,7 @@ fn create_distribution(
     // `addDistributions`.
     if time_card.is_open_for_editing_on(date) && premium_hours > 0.0 {
         let shift = &mut time_card.shifts_mut()[shift_index];
-        let mut premium = |hours: f64, bucket: i32| {
+        let mut premium = |hours: f64, bucket: HoursDistributionTypeId| {
             let row: HoursDistribution = create_premium_distribution_at_rate(
                 &shift.hours_distributions()[distribution_index],
                 hours,
@@ -572,6 +570,7 @@ fn compute_premium_hours(week: &WeekTotals, day: &DayTotals, pay_daily_dt: bool)
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -585,14 +584,14 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use crate::rules::types::earning_type_pay_map::EarningTypePayMap;
 
-    pub(super) const JOB: i32 = 11;
-    pub(super) const REGULAR: i32 = 1;
-    pub(super) const OVERTIME: i32 = 2;
-    pub(super) const DOUBLE_TIME: i32 = 3;
+    pub(super) const JOB: JobId = JobId::from_u128(11);
+    pub(super) const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    pub(super) const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
+    pub(super) const DOUBLE_TIME: HoursDistributionTypeId = HoursDistributionType::DT_ID;
 
     /// The spec's earning types: 1 regular, escalating to 2 and 3.
-    pub(super) const EARNING_REGULAR: i32 = 1;
-    pub(super) const EARNING_OVERTIME: i32 = 2;
+    pub(super) const EARNING_REGULAR: EarningTypeId = EarningTypeId::from_u128(1);
+    pub(super) const EARNING_OVERTIME: EarningTypeId = EarningTypeId::from_u128(2);
 
     #[derive(Debug, Default)]
     pub(super) struct SavedEarnings(pub Vec<EmployeeEarning>);
@@ -601,21 +600,21 @@ mod tests {
         fn save(&mut self, earning: EmployeeEarning) {
             self.0.push(earning);
         }
-        fn remove(&mut self, _earning_id: i32) {}
+        fn remove(&mut self, _earning_id: EmployeeEarningId) {}
         fn earning_hours_for_period_and_types(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _period: &DateRange,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> Option<f64> {
             None
         }
 
         fn banked_rate_for_rule(
             &self,
-            _employee_id: i32,
-            _hours_earning_type_id: i32,
-            _cost_earning_type_id: i32,
+            _employee_id: EmployeeId,
+            _hours_earning_type_id: EarningTypeId,
+            _cost_earning_type_id: EarningTypeId,
         ) -> Option<f64> {
             None
         }
@@ -635,12 +634,12 @@ mod tests {
 
     pub(super) fn employee(pay_type: EmployeePayType) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2009, 1, 1),
                 LocalDate::of(2099, 12, 31),
@@ -652,24 +651,24 @@ mod tests {
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
     }
 
-    pub(super) fn shift(id: i32, hours: f64, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, 1, JOB, date, ShiftType::Actual, Vec::new())
+    pub(super) fn shift(id: EmployeeShiftId, hours: f64, date: LocalDate) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_net_hours(hours)
             .with_hours_distributions(vec![regular(date, hours)])
     }
 
     pub(super) fn earning(
-        id: i32,
+        id: EmployeeEarningId,
         date: LocalDate,
-        type_id: i32,
+        type_id: EarningTypeId,
         hours: f64,
-        shift_id: Option<i32>,
+        shift_id: Option<EmployeeShiftId>,
     ) -> EmployeeEarning {
         let earning =
-            EmployeeEarning::new(id, 1, JOB, type_id, date, hours, 10.0, EarningSource::Auto);
+            EmployeeEarning::new(id, EmployeeId::from_u128(1), JOB, type_id, date, hours, 10.0, EarningSource::Auto);
         match shift_id {
             Some(id) => earning.with_shift(id),
             None => earning,
@@ -682,7 +681,7 @@ mod tests {
         EarningTypePaySet::new()
             .with_premium_levels(1)
             .with_default_regular_earning_type_id(EARNING_REGULAR)
-            .with_pay_maps(vec![EarningTypePayMap::new(EARNING_REGULAR, vec![2, 3])])
+            .with_pay_maps(vec![EarningTypePayMap::new(EARNING_REGULAR, vec![EarningTypeId::from_u128(2), EarningTypeId::from_u128(3)])])
             .to_json_string()
     }
 
@@ -693,15 +692,15 @@ mod tests {
         TimeCardData::new()
             .with_employee(employee(EmployeePayType::Hourly))
             .with_shifts(vec![
-                shift(1, 8.0, nov(21)),
-                shift(2, 8.0, nov(22)),
-                shift(3, 6.32, nov(23)),
-                shift(4, 8.0, nov(24)),
-                shift(5, 8.5, nov(25)),
-                shift(6, 12.54, nov(26)),
-                shift(7, 8.0, nov(27)),
-                shift(8, 8.5, nov(28)),
-                shift(9, 8.0, nov(29)),
+                shift(EmployeeShiftId::from_u128(1), 8.0, nov(21)),
+                shift(EmployeeShiftId::from_u128(2), 8.0, nov(22)),
+                shift(EmployeeShiftId::from_u128(3), 6.32, nov(23)),
+                shift(EmployeeShiftId::from_u128(4), 8.0, nov(24)),
+                shift(EmployeeShiftId::from_u128(5), 8.5, nov(25)),
+                shift(EmployeeShiftId::from_u128(6), 12.54, nov(26)),
+                shift(EmployeeShiftId::from_u128(7), 8.0, nov(27)),
+                shift(EmployeeShiftId::from_u128(8), 8.5, nov(28)),
+                shift(EmployeeShiftId::from_u128(9), 8.0, nov(29)),
             ])
             .with_hours_distribution_types(HoursDistributionType::system_generated())
             .with_calculation_start_date(nov(22))
@@ -712,13 +711,13 @@ mod tests {
         for (key, value) in params {
             rule_params.set(*key, *value);
         }
-        RuleItem::new(1, 1, "Rule", RuleClass::Dw7dtHdr, rule_params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "Rule", RuleClass::Dw7dtHdr, rule_params)
     }
 
     /// `correctHoursTotal(shift, regHours, otHours, dtHours)` — the **sum** of
     /// each bucket's rows, not the first row of each.
     pub(super) fn assert_hours(card: &TimeCardData, shift_index: usize, expected: (f64, f64, f64)) {
-        let total = |type_id: i32| -> f64 {
+        let total = |type_id: HoursDistributionTypeId| -> f64 {
             card.shifts()[shift_index]
                 .hours_distributions()
                 .iter()
@@ -811,7 +810,7 @@ mod tests {
     fn an_earning_already_at_a_premium_level_is_booked_as_premium_first() {
         // Type 2 is the overtime level, so its hours arrive already paid: the
         // day's overtime starts at nine and the shift that follows gets less.
-        let mut card = card().with_earnings(vec![earning(1, nov(24), EARNING_OVERTIME, 9.0, None)]);
+        let mut card = card().with_earnings(vec![earning(EmployeeEarningId::from_u128(1), nov(24), EARNING_OVERTIME, 9.0, None)]);
 
         rule().execute(
             &mut card,
@@ -826,7 +825,7 @@ mod tests {
 
     #[test]
     fn the_created_earnings_are_persisted_through_the_port() {
-        let mut card = card().with_earnings(vec![earning(1, nov(25), EARNING_REGULAR, 9.0, None)]);
+        let mut card = card().with_earnings(vec![earning(EmployeeEarningId::from_u128(1), nov(25), EARNING_REGULAR, 9.0, None)]);
         let rule = rule();
 
         rule.execute(
@@ -862,6 +861,7 @@ mod tests {
 /// the same.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::EmployeeShiftId;
     use super::tests::{
         EARNING_REGULAR, assert_hours, card, earning, item, nov, pay_set_json, rule, week,
     };
@@ -1013,9 +1013,9 @@ mod java_parity_tests {
     fn earnings_are_counted_towards_premium_hours() {
         let mut card = card().with_earnings(vec![
             // Attached to the 11-24 shift.
-            earning(1, nov(24), EARNING_REGULAR, 8.0, Some(4)),
+            earning(EmployeeEarningId::from_u128(1), nov(24), EARNING_REGULAR, 8.0, Some(EmployeeShiftId::from_u128(4))),
             // Standing on its own on 11-25.
-            earning(2, nov(25), EARNING_REGULAR, 9.0, None),
+            earning(EmployeeEarningId::from_u128(2), nov(25), EARNING_REGULAR, 9.0, None),
         ]);
 
         rule().execute(
@@ -1028,7 +1028,7 @@ mod java_parity_tests {
 
         let has = |date: LocalDate, hours: f64, type_id: i32| {
             card.earnings().iter().any(|e| {
-                e.earning_date() == date && e.hours() == hours && e.earning_type_id() == type_id
+                e.earning_date() == date && e.hours() == hours && e.earning_type_id() == EarningTypeId::from_u128((type_id) as u128)
             })
         };
         assert!(has(nov(24), 8.0, 1), "the original attached earning");

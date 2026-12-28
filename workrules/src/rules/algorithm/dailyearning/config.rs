@@ -11,6 +11,7 @@
 //! no `amount`. `MinDailyWorkedHoursEarningRuleImpl` backfills from the
 //! **former** — see that rule's module doc.
 
+use ids::EarningTypeId;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
 use crate::rules::rule_config::{RuleConfig, ValidationResults};
@@ -30,7 +31,7 @@ pub use crate::rules::algorithm::earningrate::config::RATE_FACTOR;
 const MAX_LABEL_CHARACTERS: usize = 10;
 
 fn validate_earning(params: &RuleParams, results: &mut ValidationResults, name: &str) {
-    if params.int_at(EARNING) < 1 {
+    if params.try_id_at::<EarningTypeId>(EARNING).is_none() {
         results.push(format!("{name}: An earning must be selected"));
     }
 }
@@ -97,7 +98,7 @@ impl RuleConfig for MinDailyHoursEarningRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(AMOUNT, "1");
         p.set(RATE_FACTOR, "0");
         p.set(MIN_QUALIFYING_HOURS, "6");
@@ -130,7 +131,7 @@ impl RuleConfig for MinDailyWorkedHoursEarningRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(RATE_FACTOR, "1");
         p.set(MIN_QUALIFYING_HOURS, "6");
         p.set(VALIDATE_SCHEDULE_LABEL, "false");
@@ -161,7 +162,7 @@ impl RuleConfig for NoDailyHoursWithLabelEarningRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(AMOUNT, "1");
         p.set(SCHEDULE_LABEL, "");
         p.set(RATE_FACTOR, "0");
@@ -225,7 +226,7 @@ impl RuleConfig for MinimumHoursWorkedDifferentialRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(RATE_FACTOR, "1");
         p.set(MIN_DAILY_HRS, "3");
         p.set(MIN_QUALIFYING_HOURS, "0");
@@ -235,8 +236,9 @@ impl RuleConfig for MinimumHoursWorkedDifferentialRuleConfig {
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let mut r = ValidationResults::new();
         let name = MIN_HOURS_WORKED_NAME;
-        // Unlike the min-hours configs this one accepts earning 0.
-        if params.int_at(EARNING) < 0 {
+        // Unlike the min-hours configs this one accepts no earning at all.
+        let earning = params.get(EARNING).unwrap_or("");
+        if !earning.is_empty() && params.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: An earning must be selected"));
         }
         if params.double_at(RATE_FACTOR) < 0.0 {
@@ -270,7 +272,7 @@ impl RuleConfig for DaysWorkedDailyDifferentialRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(WEEKLY_DAYS_WORKED_THRESHOLD, "5");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(DAILY_HOURS_THRESHOLD, "6.0");
         p.set(FIRST_DAILY_HOURS_FIXED_COST, "1.5");
         p.set(SECOND_DAILY_HOURS_FIXED_COST, "3.0");
@@ -286,7 +288,7 @@ impl RuleConfig for DaysWorkedDailyDifferentialRuleConfig {
                 "{name}: Weekly Days Worked Threshold must be in the range [1, 8]"
             ));
         }
-        if params.int_at(EARNING) <= 0 {
+        if params.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: Earning must be selected"));
         }
         let hours = params.double_at(DAILY_HOURS_THRESHOLD);
@@ -323,7 +325,7 @@ impl RuleConfig for DailySalariedAllowanceRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(AMOUNT, "0");
         p.set(STANDARD_WORK_DAY, "0");
         p.set(DOW_MULTIPLE, "[]");
@@ -332,7 +334,7 @@ impl RuleConfig for DailySalariedAllowanceRuleConfig {
 
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let mut r = ValidationResults::new();
-        if params.int_at(EARNING) <= 0 {
+        if params.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push("Earning must be selected".to_string());
         }
         if params.double_at(AMOUNT) <= 0.0 {
@@ -341,7 +343,7 @@ impl RuleConfig for DailySalariedAllowanceRuleConfig {
         if params.double_at(STANDARD_WORK_DAY) <= 0.0 {
             r.push("Standard work day must be greater than 0".to_string());
         }
-        if crate::common::json_ids::ids_for_key(DOW_MULTIPLE, params).is_empty() {
+        if crate::common::json_ids::ints_for_key(DOW_MULTIPLE, params).is_empty() {
             r.push("Must include at least one day of week".to_string());
         }
         r
@@ -361,7 +363,7 @@ impl RuleConfig for AnniversaryEarningRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(EARNING_FACTOR, "1");
         p.set(HOURS, "8");
         p.set(ANNIVERSARY_DATE_TYPE, "[]");
@@ -371,7 +373,7 @@ impl RuleConfig for AnniversaryEarningRuleConfig {
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let mut r = ValidationResults::new();
         let name = ANNIVERSARY_NAME;
-        if params.int_at(EARNING) <= 0 {
+        if params.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: Earning must be selected"));
         }
         for (key, label) in [(EARNING_FACTOR, "Earning Factor"), (HOURS, "Hours")] {
@@ -417,7 +419,7 @@ impl RuleConfig for HolidayDifferentialRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(HOLIDAY_EARNING_PROP, "0");
+        p.set(HOLIDAY_EARNING_PROP, "");
         p.set(PRIMARY_FACTOR, "0.5");
         p.set(SECONDARY_FACTOR, "1.0");
         p.set(SECONDARY_FACTOR_THRESHOLD, "8.0");
@@ -432,7 +434,7 @@ impl RuleConfig for HolidayDifferentialRuleConfig {
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let mut r = ValidationResults::new();
         let name = HOLIDAY_NAME;
-        if params.int_at(HOLIDAY_EARNING_PROP) <= 0 {
+        if params.try_id_at::<EarningTypeId>(HOLIDAY_EARNING_PROP).is_none() {
             r.push(format!("{name}: Holiday Earning must be selected"));
         }
         for (key, label) in [
@@ -482,7 +484,7 @@ mod tests {
 
     #[test]
     fn defaults_fail_validation_only_for_the_unselected_earning() {
-        // earning "0" is the "none selected" sentinel.
+        // An empty earning is "none selected".
         assert_eq!(
             MinDailyHoursEarningRuleConfig
                 .validate(&MinDailyHoursEarningRuleConfig.default_values())
@@ -500,7 +502,7 @@ mod tests {
     #[test]
     fn a_label_is_required_only_when_validation_is_on() {
         let mut p = MinDailyHoursEarningRuleConfig.default_values();
-        p.set(EARNING, "3");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000003");
         assert!(MinDailyHoursEarningRuleConfig.validate(&p).is_empty());
         p.set(VALIDATE_SCHEDULE_LABEL, "true");
         assert_eq!(MinDailyHoursEarningRuleConfig.validate(&p).len(), 1);
@@ -512,13 +514,13 @@ mod tests {
 
     #[test]
     fn no_daily_hours_always_requires_a_label() {
-        let p = rule_params! { EARNING => "3", AMOUNT => "1", RATE_FACTOR => "0", SCHEDULE_LABEL => " " };
+        let p = rule_params! { EARNING => "00000000-0000-0000-0000-000000000003", AMOUNT => "1", RATE_FACTOR => "0", SCHEDULE_LABEL => " " };
         assert_eq!(NoDailyHoursWithLabelEarningRuleConfig.validate(&p).len(), 1);
     }
 
     #[test]
     fn negative_factors_and_non_positive_amounts_are_rejected() {
-        let p = rule_params! { EARNING => "3", AMOUNT => "0", RATE_FACTOR => "-1", MIN_QUALIFYING_HOURS => "-1" };
+        let p = rule_params! { EARNING => "00000000-0000-0000-0000-000000000003", AMOUNT => "0", RATE_FACTOR => "-1", MIN_QUALIFYING_HOURS => "-1" };
         assert_eq!(MinDailyHoursEarningRuleConfig.validate(&p).len(), 3);
     }
 
@@ -551,13 +553,13 @@ mod tests {
 
     #[test]
     fn minimum_hours_worked_requires_qualifying_hours_below_the_minimum() {
-        let ok = rule_params! { EARNING => "0", RATE_FACTOR => "1", MIN_DAILY_HRS => "6", MIN_QUALIFYING_HOURS => "4" };
+        let ok = rule_params! { EARNING => "", RATE_FACTOR => "1", MIN_DAILY_HRS => "6", MIN_QUALIFYING_HOURS => "4" };
         assert!(
             MinimumHoursWorkedDifferentialRuleConfig
                 .validate(&ok)
                 .is_empty()
         );
-        let bad = rule_params! { EARNING => "0", RATE_FACTOR => "1", MIN_DAILY_HRS => "6", MIN_QUALIFYING_HOURS => "6" };
+        let bad = rule_params! { EARNING => "", RATE_FACTOR => "1", MIN_DAILY_HRS => "6", MIN_QUALIFYING_HOURS => "6" };
         assert_eq!(
             MinimumHoursWorkedDifferentialRuleConfig
                 .validate(&bad)
@@ -569,7 +571,7 @@ mod tests {
     #[test]
     fn days_worked_ranges_are_inclusive() {
         let mut p = DaysWorkedDailyDifferentialRuleConfig.default_values();
-        p.set(EARNING, "2");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000002");
         assert!(
             DaysWorkedDailyDifferentialRuleConfig
                 .validate(&p)
@@ -593,7 +595,7 @@ mod tests {
     #[test]
     fn fixed_costs_must_be_at_least_a_cent() {
         let mut p = DaysWorkedDailyDifferentialRuleConfig.default_values();
-        p.set(EARNING, "2");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000002");
         p.set(FIRST_DAILY_HOURS_FIXED_COST, "0.009");
         assert_eq!(DaysWorkedDailyDifferentialRuleConfig.validate(&p).len(), 1);
         p.set(FIRST_DAILY_HOURS_FIXED_COST, "0.01");
@@ -608,7 +610,7 @@ mod tests {
     fn salaried_allowance_requires_everything() {
         let d = DailySalariedAllowanceRuleConfig.default_values();
         assert_eq!(DailySalariedAllowanceRuleConfig.validate(&d).len(), 4);
-        let ok = rule_params! { EARNING => "1", AMOUNT => "5", STANDARD_WORK_DAY => "8", DOW_MULTIPLE => "[2,3]" };
+        let ok = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", AMOUNT => "5", STANDARD_WORK_DAY => "8", DOW_MULTIPLE => "[2,3]" };
         assert!(DailySalariedAllowanceRuleConfig.validate(&ok).is_empty());
     }
 
@@ -620,9 +622,9 @@ mod tests {
             2,
             "earning and types"
         );
-        let ok = rule_params! { EARNING => "1", EARNING_FACTOR => "1.5", HOURS => "8", ANNIVERSARY_DATE_TYPE => "[BIRTHDAY]" };
+        let ok = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", EARNING_FACTOR => "1.5", HOURS => "8", ANNIVERSARY_DATE_TYPE => "[BIRTHDAY]" };
         assert!(AnniversaryEarningRuleConfig.validate(&ok).is_empty());
-        let malformed = rule_params! { EARNING => "1", EARNING_FACTOR => "1", HOURS => "8", ANNIVERSARY_DATE_TYPE => "BIRTHDAY" };
+        let malformed = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", EARNING_FACTOR => "1", HOURS => "8", ANNIVERSARY_DATE_TYPE => "BIRTHDAY" };
         assert_eq!(AnniversaryEarningRuleConfig.validate(&malformed).len(), 1);
     }
 
@@ -643,7 +645,7 @@ mod tests {
     #[test]
     fn holiday_differential_max_must_cover_min_and_the_secondary_threshold() {
         let mut p = HolidayDifferentialRuleConfig.default_values();
-        p.set(HOLIDAY_EARNING_PROP, "3");
+        p.set(HOLIDAY_EARNING_PROP, "00000000-0000-0000-0000-000000000003");
         assert!(HolidayDifferentialRuleConfig.validate(&p).is_empty());
         p.set(MAX_HRS_PAID, "5");
         assert_eq!(
@@ -664,7 +666,7 @@ mod tests {
             "earning 0"
         );
         let mut p = d;
-        p.set(HOLIDAY_EARNING_PROP, "3");
+        p.set(HOLIDAY_EARNING_PROP, "00000000-0000-0000-0000-000000000003");
         p.set(PRIMARY_FACTOR, "0");
         p.set(MIN_HRS_PAID, "-1");
         assert_eq!(HolidayDifferentialRuleConfig.validate(&p).len(), 2);

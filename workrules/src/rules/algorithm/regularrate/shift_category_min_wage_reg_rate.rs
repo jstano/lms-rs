@@ -20,6 +20,7 @@
 //!
 //! Ported cases: `ShiftCategoryMinWageRegRateRuleImplTest.groovy` (two cases).
 
+use ids::{JobId, ShiftCategoryId};
 use crate::common::json_ids::ids_for_key;
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::employee_shift::EmployeeShift;
@@ -49,8 +50,8 @@ impl<M: MinWagePort> ShiftCategoryMinWageRegRateRule<M> {
     fn rate(
         &self,
         effective_date: LocalDate,
-        job_id: i32,
-        shift_category_id: Option<i32>,
+        job_id: JobId,
+        shift_category_id: Option<ShiftCategoryId>,
         dataset: &dyn TimeCard,
         rule_item: &RuleItem,
     ) -> f64 {
@@ -66,16 +67,16 @@ impl<M: MinWagePort> ShiftCategoryMinWageRegRateRule<M> {
         let shift_category_ids = ids_for_key(SHIFT_CATEGORIES, &params);
         let in_category = shift_category_id.is_some_and(|id| shift_category_ids.contains(&id));
 
-        if in_category {
-            let property_id = dataset
-                .employee()
-                .map_or(0, |employee| employee.property_id());
-            let min_wage = self
-                .min_wage
-                .min_wage(property_id, Some(job_id), effective_date);
-            hourly_rate.max(min_wage)
-        } else {
-            hourly_rate
+        match dataset.employee() {
+            Some(employee) if in_category => {
+                let min_wage = self.min_wage.min_wage(
+                    employee.property_id(),
+                    Some(job_id),
+                    effective_date,
+                );
+                hourly_rate.max(min_wage)
+            }
+            _ => hourly_rate,
         }
     }
 }
@@ -117,6 +118,7 @@ impl<M: MinWagePort> RegularRateRule for ShiftCategoryMinWageRegRateRule<M> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
@@ -131,23 +133,23 @@ mod tests {
     impl MinWagePort for FixedMinWage {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.0
         }
     }
 
-    fn rule_item(id: i32, params: RuleParams) -> RuleItem {
-        RuleItem::new(id, 1, "Shift category min wage", RuleClass::ScmwRrr, params)
+    fn rule_item(id: RuleItemId, params: RuleParams) -> RuleItem {
+        RuleItem::new(id, RuleSetId::from_u128(1), "Shift category min wage", RuleClass::ScmwRrr, params)
     }
 
     fn job_status(hourly_rate: f64) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
-            1,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(1999, 10, 10),
             LocalDate::of(3000, 10, 10),
             EmployeePayType::Hourly,
@@ -159,12 +161,12 @@ mod tests {
     #[test]
     fn a_rate_below_minimum_wage_is_floored_when_the_category_matches() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(7.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(7.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
-            .with_shift_category_id(Some(4));
-        let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-        let item = rule_item(1, rule_params! { SHIFT_CATEGORIES => "[4]" });
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+            .with_shift_category_id(Some(ShiftCategoryId::from_u128(4)));
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+        let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000004\"]" });
         let rule = ShiftCategoryMinWageRegRateRule::new(FixedMinWage(9.0));
 
         rule.execute_for_shift(&shift, &mut distribution, &dataset, &item);
@@ -175,12 +177,12 @@ mod tests {
     #[test]
     fn a_rate_above_minimum_wage_is_left_alone() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(12.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(12.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
-            .with_shift_category_id(Some(4));
-        let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-        let item = rule_item(1, rule_params! { SHIFT_CATEGORIES => "[4]" });
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+            .with_shift_category_id(Some(ShiftCategoryId::from_u128(4)));
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+        let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000004\"]" });
         let rule = ShiftCategoryMinWageRegRateRule::new(FixedMinWage(9.0));
 
         rule.execute_for_shift(&shift, &mut distribution, &dataset, &item);
@@ -191,19 +193,19 @@ mod tests {
     #[test]
     fn the_floor_never_applies_to_an_earning() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(7.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(7.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning = EmployeeEarning::new(
-            1,
-            100,
-            1,
-            5,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
+            EarningTypeId::from_u128(5),
             earning_date,
             4.0,
             0.0,
             crate::common::enums::earning_source::EarningSource::Rule,
         );
-        let item = rule_item(1, rule_params! { SHIFT_CATEGORIES => "[4]" });
+        let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000004\"]" });
         let rule = ShiftCategoryMinWageRegRateRule::new(FixedMinWage(9.0));
 
         rule.execute_for_earning(&mut earning, &dataset, &item);
@@ -222,7 +224,7 @@ mod tests {
 
         struct NoLaborStructures;
         impl LaborStructurePort for NoLaborStructures {
-            fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+            fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
                 None
             }
         }
@@ -236,13 +238,13 @@ mod tests {
             let shift_date = LocalDate::of(2016, 6, 1);
 
             for (base_rate, min_wage, expected_rate) in [(8.5, 7.25, 8.5), (6.5, 7.25, 7.25)] {
-                let employee = Employee::new(100, 1, "", vec![job_status(base_rate)]);
+                let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(base_rate)]);
                 let dataset = TimeCardData::new().with_employee(employee);
                 let shift =
-                    EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
-                        .with_shift_category_id(Some(1));
-                let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-                let item = rule_item(1, rule_params! { SHIFT_CATEGORIES => "[1]" });
+                    EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
+                        .with_shift_category_id(Some(ShiftCategoryId::from_u128(1)));
+                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+                let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000001\"]" });
                 let rule = ShiftCategoryMinWageRegRateRule::new(FixedMinWage(min_wage));
 
                 rule.execute_for_shift(&shift, &mut distribution, &dataset, &item);

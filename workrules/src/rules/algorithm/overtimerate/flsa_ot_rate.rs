@@ -23,6 +23,7 @@
 //!
 //! Ported cases: `FLSAOTRateRuleImplTest.groovy` (two `where:` tables).
 
+use ids::JobId;
 use crate::common::enums::pay_period_type::PayPeriodType;
 use crate::common::numbers::round_currency;
 use crate::entity::employee_earning::EmployeeEarning;
@@ -61,7 +62,7 @@ impl<P: PropertyPort, M: MinWagePort> FLSAOTRateRule<P, M> {
         &self,
         reg_rate: f64,
         date: LocalDate,
-        job_id: i32,
+        job_id: JobId,
         dataset: &dyn TimeCard,
         params: &RuleParams,
     ) -> f64 {
@@ -155,6 +156,7 @@ impl<P: PropertyPort, M: MinWagePort> OvertimeRateRule for FLSAOTRateRule<P, M> 
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::schedule_mode::ScheduleMode;
@@ -173,23 +175,23 @@ mod tests {
         min_wage: f64,
     }
     impl PropertyPort for FixedEnv {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             self.period_end_date
         }
     }
     impl MinWagePort for FixedEnv {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.min_wage
         }
     }
 
-    fn rule_item(id: i32, params: RuleParams) -> RuleItem {
-        RuleItem::new(id, 1, "FLSA OT rate", RuleClass::FlsaOrr, params)
+    fn rule_item(id: RuleItemId, params: RuleParams) -> RuleItem {
+        RuleItem::new(id, RuleSetId::from_u128(1), "FLSA OT rate", RuleClass::FlsaOrr, params)
     }
 
     fn flsa_data(end_date: LocalDate, regular_rate: f64) -> FlsaData {
@@ -218,7 +220,7 @@ mod tests {
         let week_end = WeeklyDateRange::with_end_date(today)
             .range_containing_date(today)
             .end_date();
-        let employee = Employee::new(100, 1, "Alex Kim", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
 
         let mut weekly = HashMap::new();
         weekly.insert(week_end, flsa_data(week_end, weekly_rate));
@@ -258,11 +260,11 @@ mod tests {
                     PayPeriodType::Weekly
                 };
                 let data = dataset(today, 10.0, 15.0, pay_period, pay_period_type);
-                let shift = EmployeeShift::new(1, 100, 1, today, ShiftType::Actual, Vec::new())
+                let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new())
                     .with_reg_rate(8.0);
-                let mut distribution = HoursDistribution::new(1, today, None, 0.0, 0.0);
+                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
                 let item = rule_item(
-                    1,
+                    RuleItemId::from_u128(1),
                     rule_params! {
                         ADJUST_RATE_FOR_SHORTFALL => handle_shortfall.to_string(),
                         USE_PAY_PERIOD => calc_over_pay_period.to_string()
@@ -297,10 +299,10 @@ mod tests {
             let pay_period = DateRange::new(LocalDate::of(2016, 6, 1), LocalDate::of(2016, 6, 30));
             let data = dataset(today, 10.0, 15.0, pay_period, PayPeriodType::Weekly);
             let mut earning =
-                EmployeeEarning::new(1, 100, 1, 22, today, 5.0, 5.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(22), today, 5.0, 5.0, EarningSource::Rule);
             let item = rule_item(
-                1,
-                rule_params! { crate::rules::algorithm::overtimerate::config::PREMIUM_TYPES => "[22]" },
+                RuleItemId::from_u128(1),
+                rule_params! { crate::rules::algorithm::overtimerate::config::PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000016\"]" },
             );
             let rule = FLSAOTRateRule::new(
                 FixedEnv {

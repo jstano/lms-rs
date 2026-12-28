@@ -20,6 +20,7 @@
 //! filled (`LabelRuleConfig`'s default is 1), so a missing one ranks 1 instead of
 //! failing (divergence 118). A given priority ranks identically.
 
+use ids::JobId;
 use crate::common::enums::label_source::LabelSource;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::rule_set::RuleSet;
@@ -57,7 +58,7 @@ impl<'r, L: EmployeeScheduleLabelPort> ScheduleLabelRunner<'r, L> {
     pub fn run_rules<'a>(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         let Some(employee_id) = time_card.employee().map(|e| e.id()) else {
             return;
@@ -109,6 +110,7 @@ fn config_for(rule_class: RuleClass) -> &'static dyn RuleConfig {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::employee_status_type::EmployeeStatusType;
@@ -130,7 +132,7 @@ mod tests {
     /// Records `(rule item id, date)` for every execution.
     #[derive(Default)]
     struct Recorder {
-        calls: RefCell<Vec<(RuleClass, i32, LocalDate)>>,
+        calls: RefCell<Vec<(RuleClass, RuleItemId, LocalDate)>>,
     }
     impl ScheduleLabelRule for Recorder {
         fn execute(&self, _tc: &mut dyn TimeCard, item: &RuleItem, date: LocalDate) {
@@ -157,7 +159,7 @@ mod tests {
         )]
     }
     fn home_job(start: LocalDate, end: LocalDate) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(1, 1, 1, start, end, EmployeePayType::Hourly, 0.0, true)
+        EmployeeJobStatus::new(EmployeeJobStatusId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), start, end, EmployeePayType::Hourly, 0.0, true)
     }
 
     // ---- java_parity_tests: ScheduleLabelRunnerTest.groovy ----
@@ -168,14 +170,14 @@ mod tests {
         let labels = SavedLabels::default();
         let range = DateRange::new(today(), today().plus_days(6));
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(1, 1, "Pat", Vec::new()).with_statuses(active()))
+            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(active()))
             .with_date_range(range)
             .with_schedule_labels(vec![
-                EmployeeScheduleLabel::new(1, today(), "R", LabelSource::Rule),
-                EmployeeScheduleLabel::new(1, today(), "M", LabelSource::Manual),
+                EmployeeScheduleLabel::new(EmployeeId::from_u128(1), today(), "R", LabelSource::Rule),
+                EmployeeScheduleLabel::new(EmployeeId::from_u128(1), today(), "M", LabelSource::Manual),
             ]);
         ScheduleLabelRunner::new(&registry, labels.clone()).run_rules(&mut c, |_, _| None);
-        assert_eq!(*labels.removed.borrow(), vec![(1, range)]);
+        assert_eq!(*labels.removed.borrow(), vec![(EmployeeId::from_u128(1), range)]);
         // Rule-made labels leave the card; others stay.
         assert_eq!(c.schedule_labels().len(), 1);
         assert_eq!(c.schedule_labels()[0].source(), LabelSource::Manual);
@@ -185,22 +187,22 @@ mod tests {
     fn label_rules_are_not_run_if_the_employee_is_not_active_on_date() {
         let registry = Registry(Recorder::default());
         let set = RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "s",
             RuleType::ScheduleLabel,
             0,
             vec![RuleItem::new(
-                1,
-                1,
+                RuleItemId::from_u128(1),
+                RuleSetId::from_u128(1),
                 "a",
                 RuleClass::NoLabelLb,
                 Default::default(),
             )],
         );
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![home_job(today().minus_weeks(1), today().minus_days(1))],
         );
@@ -221,23 +223,23 @@ mod tests {
         let registry = Registry(Recorder::default());
         // Listed in the "wrong" order to show the priority sort.
         let low = RuleItem::new(
-            2,
-            1,
+            RuleItemId::from_u128(2),
+            RuleSetId::from_u128(1),
             "b",
             RuleClass::NoLabelLb,
             rule_params! { PRIORITY => "2" },
         );
         let high = RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "a",
             RuleClass::UnavailLb,
             rule_params! { PRIORITY => "1" },
         );
-        let set = RuleSet::new(1, 1, "s", RuleType::ScheduleLabel, 0, vec![low, high]);
+        let set = RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(1), "s", RuleType::ScheduleLabel, 0, vec![low, high]);
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![home_job(today().minus_days(10), today().plus_years(1))],
         )
@@ -246,12 +248,12 @@ mod tests {
             .with_employee(employee)
             .with_date_range(DateRange::new(today(), today()));
         ScheduleLabelRunner::new(&registry, SavedLabels::default())
-            .run_rules(&mut c, |job, _| (job == 1).then_some(&set));
+            .run_rules(&mut c, |job, _| (job == JobId::from_u128(1)).then_some(&set));
         assert_eq!(
             *registry.0.calls.borrow(),
             vec![
-                (RuleClass::UnavailLb, 1, today()),
-                (RuleClass::NoLabelLb, 2, today())
+                (RuleClass::UnavailLb, RuleItemId::from_u128(1), today()),
+                (RuleClass::NoLabelLb, RuleItemId::from_u128(2), today())
             ]
         );
     }
@@ -261,18 +263,18 @@ mod tests {
     #[test]
     fn a_rule_item_without_a_priority_ranks_one_instead_of_throwing() {
         let registry = Registry(Recorder::default());
-        let unset = RuleItem::new(1, 1, "a", RuleClass::UnavailLb, Default::default());
+        let unset = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "a", RuleClass::UnavailLb, Default::default());
         let two = RuleItem::new(
-            2,
-            1,
+            RuleItemId::from_u128(2),
+            RuleSetId::from_u128(1),
             "b",
             RuleClass::NoLabelLb,
             rule_params! { PRIORITY => "2" },
         );
-        let set = RuleSet::new(1, 1, "s", RuleType::ScheduleLabel, 0, vec![two, unset]);
+        let set = RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(1), "s", RuleType::ScheduleLabel, 0, vec![two, unset]);
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![home_job(today().minus_days(10), today().plus_years(1))],
         )
@@ -282,7 +284,7 @@ mod tests {
             .with_date_range(DateRange::new(today(), today()));
         ScheduleLabelRunner::new(&registry, SavedLabels::default())
             .run_rules(&mut c, |_, _| Some(&set));
-        let ids: Vec<i32> = registry.0.calls.borrow().iter().map(|c| c.1).collect();
-        assert_eq!(ids, vec![1, 2]);
+        let ids: Vec<RuleItemId> = registry.0.calls.borrow().iter().map(|c| c.1).collect();
+        assert_eq!(ids, vec![RuleItemId::from_u128(1), RuleItemId::from_u128(2)]);
     }
 }

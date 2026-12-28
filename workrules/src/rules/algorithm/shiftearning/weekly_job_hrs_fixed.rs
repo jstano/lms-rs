@@ -88,7 +88,10 @@ impl<E: EmployeeEarningPort, P: PropertyPort> ShiftEarningRule for WeeklyJobHrsF
         }
 
         if total >= min && total <= max {
-            let mut earning = new_shift_earning(shift, params.int_at(EARNING), rule_item, false);
+            let Some(earning_type_id) = params.id_at(EARNING) else {
+                return;
+            };
+            let mut earning = new_shift_earning(shift, earning_type_id, rule_item, false);
             earning.set_earning_date_and_pay_date(end);
             earning.set_dollars(params.double_at(DOLLARS_PROP));
             earning.set_rate(0.0);
@@ -103,6 +106,7 @@ impl<E: EmployeeEarningPort, P: PropertyPort> ShiftEarningRule for WeeklyJobHrsF
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
@@ -115,7 +119,7 @@ mod tests {
 
     struct WeekEnds(LocalDate);
     impl PropertyPort for WeekEnds {
-        fn period_end_date(&self, _p: i32) -> LocalDate {
+        fn period_end_date(&self, _p: PropertyId) -> LocalDate {
             self.0
         }
     }
@@ -124,10 +128,10 @@ mod tests {
     fn sunday() -> LocalDate {
         LocalDate::of(2014, 5, 11)
     }
-    fn shift(id: i32, day: i32, job: i32, hours: f64) -> EmployeeShift {
+    fn shift(id: EmployeeShiftId, day: i32, job: JobId, hours: f64) -> EmployeeShift {
         EmployeeShift::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             job,
             LocalDate::of(2014, 5, day),
             ShiftType::Actual,
@@ -137,16 +141,16 @@ mod tests {
     }
     fn item() -> RuleItem {
         RuleItem::new(
-            2,
-            1,
+            RuleItemId::from_u128(2),
+            RuleSetId::from_u128(1),
             "WJHF",
             RuleClass::WklyJobHrsFixedDif,
-            rule_params! { DOLLARS_PROP => "30", EARNING => "3", MIN_HRS_PROP => "20", MAX_HRS_PROP => "40", ACTUAL_PUNCH_PROP => "false" },
+            rule_params! { DOLLARS_PROP => "30", EARNING => "00000000-0000-0000-0000-000000000003", MIN_HRS_PROP => "20", MAX_HRS_PROP => "40", ACTUAL_PUNCH_PROP => "false" },
         )
     }
     fn card(shifts: Vec<EmployeeShift>) -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(1, 1, "Pat", Vec::new()))
+            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(shifts)
     }
     fn run(s: &EmployeeShift, c: &mut TimeCardData) -> SavedEarnings {
@@ -157,7 +161,7 @@ mod tests {
 
     #[test]
     fn a_job_in_the_band_earns_on_the_week_end_attached_to_no_shift() {
-        let s = shift(1, 6, 9, 25.0);
+        let s = shift(EmployeeShiftId::from_u128(1), 6, JobId::from_u128(9), 25.0);
         let mut c = card(vec![s.clone()]);
         let saved = run(&s, &mut c);
         let e = &c.earnings()[0];
@@ -165,15 +169,15 @@ mod tests {
         assert_eq!(e.pay_date(), Some(sunday()));
         assert_eq!(
             (e.dollars(), e.rate(), e.job_id(), e.shift_id()),
-            (30.0, 0.0, 9, None)
+            (30.0, 0.0, JobId::from_u128(9), None)
         );
         assert_eq!(saved.0.borrow().len(), 1);
     }
 
     #[test]
     fn only_the_shifts_own_job_counts() {
-        let s = shift(1, 6, 9, 10.0);
-        let other_job = shift(2, 7, 8, 30.0);
+        let s = shift(EmployeeShiftId::from_u128(1), 6, JobId::from_u128(9), 10.0);
+        let other_job = shift(EmployeeShiftId::from_u128(2), 7, JobId::from_u128(8), 30.0);
         let mut c = card(vec![s.clone(), other_job]);
         run(&s, &mut c);
         assert!(
@@ -184,8 +188,8 @@ mod tests {
 
     #[test]
     fn it_pays_once_per_job_per_week() {
-        let a = shift(1, 5, 9, 12.0);
-        let b = shift(2, 6, 9, 12.0);
+        let a = shift(EmployeeShiftId::from_u128(1), 5, JobId::from_u128(9), 12.0);
+        let b = shift(EmployeeShiftId::from_u128(2), 6, JobId::from_u128(9), 12.0);
         let mut c = card(vec![a.clone(), b.clone()]);
         run(&a, &mut c);
         run(&b, &mut c);
@@ -194,8 +198,8 @@ mod tests {
 
     #[test]
     fn different_jobs_each_earn_once() {
-        let a = shift(1, 5, 9, 25.0);
-        let b = shift(2, 6, 8, 25.0);
+        let a = shift(EmployeeShiftId::from_u128(1), 5, JobId::from_u128(9), 25.0);
+        let b = shift(EmployeeShiftId::from_u128(2), 6, JobId::from_u128(8), 25.0);
         let mut c = card(vec![a.clone(), b.clone()]);
         run(&a, &mut c);
         run(&b, &mut c);
@@ -205,17 +209,17 @@ mod tests {
     #[test]
     fn the_band_is_inclusive_and_errors_and_a_closed_week_end_stop_it() {
         for (hours, expected) in [(20.0, 1), (40.0, 1), (19.99, 0), (40.01, 0)] {
-            let s = shift(1, 6, 9, hours);
+            let s = shift(EmployeeShiftId::from_u128(1), 6, JobId::from_u128(9), hours);
             let mut c = card(vec![s.clone()]);
             run(&s, &mut c);
             assert_eq!(c.earnings().len(), expected, "{hours}");
         }
-        let bad = shift(1, 6, 9, 25.0).with_errors(vec![ShiftErrorType::MissingOut]);
+        let bad = shift(EmployeeShiftId::from_u128(1), 6, JobId::from_u128(9), 25.0).with_errors(vec![ShiftErrorType::MissingOut]);
         let mut c = card(vec![bad.clone()]);
         run(&bad, &mut c);
         assert!(c.earnings().is_empty());
 
-        let s = shift(1, 6, 9, 25.0);
+        let s = shift(EmployeeShiftId::from_u128(1), 6, JobId::from_u128(9), 25.0);
         let mut closed =
             card(vec![s.clone()]).with_calculation_start_date(LocalDate::of(2014, 5, 12));
         run(&s, &mut closed);

@@ -36,6 +36,7 @@
 //! Five of the six punch-rounding rules reach the shift this way, so this is
 //! the normal case, not an exception.
 
+use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId, ShiftCategoryId, UserId};
 use crate::common::dates::is_between_exclusive;
 use crate::common::enums::punch_type::PunchType;
 use crate::common::enums::shift_adjust_type::ShiftAdjustType;
@@ -58,10 +59,10 @@ const SECONDS_PER_MINUTE: i32 = 60;
 /// A worked, scheduled or generated shift. `EmployeeShift`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EmployeeShift {
-    id: i32,
-    employee_id: i32,
-    job_id: i32,
-    property_id: i32,
+    id: EmployeeShiftId,
+    employee_id: EmployeeId,
+    job_id: JobId,
+    property_id: Option<PropertyId>,
     shift_date: LocalDate,
     shift_type: ShiftType,
     start_date_time: Option<LocalDateTime>,
@@ -73,7 +74,7 @@ pub struct EmployeeShift {
     reg_hours: f64,
     adj_hours: f64,
     reg_rate: f64,
-    shift_category_id: Option<i32>,
+    shift_category_id: Option<ShiftCategoryId>,
     planned_shift: Option<PlannedShift>,
     /// Stands in for `workedAdjustmentsEmpty()` until the adjustments entity
     /// is ported. `true` matches a shift with no worked adjustments, which is
@@ -100,7 +101,7 @@ pub struct EmployeeShift {
     /// compares two shifts' times.
     overlap: bool,
     /// `getMgrApprovedBy()`: the id of the `WatsonUser` who approved the shift.
-    mgr_approved_by: Option<i32>,
+    mgr_approved_by: Option<UserId>,
     /// `getMgrApprovedDT()`: when, in the approving user's local time.
     mgr_approved_dt: Option<LocalDateTime>,
 }
@@ -108,9 +109,9 @@ pub struct EmployeeShift {
 impl EmployeeShift {
     /// Build a shift from its punches.
     pub fn new(
-        id: i32,
-        employee_id: i32,
-        job_id: i32,
+        id: EmployeeShiftId,
+        employee_id: EmployeeId,
+        job_id: JobId,
         shift_date: LocalDate,
         shift_type: ShiftType,
         punches: Vec<EmployeeShiftPunch>,
@@ -119,7 +120,7 @@ impl EmployeeShift {
             id,
             employee_id,
             job_id,
-            property_id: 0,
+            property_id: None,
             shift_date,
             shift_type,
             start_date_time: None,
@@ -164,14 +165,14 @@ impl EmployeeShift {
 
     /// Set the manager approval, as loading from the database would.
     #[must_use]
-    pub fn with_mgr_approval(mut self, by: i32, at: LocalDateTime) -> Self {
+    pub fn with_mgr_approval(mut self, by: UserId, at: LocalDateTime) -> Self {
         self.mgr_approved_by = Some(by);
         self.mgr_approved_dt = Some(at);
         self
     }
 
     /// `getMgrApprovedBy()`: the approving user's id, if approved.
-    pub fn mgr_approved_by(&self) -> Option<i32> {
+    pub fn mgr_approved_by(&self) -> Option<UserId> {
         self.mgr_approved_by
     }
 
@@ -182,7 +183,7 @@ impl EmployeeShift {
 
     /// `setMgrApprovedBy` and `setMgrApprovedDT` together, which is how every
     /// caller uses them.
-    pub fn approve(&mut self, by: i32, at: LocalDateTime) {
+    pub fn approve(&mut self, by: UserId, at: LocalDateTime) {
         self.mgr_approved_by = Some(by);
         self.mgr_approved_dt = Some(at);
     }
@@ -242,7 +243,7 @@ impl EmployeeShift {
 
     /// Set the job. `setJob()`.
     #[must_use]
-    pub fn with_job_id(mut self, job_id: i32) -> Self {
+    pub fn with_job_id(mut self, job_id: JobId) -> Self {
         self.job_id = job_id;
         self
     }
@@ -277,7 +278,7 @@ impl EmployeeShift {
 
     /// Tag the shift with a shift category. `setShiftCategory()`.
     #[must_use]
-    pub fn with_shift_category_id(mut self, shift_category_id: Option<i32>) -> Self {
+    pub fn with_shift_category_id(mut self, shift_category_id: Option<ShiftCategoryId>) -> Self {
         self.shift_category_id = shift_category_id;
         self
     }
@@ -290,17 +291,17 @@ impl EmployeeShift {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> EmployeeShiftId {
         self.id
     }
 
     /// `getEmployee().getID()`.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
@@ -310,14 +311,14 @@ impl EmployeeShift {
     /// `shift.getJob().getProperty()`, which is the chain
     /// `PropertyDataRoundingRuleImpl` walks. Both land on the same site, so the
     /// shift carries the id and neither navigation needs the job entity.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> Option<PropertyId> {
         self.property_id
     }
 
     /// Set the property. Defaults to 0, which no real site uses.
     #[must_use]
-    pub fn with_property_id(mut self, property_id: i32) -> Self {
-        self.property_id = property_id;
+    pub fn with_property_id(mut self, property_id: PropertyId) -> Self {
+        self.property_id = Some(property_id);
         self
     }
 
@@ -432,7 +433,7 @@ impl EmployeeShift {
     }
 
     /// The configured tag this shift carries, if any. `getShiftCategory().getID()`.
-    pub fn shift_category_id(&self) -> Option<i32> {
+    pub fn shift_category_id(&self) -> Option<ShiftCategoryId> {
         self.shift_category_id
     }
 
@@ -607,7 +608,7 @@ impl EmployeeShift {
     }
 
     /// Set the shift's id. `setID()`; 0 means "not yet persisted".
-    pub fn set_id(&mut self, id: i32) {
+    pub fn set_id(&mut self, id: EmployeeShiftId) {
         self.id = id;
     }
 
@@ -619,7 +620,7 @@ impl EmployeeShift {
     /// `setShiftCategory()`. Java also mirrors the category onto the planned
     /// shift; this crate's [`PlannedShift`] carries no category, so there is
     /// nothing to mirror.
-    pub fn set_shift_category_id(&mut self, shift_category_id: Option<i32>) {
+    pub fn set_shift_category_id(&mut self, shift_category_id: Option<ShiftCategoryId>) {
         self.shift_category_id = shift_category_id;
     }
 
@@ -1293,6 +1294,7 @@ impl PunchCursor<'_> {
 
 #[cfg(test)]
 mod tests {
+    use ids::EmployeeShiftPunchId;
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use rstest::rstest;
@@ -1301,15 +1303,15 @@ mod tests {
         LocalDateTime::of(2010, 1, 2, hour, minute, 0)
     }
 
-    fn punch(id: i32, punch_type: PunchType, hour: i32, minute: i32) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, punch_type: PunchType, hour: i32, minute: i32) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, punch_type, PunchSource::Clock, at(hour, minute))
     }
 
     fn shift(punches: Vec<EmployeeShiftPunch>) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             punches,
@@ -1319,8 +1321,8 @@ mod tests {
     /// A clean eight-hour shift with no break.
     fn worked_shift() -> EmployeeShift {
         shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, 16, 0),
         ])
     }
 
@@ -1328,9 +1330,9 @@ mod tests {
     fn a_shift_carries_its_identity_and_punches() {
         let shift = worked_shift();
 
-        assert_eq!(shift.id(), 1);
-        assert_eq!(shift.employee_id(), 100);
-        assert_eq!(shift.job_id(), 200);
+        assert_eq!(shift.id(), EmployeeShiftId::from_u128(1));
+        assert_eq!(shift.employee_id(), EmployeeId::from_u128(100));
+        assert_eq!(shift.job_id(), JobId::from_u128(200));
         assert_eq!(shift.shift_date(), LocalDate::of(2010, 1, 2));
         assert_eq!(shift.shift_type(), ShiftType::Actual);
         assert_eq!(shift.punch_count(), 2);
@@ -1359,10 +1361,10 @@ mod tests {
     #[test]
     fn rounding_a_break_punch_moves_neither_end() {
         let mut shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Break, 12, 0),
-            punch(3, PunchType::Back, 12, 30),
-            punch(4, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 12, 0),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 12, 30),
+            punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, 16, 0),
         ]);
 
         shift.punch_cursor(1).set_rounded_time(Some(at(12, 15)));
@@ -1398,10 +1400,10 @@ mod tests {
     #[test]
     fn worked_hours_subtract_the_break() {
         let mut shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Break, 12, 0),
-            punch(3, PunchType::Back, 12, 30),
-            punch(4, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 12, 0),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 12, 30),
+            punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, 16, 0),
         ]);
 
         shift.calc_worked_hours();
@@ -1412,10 +1414,10 @@ mod tests {
     #[test]
     fn breaks_are_the_shift_s_punches_paired_positionally() {
         let shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Break, 12, 0),
-            punch(3, PunchType::Back, 12, 30),
-            punch(4, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 12, 0),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 12, 30),
+            punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, 16, 0),
         ]);
 
         let breaks = shift.breaks();
@@ -1428,9 +1430,9 @@ mod tests {
     #[test]
     fn a_shift_with_three_punches_or_fewer_has_no_breaks() {
         let shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Break, 12, 0),
-            punch(3, PunchType::Back, 12, 30),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 12, 0),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 12, 30),
         ]);
 
         assert!(shift.breaks().is_empty());
@@ -1456,9 +1458,9 @@ mod tests {
         // roundRawHours keeps 4 places, roundHours 2. A 20-second shift shows
         // the difference: 0.005555... hours.
         let mut shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
             EmployeeShiftPunch::new(
-                2,
+                EmployeeShiftPunchId::from_u128(2),
                 PunchType::Out,
                 PunchSource::Clock,
                 LocalDateTime::of(2010, 1, 2, 8, 0, 20),
@@ -1476,7 +1478,7 @@ mod tests {
     #[test]
     fn a_shift_with_errors_has_no_worked_hours() {
         // An actual shift missing its out punch.
-        let mut shift = shift(vec![punch(1, PunchType::In, 8, 0)]);
+        let mut shift = shift(vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0)]);
 
         shift.calc_worked_hours();
 
@@ -1489,12 +1491,12 @@ mod tests {
     fn a_scheduled_shift_with_errors_still_computes_hours() {
         // calcWorkedHours short-circuits on shiftType != ACTUAL.
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Schedule,
-            vec![punch(1, PunchType::In, 8, 0)],
+            vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0)],
         );
 
         shift.calc_worked_hours();
@@ -1519,9 +1521,9 @@ mod tests {
         #[case] expected: ShiftErrorType,
     ) {
         let mut shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, punch_type, 12, 0),
-            punch(3, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), punch_type, 12, 0),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::Out, 16, 0),
         ]);
 
         shift.punch_cursor(1).set_rounded_time(None);
@@ -1537,8 +1539,8 @@ mod tests {
     #[test]
     fn an_in_and_out_at_the_same_time_is_an_error() {
         let shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Out, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, 8, 0),
         ]);
 
         assert!(shift.derived_errors().contains(&ShiftErrorType::InOutSame));
@@ -1547,9 +1549,9 @@ mod tests {
     #[test]
     fn a_break_with_no_matching_back_is_unbalanced() {
         let shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Break, 12, 0),
-            punch(3, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 12, 0),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::Out, 16, 0),
         ]);
 
         assert!(
@@ -1562,10 +1564,10 @@ mod tests {
     #[test]
     fn a_matched_break_and_back_are_balanced() {
         let shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Break, 12, 0),
-            punch(3, PunchType::Back, 12, 30),
-            punch(4, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 12, 0),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 12, 30),
+            punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, 16, 0),
         ]);
 
         assert!(
@@ -1580,8 +1582,8 @@ mod tests {
         // The WorkedHoursRoundingRuleImpl shape: reset every punch to its
         // adjusted time, then read hours that those writes recomputed.
         let mut shift = shift(vec![
-            punch(1, PunchType::In, 8, 0),
-            punch(2, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, 16, 0),
         ]);
         shift.punch_cursor(0).set_rounded_time(Some(at(9, 0)));
         shift.punch_cursor(1).set_rounded_time(Some(at(17, 0)));
@@ -1609,7 +1611,7 @@ mod tests {
         let mut shift = worked_shift();
         let cursor = shift.punch_cursor(0);
 
-        assert_eq!(cursor.shift().job_id(), 200);
+        assert_eq!(cursor.shift().job_id(), JobId::from_u128(200));
         assert_eq!(cursor.index(), 0);
         assert_eq!(cursor.punch_type(), PunchType::In);
         assert_eq!(cursor.adj_time(), Some(at(8, 0)));
@@ -1625,10 +1627,10 @@ mod tests {
     #[test]
     fn punches_sort_by_rounded_time() {
         let shift = shift(vec![
-            punch(1, PunchType::Out, 16, 0),
-            punch(2, PunchType::In, 8, 0),
-            punch(3, PunchType::Back, 12, 30),
-            punch(4, PunchType::Break, 12, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::In, 8, 0),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 12, 30),
+            punch(EmployeeShiftPunchId::from_u128(4), PunchType::Break, 12, 0),
         ]);
 
         let ids: Vec<_> = shift
@@ -1637,15 +1639,15 @@ mod tests {
             .map(|index| shift.punch(*index).id())
             .collect();
 
-        assert_eq!(ids, vec![2, 4, 3, 1]);
+        assert_eq!(ids, vec![EmployeeShiftPunchId::from_u128(2), EmployeeShiftPunchId::from_u128(4), EmployeeShiftPunchId::from_u128(3), EmployeeShiftPunchId::from_u128(1)]);
     }
 
     #[test]
     fn an_out_of_order_in_punch_is_an_invalid_time() {
         // The in punch is not first once the punches are sorted by time.
         let shift = shift(vec![
-            punch(1, PunchType::In, 18, 0),
-            punch(2, PunchType::Out, 16, 0),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 18, 0),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, 16, 0),
         ]);
 
         assert!(

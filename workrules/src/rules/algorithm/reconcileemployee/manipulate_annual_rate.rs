@@ -73,6 +73,7 @@ impl ReconcileEmployeeRule for ManipulateAnnualRateRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, JobId, PropertyId, SalaryDistId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -81,11 +82,11 @@ mod tests {
     fn today() -> LocalDate {
         LocalDate::of(2024, 6, 15)
     }
-    fn dist(id: i32, per_day: f64) -> SalaryDist {
+    fn dist(id: SalaryDistId, per_day: f64) -> SalaryDist {
         SalaryDist::new(id, [0.0, per_day, per_day, per_day, per_day, per_day, 0.0])
     }
     fn status(
-        id: i32,
+        job: JobId,
         start: i64,
         end: i64,
         home: bool,
@@ -94,9 +95,9 @@ mod tests {
         pay_type: EmployeePayType,
     ) -> EmployeeJobStatus {
         let mut s = EmployeeJobStatus::new(
-            id,
-            1,
-            id,
+            EmployeeJobStatusId::new(),
+            EmployeeId::from_u128(1),
+            job,
             today().plus_days(start),
             today().plus_days(end),
             pay_type,
@@ -108,7 +109,7 @@ mod tests {
         s
     }
     fn run(statuses: Vec<EmployeeJobStatus>) -> Vec<f64> {
-        let mut employee = Employee::new(1, 1, "Pat", statuses);
+        let mut employee = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", statuses);
         ManipulateAnnualRateRule.execute(&mut employee, &RuleParams::new(), today());
         employee
             .employee_job_statuses()
@@ -123,11 +124,11 @@ mod tests {
     #[test]
     fn annual_rate_of_home_job_is_distributed_across_all_secondary_jobs_by_salary_distribution() {
         let rates = run(vec![
-            status(1, -10, 2080, true, 100000.0, Some(dist(1, 4.0)), Exempt),
-            status(2, -20, -1, false, 0.0, Some(dist(2, 3.0)), Exempt),
-            status(3, -10, 2080, false, 0.0, Some(dist(2, 3.0)), Exempt),
-            status(4, -10, 2080, false, 0.0, Some(dist(3, 1.0)), Exempt),
-            status(5, -10, 2080, false, 0.0, None, Exempt),
+            status(JobId::from_u128(1), -10, 2080, true, 100000.0, Some(dist(SalaryDistId::from_u128(1), 4.0)), Exempt),
+            status(JobId::from_u128(2), -20, -1, false, 0.0, Some(dist(SalaryDistId::from_u128(2), 3.0)), Exempt),
+            status(JobId::from_u128(3), -10, 2080, false, 0.0, Some(dist(SalaryDistId::from_u128(2), 3.0)), Exempt),
+            status(JobId::from_u128(4), -10, 2080, false, 0.0, Some(dist(SalaryDistId::from_u128(3), 1.0)), Exempt),
+            status(JobId::from_u128(5), -10, 2080, false, 0.0, None, Exempt),
         ]);
         assert_eq!(rates, vec![50000.0, 0.0, 37500.0, 12500.0, 0.0]);
     }
@@ -135,11 +136,11 @@ mod tests {
     #[test]
     fn annual_rate_is_not_distributed_if_the_secondary_jobs_are_invalid() {
         let rates = run(vec![
-            status(1, -10, 2080, true, 100000.0, Some(dist(1, 4.0)), Exempt),
-            status(2, -20, -1, false, 0.0, Some(dist(2, 3.0)), Exempt),
-            status(3, -10, 2080, false, 0.0, None, Exempt),
-            status(4, -10, 2080, false, 0.0, Some(dist(3, 1.0)), Hourly),
-            status(5, -10, 2080, false, 0.0, None, Exempt),
+            status(JobId::from_u128(1), -10, 2080, true, 100000.0, Some(dist(SalaryDistId::from_u128(1), 4.0)), Exempt),
+            status(JobId::from_u128(2), -20, -1, false, 0.0, Some(dist(SalaryDistId::from_u128(2), 3.0)), Exempt),
+            status(JobId::from_u128(3), -10, 2080, false, 0.0, None, Exempt),
+            status(JobId::from_u128(4), -10, 2080, false, 0.0, Some(dist(SalaryDistId::from_u128(3), 1.0)), Hourly),
+            status(JobId::from_u128(5), -10, 2080, false, 0.0, None, Exempt),
         ]);
         assert_eq!(rates, vec![100000.0, 0.0, 0.0, 0.0, 0.0]);
     }
@@ -147,12 +148,12 @@ mod tests {
     #[test]
     fn annual_rate_of_home_job_does_not_change_with_no_secondary_jobs() {
         let rates = run(vec![status(
-            1,
+            JobId::from_u128(1),
             -10,
             2080,
             true,
             100000.0,
-            Some(dist(1, 8.0)),
+            Some(dist(SalaryDistId::from_u128(1), 8.0)),
             Exempt,
         )]);
         assert_eq!(rates, vec![100000.0]);
@@ -161,12 +162,12 @@ mod tests {
     #[test]
     fn only_current_job_statuses_are_distributed_not_future_ones() {
         let rates = run(vec![
-            status(1, -10, 20, true, 100000.0, Some(dist(1, 4.0)), Exempt),
-            status(2, -10, 20, false, 0.0, Some(dist(2, 3.0)), Exempt),
-            status(3, -10, 20, false, 0.0, Some(dist(3, 1.0)), Exempt),
-            status(4, 21, 2080, true, 150000.0, Some(dist(1, 4.0)), Exempt),
-            status(5, 21, 2080, false, 0.0, Some(dist(2, 3.0)), Exempt),
-            status(6, 21, 2080, false, 0.0, Some(dist(3, 1.0)), Exempt),
+            status(JobId::from_u128(1), -10, 20, true, 100000.0, Some(dist(SalaryDistId::from_u128(1), 4.0)), Exempt),
+            status(JobId::from_u128(2), -10, 20, false, 0.0, Some(dist(SalaryDistId::from_u128(2), 3.0)), Exempt),
+            status(JobId::from_u128(3), -10, 20, false, 0.0, Some(dist(SalaryDistId::from_u128(3), 1.0)), Exempt),
+            status(JobId::from_u128(4), 21, 2080, true, 150000.0, Some(dist(SalaryDistId::from_u128(1), 4.0)), Exempt),
+            status(JobId::from_u128(5), 21, 2080, false, 0.0, Some(dist(SalaryDistId::from_u128(2), 3.0)), Exempt),
+            status(JobId::from_u128(6), 21, 2080, false, 0.0, Some(dist(SalaryDistId::from_u128(3), 1.0)), Exempt),
         ]);
         assert_eq!(rates, vec![50000.0, 37500.0, 12500.0, 150000.0, 0.0, 0.0]);
     }
@@ -176,16 +177,16 @@ mod tests {
     #[test]
     fn rewritten_statuses_become_annual_based_with_a_derived_hourly_rate() {
         let mut employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![status(
-                1,
+                JobId::from_u128(1),
                 -10,
                 100,
                 true,
                 104000.0,
-                Some(dist(1, 8.0)),
+                Some(dist(SalaryDistId::from_u128(1), 8.0)),
                 Exempt,
             )],
         );
@@ -199,12 +200,12 @@ mod tests {
     #[test]
     fn with_no_current_home_status_nothing_changes() {
         let rates = run(vec![status(
-            1,
+            JobId::from_u128(1),
             -10,
             100,
             false,
             0.0,
-            Some(dist(1, 8.0)),
+            Some(dist(SalaryDistId::from_u128(1), 8.0)),
             Exempt,
         )]);
         assert_eq!(rates, vec![0.0]);

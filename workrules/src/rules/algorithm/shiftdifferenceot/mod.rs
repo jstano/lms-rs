@@ -46,6 +46,7 @@
 
 pub mod config;
 
+use ids::{EarningTypeId, HoursDistributionTypeId, JobId, RuleItemId};
 use crate::common::dates::duration_in_minutes;
 use crate::common::enums::shift_type::ShiftType;
 use crate::common::enums::uom::UOM;
@@ -78,7 +79,7 @@ pub struct OvertimeRateLookup<'a> {
     /// Dispatch for the overtime-rate family.
     pub registry: &'a dyn RuleRegistry<dyn OvertimeRateRule>,
     /// `ruleUtils.getRuleSet(employee, job, date, OVERTIME_RATE)`.
-    pub rule_set_for: &'a dyn Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+    pub rule_set_for: &'a dyn Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     /// The default overtime rule set the runner is given.
     pub default_rule_set: &'a RuleSet,
 }
@@ -102,8 +103,14 @@ impl OvertimeRateLookup<'_> {
         let Some(rule) = self.registry.rule_for(item.rule_class()) else {
             return 0.0;
         };
+        let property_id = shift
+            .property_id()
+            .or_else(|| time_card.employee().map(|employee| employee.property_id()));
+        let Some(property_id) = property_id else {
+            return 0.0;
+        };
         let mut scratch = HoursDistribution::new(
-            shift.property_id(),
+            property_id,
             shift.shift_date(),
             None,
             ot_hours,
@@ -135,15 +142,15 @@ pub struct ShiftDifferenceOTRule<T: EarningTypePort, E: EmployeeEarningPort, M: 
 /// One execution's parameters.
 struct Settings {
     ot_factor: f64,
-    earning_id: i32,
+    earning_id: Option<EarningTypeId>,
     required_gap_minutes: f64,
     convert_hours_to_ot: bool,
     convert_full_second_shift: bool,
     reduce_second_shift_ot: bool,
     exclude_separate_days: bool,
     exclude_same_day: bool,
-    rule_item_id: i32,
-    ot_type_id: Option<i32>,
+    rule_item_id: RuleItemId,
+    ot_type_id: Option<HoursDistributionTypeId>,
 }
 
 impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftDifferenceOTRule<T, E, M> {
@@ -167,7 +174,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftDifference
             .fixed(&ShiftDifferenceOTRuleConfig.default_values());
         let settings = Settings {
             ot_factor: params.double_at(OT_FACTOR_PROP),
-            earning_id: params.int_at(EARNING),
+            earning_id: params.id_at(EARNING),
             required_gap_minutes: params.double_at(HOURS_BETWEEN_SHIFTS_PROP) * 60.0,
             convert_hours_to_ot: params.bool_at(CONVERT_HOURS_TO_OT_PROP),
             convert_full_second_shift: params.bool_at(CONVERT_FULL_SECOND_SHIFT_PROP),
@@ -360,9 +367,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftDifference
         rule_item: &RuleItem,
         rate: f64,
         hours: f64,
-        earning_id: i32,
+        earning_id: Option<EarningTypeId>,
     ) {
-        let Some(earning_type) = self.earning_types.find_by_id(earning_id) else {
+        let Some(earning_type) = earning_id.and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let mut earning = crate::rules::algorithm::shiftearning::new_shift_earning(
@@ -478,7 +485,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftDifference
 }
 
 /// `getHoursDistributionFromShift`: the first distribution of this type.
-fn ot_distribution(shift: &EmployeeShift, type_id: Option<i32>) -> Option<&HoursDistribution> {
+fn ot_distribution(shift: &EmployeeShift, type_id: Option<HoursDistributionTypeId>) -> Option<&HoursDistribution> {
     shift
         .hours_distributions()
         .iter()
@@ -532,6 +539,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee::Employee;
@@ -551,13 +559,13 @@ mod tests {
     }
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(1),
                 today().minus_years(1),
                 today().plus_years(1),
                 EmployeePayType::Hourly,
@@ -567,23 +575,23 @@ mod tests {
         )
     }
     fn item(extra: RuleParams) -> RuleItem {
-        let mut p = rule_params! { OT_FACTOR_PROP => "1.5", EARNING => "1" };
+        let mut p = rule_params! { OT_FACTOR_PROP => "1.5", EARNING => "00000000-0000-0000-0000-000000000001" };
         for (k, v) in extra.iter() {
             p.set(k, v);
         }
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "Shift Difference OT",
             RuleClass::ShiftDifferenceOtSdo,
             p,
         )
     }
-    fn dist(day: i64, type_id: i32, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, today().plus_days(day), Some(type_id), hours, 0.0)
+    fn dist(day: i64, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
+        HoursDistribution::new(PropertyId::from_u128(1), today().plus_days(day), Some(type_id), hours, 0.0)
     }
     fn shift(
-        id: i32,
+        id: EmployeeShiftId,
         day: i64,
         from: i32,
         to: i32,
@@ -591,8 +599,8 @@ mod tests {
     ) -> EmployeeShift {
         let d = today().plus_days(day);
         let at = |h| d.at_time(joda_rs::LocalTime::of(h, 0, 0));
-        EmployeeShift::new(id, 1, 1, d, ShiftType::Actual, Vec::new())
-            .with_property_id(1)
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JobId::from_u128(1), d, ShiftType::Actual, Vec::new())
+            .with_property_id(PropertyId::from_u128(1))
             .with_times(Some(at(from)), Some(at(to)))
             .with_hours_distributions(dists)
     }
@@ -624,14 +632,14 @@ mod tests {
     }
     fn job_ot_set() -> RuleSet {
         RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "ot",
             RuleType::OvertimeRate,
             0,
             vec![RuleItem::new(
-                9,
-                1,
+                RuleItemId::from_u128(9),
+                RuleSetId::from_u128(1),
                 "job ot",
                 RuleClass::JobOrr,
                 Default::default(),
@@ -642,7 +650,7 @@ mod tests {
         let saved = SavedEarnings::default();
         let registry = OtRates(JobOTRateRule::new(FixedMinWage(5.0)));
         let default_set = job_ot_set();
-        let none = |_: i32, _: LocalDate| -> Option<&RuleSet> { None };
+        let none = |_: JobId, _: LocalDate| -> Option<&RuleSet> { None };
         let lookup = OvertimeRateLookup {
             registry: &registry,
             rule_set_for: &none,
@@ -654,8 +662,8 @@ mod tests {
 
     fn single_day() -> Vec<EmployeeShift> {
         vec![
-            shift(1, 0, 12, 22, vec![dist(0, 1, 10.0)]),
-            shift(2, 1, 0, 10, vec![dist(1, 1, 10.0)]),
+            shift(EmployeeShiftId::from_u128(1), 0, 12, 22, vec![dist(0, HoursDistributionType::REGULAR_ID, 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), 1, 0, 10, vec![dist(1, HoursDistributionType::REGULAR_ID, 10.0)]),
         ]
     }
 
@@ -671,7 +679,7 @@ mod tests {
         let e = &c.earnings()[0];
         assert_eq!(
             (e.shift_id(), e.rule_item_id(), e.hours()),
-            (Some(2), Some(1), 8.0)
+            (Some(EmployeeShiftId::from_u128(2)), Some(RuleItemId::from_u128(1)), 8.0)
         );
         // The distributions are untouched.
         let second = c.shifts()[1].hours_distributions();
@@ -679,18 +687,18 @@ mod tests {
         assert!(
             second
                 .iter()
-                .any(|d| d.hours_distribution_type_id() == Some(1) && d.hours() == 10.0)
+                .any(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID) && d.hours() == 10.0)
         );
     }
 
     #[test]
     fn should_include_hours_distributions_towards_ot_if_the_gap_is_not_short() {
         let split = vec![
-            shift(1, -1, 19, 5, vec![dist(-1, 1, 5.0), dist(0, 1, 5.0)]).with_times(
+            shift(EmployeeShiftId::from_u128(1), -1, 19, 5, vec![dist(-1, HoursDistributionType::REGULAR_ID, 5.0), dist(0, HoursDistributionType::REGULAR_ID, 5.0)]).with_times(
                 Some(LocalDateTime::of(2014, 5, 5, 19, 0, 0)),
                 Some(LocalDateTime::of(2014, 5, 6, 5, 0, 0)),
             ),
-            shift(2, 1, 0, 10, vec![dist(1, 1, 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), 1, 0, 10, vec![dist(1, HoursDistributionType::REGULAR_ID, 10.0)]),
         ];
         let mut c = card(split);
         run(&mut c, RuleParams::new());
@@ -703,14 +711,14 @@ mod tests {
     #[test]
     fn should_still_award_earning_if_hours_are_already_paid_at_premium() {
         let shifts = vec![
-            shift(1, 0, 12, 22, vec![dist(0, 1, 10.0)]),
-            shift(2, 1, 0, 10, vec![dist(1, 2, 10.0)]),
+            shift(EmployeeShiftId::from_u128(1), 0, 12, 22, vec![dist(0, HoursDistributionType::REGULAR_ID, 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), 1, 0, 10, vec![dist(1, HoursDistributionType::OVERTIME_ID, 10.0)]),
         ];
         let mut c = card(shifts);
         run(&mut c, RuleParams::new());
         assert_eq!(
             c.shifts()[1].hours_distributions()[0].hours_distribution_type_id(),
-            Some(2)
+            Some(HoursDistributionType::OVERTIME_ID)
         );
         assert_eq!(c.shifts()[1].hours_distributions()[0].hours(), 10.0);
         assert_eq!(c.earnings().len(), 1);
@@ -718,14 +726,14 @@ mod tests {
 
     #[test]
     fn if_shift_is_already_paid_at_ot_the_earning_covers_only_the_hours_across_all_types() {
-        let mut ot = dist(1, 2, 5.0);
+        let mut ot = dist(1, HoursDistributionType::OVERTIME_ID, 5.0);
         ot.set_base_rate(10.0);
         ot.set_premium_rate(5.0);
-        let mut regular = dist(1, 1, 2.0);
+        let mut regular = dist(1, HoursDistributionType::REGULAR_ID, 2.0);
         regular.set_base_rate(10.0);
         let shifts = vec![
-            shift(1, 0, 12, 22, vec![dist(0, 1, 10.0)]),
-            shift(2, 1, 5, 15, vec![regular, ot]),
+            shift(EmployeeShiftId::from_u128(1), 0, 12, 22, vec![dist(0, HoursDistributionType::REGULAR_ID, 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), 1, 5, 15, vec![regular, ot]),
         ];
         let mut c = card(shifts);
         run(&mut c, RuleParams::new());
@@ -733,12 +741,12 @@ mod tests {
         assert!(
             second
                 .iter()
-                .any(|d| d.hours_distribution_type_id() == Some(1) && d.hours() == 2.0)
+                .any(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID) && d.hours() == 2.0)
         );
         assert!(
             second
                 .iter()
-                .any(|d| d.hours_distribution_type_id() == Some(2)
+                .any(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID)
                     && d.hours() == 5.0
                     && d.total_costs() == 75.0
                     && d.premium_rate() == 5.0)
@@ -747,7 +755,7 @@ mod tests {
         let e = &c.earnings()[0];
         assert_eq!(
             (e.shift_id(), e.rule_item_id(), e.hours()),
-            (Some(2), Some(1), 3.0)
+            (Some(EmployeeShiftId::from_u128(2)), Some(RuleItemId::from_u128(1)), 3.0)
         );
     }
 
@@ -763,8 +771,8 @@ mod tests {
 
     fn same_day() -> Vec<EmployeeShift> {
         vec![
-            shift(1, 0, 6, 10, vec![dist(0, 1, 4.0)]),
-            shift(2, 0, 12, 22, vec![dist(0, 1, 10.0)]),
+            shift(EmployeeShiftId::from_u128(1), 0, 6, 10, vec![dist(0, HoursDistributionType::REGULAR_ID, 4.0)]),
+            shift(EmployeeShiftId::from_u128(2), 0, 12, 22, vec![dist(0, HoursDistributionType::REGULAR_ID, 10.0)]),
         ]
     }
 
@@ -825,24 +833,24 @@ mod tests {
         let second = c.shifts()[1].hours_distributions();
         let regular = second
             .iter()
-            .find(|d| d.hours_distribution_type_id() == Some(1))
+            .find(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID))
             .unwrap();
         let ot = second
             .iter()
-            .find(|d| d.hours_distribution_type_id() == Some(2))
+            .find(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID))
             .unwrap();
         // 8 of the 10 hours move; the premium rate is whatever the default rule set prices.
         assert_eq!((regular.hours(), ot.hours()), (2.0, 8.0));
-        assert_eq!(ot.rate_rule_item_id(), Some(1));
-        assert_eq!(ot.hours_rule_item_id(), Some(1));
+        assert_eq!(ot.rate_rule_item_id(), Some(RuleItemId::from_u128(1)));
+        assert_eq!(ot.hours_rule_item_id(), Some(RuleItemId::from_u128(1)));
         assert!(ot.premium_rate() > 0.0);
     }
 
     #[test]
     fn a_second_conversion_merges_into_the_existing_overtime_distribution() {
         let shifts = vec![
-            shift(1, 0, 12, 22, vec![dist(0, 1, 10.0)]),
-            shift(2, 1, 0, 10, vec![dist(1, 1, 10.0), dist(1, 2, 1.0)]),
+            shift(EmployeeShiftId::from_u128(1), 0, 12, 22, vec![dist(0, HoursDistributionType::REGULAR_ID, 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), 1, 0, 10, vec![dist(1, HoursDistributionType::REGULAR_ID, 10.0), dist(1, HoursDistributionType::OVERTIME_ID, 1.0)]),
         ];
         let mut c = card(shifts);
         run(&mut c, rule_params! { CONVERT_HOURS_TO_OT_PROP => "true" });
@@ -850,13 +858,13 @@ mod tests {
         assert_eq!(
             second
                 .iter()
-                .filter(|d| d.hours_distribution_type_id() == Some(2))
+                .filter(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID))
                 .count(),
             1
         );
         let ot = second
             .iter()
-            .find(|d| d.hours_distribution_type_id() == Some(2))
+            .find(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID))
             .unwrap();
         assert_eq!(ot.hours(), 9.0);
     }
@@ -864,8 +872,8 @@ mod tests {
     #[test]
     fn reduce_second_shift_ot_takes_off_the_previous_shifts_overtime() {
         let shifts = vec![
-            shift(1, 0, 12, 22, vec![dist(0, 1, 5.0), dist(0, 2, 3.0)]),
-            shift(2, 1, 0, 10, vec![dist(1, 1, 10.0)]),
+            shift(EmployeeShiftId::from_u128(1), 0, 12, 22, vec![dist(0, HoursDistributionType::REGULAR_ID, 5.0), dist(0, HoursDistributionType::OVERTIME_ID, 3.0)]),
+            shift(EmployeeShiftId::from_u128(2), 1, 0, 10, vec![dist(1, HoursDistributionType::REGULAR_ID, 10.0)]),
         ];
         let mut c = card(shifts);
         run(
@@ -875,7 +883,7 @@ mod tests {
         let second = c.shifts()[1].hours_distributions();
         let ot = second
             .iter()
-            .find(|d| d.hours_distribution_type_id() == Some(2))
+            .find(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID))
             .unwrap();
         // 8 hours short, less the 3 the first shift already carries.
         assert_eq!(ot.hours(), 5.0);
@@ -885,9 +893,9 @@ mod tests {
     fn non_actual_shifts_and_salaried_exempt_jobs_are_ignored() {
         let mut shifts = single_day();
         shifts[1] = EmployeeShift::new(
-            2,
-            1,
-            1,
+            EmployeeShiftId::from_u128(2),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
             today().plus_days(1),
             ShiftType::Schedule,
             Vec::new(),
@@ -896,19 +904,19 @@ mod tests {
             Some(LocalDateTime::of(2014, 5, 7, 0, 0, 0)),
             Some(LocalDateTime::of(2014, 5, 7, 10, 0, 0)),
         )
-        .with_hours_distributions(vec![dist(1, 1, 10.0)]);
+        .with_hours_distributions(vec![dist(1, HoursDistributionType::REGULAR_ID, 10.0)]);
         let mut c = card(shifts);
         run(&mut c, RuleParams::new());
         assert!(c.earnings().is_empty());
 
         let exempt = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(1),
                 today().minus_years(1),
                 today().plus_years(1),
                 EmployeePayType::SalariedExempt,
@@ -926,8 +934,8 @@ mod tests {
         // Only the second shift is open (the first is in a closed period), yet it
         // is still compared with yesterday's shift on the card.
         let shifts = vec![
-            shift(1, -1, 20, 23, vec![dist(-1, 1, 3.0)]),
-            shift(2, 0, 3, 10, vec![dist(0, 1, 7.0)]),
+            shift(EmployeeShiftId::from_u128(1), -1, 20, 23, vec![dist(-1, HoursDistributionType::REGULAR_ID, 3.0)]),
+            shift(EmployeeShiftId::from_u128(2), 0, 3, 10, vec![dist(0, HoursDistributionType::REGULAR_ID, 7.0)]),
         ];
         let mut c = card(shifts);
         run(&mut c, RuleParams::new());
@@ -991,7 +999,7 @@ mod tests {
         let d = ShiftDifferenceOTRuleConfig.default_values();
         assert_eq!(d.get(OT_FACTOR_PROP), Some("1.5"));
         assert_eq!(d.get(HOURS_BETWEEN_SHIFTS_PROP), Some("10.0"));
-        assert_eq!(d.get(EARNING), Some("0"));
+        assert_eq!(d.get(EARNING), Some(""));
         assert_eq!(d.get(CONVERT_HOURS_TO_OT_PROP), Some("false"));
         assert_eq!(d.get(REDUCE_SECOND_SHIFT_OT_PROP), Some("false"));
     }

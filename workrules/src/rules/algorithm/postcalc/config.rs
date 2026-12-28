@@ -3,6 +3,7 @@
 //! Ground truth: `taps/taps/src/main/java/com/unifocus/watson/common/labor/rules/algorithm/postcalc/`.
 //! Names are the English `res_*` bundle strings.
 
+use ids::EarningTypeId;
 use crate::rules::algorithm::dailyearning::config::EARNING;
 use crate::rules::algorithm::shiftearning::config::{
     ACTUAL_PUNCH_PROP, DEFAULT_RATE, EARNING_TYPES, FIRST_BREAK_LIMIT, FIRST_MIN_SHIFT_LENGTH,
@@ -88,14 +89,14 @@ pub const APPROVE_BY_SCHEDULE_NAME: &str = "Approve By Schedule";
 
 fn earning_only_defaults() -> RuleParams {
     let mut p = RuleParams::new();
-    p.set(EARNING, "0");
+    p.set(EARNING, "");
     p
 }
 
 fn earning_must_be_selected(name: &str, params: &RuleParams) -> ValidationResults {
     let p = &params.fixed(&earning_only_defaults());
     let mut r = ValidationResults::new();
-    if p.int_at(EARNING) <= 0 {
+    if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
         r.push(format!("{name}: Earning must be selected."));
     }
     r
@@ -143,7 +144,7 @@ impl RuleConfig for GuaranteedHoursInPayPeriodRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(PRORATE, "true");
         p.set(GTD_PAY_PERIOD_HOURS, "86.67");
         p
@@ -151,7 +152,7 @@ impl RuleConfig for GuaranteedHoursInPayPeriodRuleConfig {
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let p = &params.fixed(&self.default_values());
         let mut r = ValidationResults::new();
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!(
                 "{GTD_HOURS_IN_PAY_PERIOD_NAME}: Earning must be selected."
             ));
@@ -211,7 +212,7 @@ impl RuleConfig for ContractGuaranteePostCalcRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(EARNING_TYPES, "[]");
         p.set(DEFAULT_RATE, "false");
         p
@@ -238,7 +239,7 @@ impl RuleConfig for BreakPeriodPenaltyPostCalcRuleConfig {
         p.set(SEC_MIN_SHIFT_LENGTH, "10.0");
         p.set(MAX_DAILY_PENALTY, "1");
         p.set(HOURS_PER_PENALTY, "1.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(OTHER_EARNINGS, "[]");
         p.set(FLSA_RATE, "false");
@@ -251,7 +252,7 @@ impl RuleConfig for BreakPeriodPenaltyPostCalcRuleConfig {
         let p = &params.fixed(&self.default_values());
         let name = BREAK_PERIOD_PENALTY_NAME;
         let mut r = ValidationResults::new();
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: Earning must be selected."));
         }
         at_least_a_cent(p, MAX_HOURS_WORKED, "Maximum Hours Worked", name, &mut r);
@@ -271,7 +272,7 @@ impl RuleConfig for BreakPeriodPenaltyGroupByDayPostCalcRuleConfig {
         let mut p = RuleParams::new();
         p.set(MAX_DAILY_PENALTY, "1");
         p.set(HOURS_PER_PENALTY, "1.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(OTHER_EARNINGS, "[]");
         p.set(FLSA_RATE, "false");
@@ -284,7 +285,7 @@ impl RuleConfig for BreakPeriodPenaltyGroupByDayPostCalcRuleConfig {
         let p = &params.fixed(&self.default_values());
         let name = BREAK_PERIOD_PENALTY_GROUP_BY_DAY_NAME;
         let mut r = ValidationResults::new();
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: Earning must be selected."));
         }
         at_least_a_cent(p, MAX_HOURS_WORKED, "Maximum Hours Worked", name, &mut r);
@@ -354,11 +355,11 @@ mod tests {
             (&TipMakeUpRuleConfig as &dyn RuleConfig, TIP_MAKE_UP_NAME),
             (&MinWageComplianceRuleConfig, MIN_WAGE_COMPLIANCE_NAME),
         ] {
-            assert_eq!(cfg.default_values().int_at(EARNING), 0);
+            assert_eq!(cfg.default_values().get(EARNING), Some(""));
             let errors = cfg.validate(&RuleParams::new());
             assert_eq!(errors.len(), 1);
             assert!(errors[0].starts_with(name));
-            assert!(cfg.validate(&rule_params! { EARNING => "3" }).is_empty());
+            assert!(cfg.validate(&rule_params! { EARNING => "00000000-0000-0000-0000-000000000003" }).is_empty());
         }
     }
 
@@ -369,12 +370,12 @@ mod tests {
         let d = c.default_values();
         assert_eq!(
             (d.get(EARNING), d.get(PRORATE), d.get(GTD_PAY_PERIOD_HOURS)),
-            (Some("0"), Some("true"), Some("86.67"))
+            (Some(""), Some("true"), Some("86.67"))
         );
-        let ok = rule_params! { EARNING => "1", GTD_PAY_PERIOD_HOURS => "86.67" };
+        let ok = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", GTD_PAY_PERIOD_HOURS => "86.67" };
         assert!(c.validate(&ok).is_empty());
         let mut no_earning = ok.clone();
-        no_earning.set(EARNING, "0");
+        no_earning.set(EARNING, "");
         assert_eq!(c.validate(&no_earning).len(), 1);
         let mut no_hours = ok;
         no_hours.set(GTD_PAY_PERIOD_HOURS, "0");
@@ -403,10 +404,10 @@ mod tests {
         let d = c.default_values();
         assert_eq!(
             (d.get(EARNING), d.get(EARNING_TYPES), d.get(DEFAULT_RATE)),
-            (Some("0"), Some("[]"), Some("false"))
+            (Some(""), Some("[]"), Some("false"))
         );
         assert_eq!(c.validate(&RuleParams::new()).len(), 1);
-        assert!(c.validate(&rule_params! { EARNING => "2" }).is_empty());
+        assert!(c.validate(&rule_params! { EARNING => "00000000-0000-0000-0000-000000000002" }).is_empty());
     }
 
     #[test]
@@ -424,7 +425,7 @@ mod tests {
         );
         // Defaults fail only on the unselected earning.
         assert_eq!(c.validate(&d).len(), 1);
-        let bad = rule_params! { EARNING => "1", MAX_HOURS_WORKED => "0" };
+        let bad = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", MAX_HOURS_WORKED => "0" };
         assert_eq!(c.validate(&bad).len(), 1);
     }
 
@@ -438,14 +439,14 @@ mod tests {
             (Some("1.0"), Some("24.0"))
         );
         assert_eq!(c.validate(&d).len(), 1);
-        let ok = rule_params! { EARNING => "1" };
+        let ok = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001" };
         assert!(c.validate(&ok).is_empty());
         // min above max trips the range check only.
         let inverted =
-            rule_params! { EARNING => "1", MIN_HOURS_WORKED => "9", MAX_HOURS_WORKED => "8" };
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", MIN_HOURS_WORKED => "9", MAX_HOURS_WORKED => "8" };
         assert_eq!(c.validate(&inverted).len(), 1);
         // min of zero trips both the cent check and the range check, as in Java.
-        let zero = rule_params! { EARNING => "1", MIN_HOURS_WORKED => "0" };
+        let zero = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", MIN_HOURS_WORKED => "0" };
         assert_eq!(c.validate(&zero).len(), 2);
     }
 

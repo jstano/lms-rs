@@ -10,6 +10,7 @@
 //! What rules do need is the job statuses (to find the rate in force on a date)
 //! and the employee-level rule sets, which are the first step of resolution.
 
+use ids::{EmployeeId, JobId, PayGroupId, PropertyId};
 use crate::common::enums::employee_avail_type::EmployeeAvailType;
 use crate::common::enums::employee_status_type::EmployeeStatusType;
 use crate::entity::labor_structure::LaborStructure;
@@ -26,14 +27,14 @@ use joda_rs::LocalDate;
 /// A person. `Employee`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Employee {
-    id: i32,
-    property_id: i32,
+    id: EmployeeId,
+    property_id: PropertyId,
     name: String,
     emp_id: String,
     hire_date: Option<LocalDate>,
     seniority_date: Option<LocalDate>,
     birth_date: Option<LocalDate>,
-    pay_group_id: Option<i32>,
+    pay_group_id: Option<PayGroupId>,
     employee_job_statuses: Vec<EmployeeJobStatus>,
     statuses: Vec<EmployeeStatus>,
     rule_sets: Vec<RuleSet>,
@@ -45,8 +46,8 @@ pub struct Employee {
 impl Employee {
     /// Build an employee with their job statuses.
     pub fn new(
-        id: i32,
-        property_id: i32,
+        id: EmployeeId,
+        property_id: PropertyId,
         name: impl Into<String>,
         employee_job_statuses: Vec<EmployeeJobStatus>,
     ) -> Self {
@@ -215,18 +216,18 @@ impl Employee {
 
     /// Attach the pay group. `setPayGroup()`.
     #[must_use]
-    pub fn with_pay_group_id(mut self, pay_group_id: Option<i32>) -> Self {
+    pub fn with_pay_group_id(mut self, pay_group_id: Option<PayGroupId>) -> Self {
         self.pay_group_id = pay_group_id;
         self
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> EmployeeId {
         self.id
     }
 
     /// `getProperty().getID()`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -273,7 +274,7 @@ impl Employee {
     }
 
     /// `getPayGroup().getID()`.
-    pub fn pay_group_id(&self) -> Option<i32> {
+    pub fn pay_group_id(&self) -> Option<PayGroupId> {
         self.pay_group_id
     }
 
@@ -296,7 +297,7 @@ impl Employee {
     }
 
     /// The status for one job on a date. `getEmployeeJobStatus(Assignment, LocalDate)`.
-    pub fn employee_job_status(&self, job_id: i32, date: LocalDate) -> Option<&EmployeeJobStatus> {
+    pub fn employee_job_status(&self, job_id: JobId, date: LocalDate) -> Option<&EmployeeJobStatus> {
         self.employee_job_statuses
             .iter()
             .find(|status| status.job_id() == job_id && status.contains_date(date))
@@ -346,7 +347,7 @@ impl Employee {
     /// just calling the existing one at each site) because
     /// `CombinationJobsRegRateRuleImpl` is the first caller to need its
     /// **period** sibling below, and the two read as a pair in the Java.
-    pub fn effective_job_status(&self, date: LocalDate, job_id: i32) -> Option<&EmployeeJobStatus> {
+    pub fn effective_job_status(&self, date: LocalDate, job_id: JobId) -> Option<&EmployeeJobStatus> {
         self.employee_job_status(job_id, date)
     }
 
@@ -362,7 +363,7 @@ impl Employee {
     pub fn last_effective_job_status_for_period(
         &self,
         period: &DateRange,
-        job_id: i32,
+        job_id: JobId,
     ) -> Option<&EmployeeJobStatus> {
         period
             .dates()
@@ -372,7 +373,7 @@ impl Employee {
     }
 
     /// Is the employee active in a job on a date? `isActiveJobOnDate`.
-    pub fn is_active_job_on_date(&self, job_id: i32, date: LocalDate) -> bool {
+    pub fn is_active_job_on_date(&self, job_id: JobId, date: LocalDate) -> bool {
         self.employee_job_status(job_id, date).is_some()
     }
 
@@ -388,13 +389,14 @@ impl Employee {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeJobStatusId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
 
-    fn status(id: i32, job_id: i32, home: bool) -> EmployeeJobStatus {
+    fn status(id: EmployeeJobStatusId, job_id: JobId, home: bool) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
             id,
-            100,
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(2010, 1, 1),
             LocalDate::of(2010, 12, 31),
@@ -406,18 +408,18 @@ mod tests {
 
     fn employee() -> Employee {
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Alex Kim",
-            vec![status(1, 200, true), status(2, 201, false)],
+            vec![status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(200), true), status(EmployeeJobStatusId::from_u128(2), JobId::from_u128(201), false)],
         )
     }
 
     #[test]
     fn an_employee_carries_their_job_statuses() {
         let e = employee();
-        assert_eq!(e.id(), 100);
-        assert_eq!(e.property_id(), 11);
+        assert_eq!(e.id(), EmployeeId::from_u128(100));
+        assert_eq!(e.property_id(), PropertyId::from_u128(11));
         assert_eq!(e.name(), "Alex Kim");
         assert_eq!(e.employee_job_statuses().len(), 2);
     }
@@ -428,7 +430,7 @@ mod tests {
         let home = e
             .home_employee_job_status(LocalDate::of(2010, 6, 1))
             .unwrap();
-        assert_eq!(home.job_id(), 200);
+        assert_eq!(home.job_id(), JobId::from_u128(200));
     }
 
     #[test]
@@ -444,15 +446,15 @@ mod tests {
     fn a_job_status_is_found_by_job_and_date() {
         let e = employee();
         assert!(
-            e.employee_job_status(201, LocalDate::of(2010, 6, 1))
+            e.employee_job_status(JobId::from_u128(201), LocalDate::of(2010, 6, 1))
                 .is_some()
         );
         assert!(
-            e.employee_job_status(999, LocalDate::of(2010, 6, 1))
+            e.employee_job_status(JobId::from_u128(999), LocalDate::of(2010, 6, 1))
                 .is_none()
         );
         assert!(
-            e.employee_job_status(201, LocalDate::of(2009, 1, 1))
+            e.employee_job_status(JobId::from_u128(201), LocalDate::of(2009, 1, 1))
                 .is_none()
         );
     }
@@ -460,8 +462,8 @@ mod tests {
     #[test]
     fn active_on_a_date_follows_the_job_status() {
         let e = employee();
-        assert!(e.is_active_job_on_date(200, LocalDate::of(2010, 6, 1)));
-        assert!(!e.is_active_job_on_date(200, LocalDate::of(2011, 6, 1)));
+        assert!(e.is_active_job_on_date(JobId::from_u128(200), LocalDate::of(2010, 6, 1)));
+        assert!(!e.is_active_job_on_date(JobId::from_u128(200), LocalDate::of(2011, 6, 1)));
     }
 
     #[test]
@@ -491,8 +493,8 @@ mod tests {
     #[test]
     fn an_employee_level_rule_set_is_found_by_type() {
         let e = employee().with_rule_sets(vec![RuleSet::new(
-            1,
-            11,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(11),
             "Override",
             RuleType::PunchRounding,
             0,
@@ -509,9 +511,9 @@ mod tests {
     #[test]
     fn last_effective_job_status_for_period_picks_the_rate_in_force_at_periods_end() {
         let early = EmployeeJobStatus::new(
-            1,
-            100,
-            200,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 1),
             LocalDate::of(2010, 1, 15),
             EmployeePayType::Hourly,
@@ -519,19 +521,19 @@ mod tests {
             false,
         );
         let late = EmployeeJobStatus::new(
-            2,
-            100,
-            200,
+            EmployeeJobStatusId::from_u128(2),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 16),
             LocalDate::of(2010, 12, 31),
             EmployeePayType::Hourly,
             15.0,
             false,
         );
-        let e = Employee::new(100, 11, "Alex Kim", vec![early, late]);
+        let e = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(11), "Alex Kim", vec![early, late]);
         let week = DateRange::new(LocalDate::of(2010, 1, 10), LocalDate::of(2010, 1, 16));
 
-        let status = e.last_effective_job_status_for_period(&week, 200).unwrap();
+        let status = e.last_effective_job_status_for_period(&week, JobId::from_u128(200)).unwrap();
         assert_eq!(
             status.hourly_rate(),
             15.0,
@@ -563,7 +565,7 @@ mod tests {
         }
 
         fn with(status: T) -> Employee {
-            Employee::new(1, 1, "Pat", Vec::new()).with_statuses(vec![EmployeeStatus::new(
+            Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(vec![EmployeeStatus::new(
                 on(5),
                 on(10),
                 status,
@@ -595,12 +597,12 @@ mod tests {
 
         #[test]
         fn no_statuses_means_never_active() {
-            assert!(!Employee::new(1, 1, "Pat", Vec::new()).is_active_on_date(on(7)));
+            assert!(!Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).is_active_on_date(on(7)));
         }
 
         #[test]
         fn the_first_matching_interval_wins() {
-            let e = Employee::new(1, 1, "Pat", Vec::new()).with_statuses(vec![
+            let e = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(vec![
                 EmployeeStatus::new(on(1), on(10), T::LeaveOfAbsence),
                 EmployeeStatus::new(on(5), on(10), T::Active),
             ]);

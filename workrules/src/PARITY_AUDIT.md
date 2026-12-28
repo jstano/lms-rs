@@ -3736,10 +3736,10 @@ New surface: `EmployeeShift::net_hours_using(use_actual)` (`ShiftUtil.getNetHour
     `earning.getRuleItem().getRuleClass().getRuleType()`; an
     `EmployeeEarning` here carries only its rule item's id.
 
-93. **Clearing removes an unpersisted earning (id 0) from the card without a
-    delete, and treats an earning whose shift is not on the card as open.**
-    Java's entities are always fully linked; ids here are not assigned back by
-    `save`, so an id of 0 is the only marker of "never stored".
+93. **Clearing treats an earning whose shift is not on the card as open.**
+    Java's entities are always fully linked. (Superseded in part: every earning
+    now has a v7 id when made, so there is no "never stored" id 0; see
+    [IDs are UUIDs](#ids-are-uuids).)
 
 94. **Missing adjusted punch times count as zero hours in
     `net_hours_using(true)`**, where Java would throw on the unchecked
@@ -5603,3 +5603,25 @@ There is no runner in `calcshift/rules`; the holiday-pay process drives the rule
 `Employee::collectPropertyIdsFromEmployeeJobStatuses`, `PayGroup` and `Property.getWorkWeekForDate` remain stood in for by the
 `property_ids` parameter and `HolidayCalendar`; `AvgDayCalculator` and the hours queries assume the DAO returns what
 `loadHolidayEligibilityHours` does — the SQL behind both overloads was not read.
+
+## IDs are UUIDs
+
+IDs are the newtypes of the shared `ids` crate. Where Java (and earlier this port) used `0`
+or an integer to mean something, the port now says it in the type. These are deliberate
+divergences, and they override earlier entries that mention id `0`.
+
+- **No earning type configured, no earning.** A rule whose earning parameter is missing or
+  empty creates nothing. Java creates an earning against type 0.
+- **No premium type, no premium.** Where a pay set maps no premium type for a level, the
+  hours stay at the regular type. Java moves them to type 0.
+- **"Not set" is `Option`.** `PunchLog::labor_structure_id`, a shift's and an hours
+  distribution's `property_id`, `mgr_approved_by`, and the IDs on `EarningRequest` and
+  `EmployeeHolidayEligibility`. Without a property, punch rounding uses the default
+  thresholds, hours are not split by work week, and a schedule change is not permitted.
+- **No employee, no minimum wage floor** in the commission and shift category rate rules.
+- **The default rule item's distributions have no rule item ID.**
+- **New rows get v7 IDs** (earnings, shifts, punches, schedule labels), so split shifts no
+  longer share an ID, and clearing removes every cleared earning through the port.
+- **Rule parameters and pay-set JSON hold IDs as UUID strings.** A number is not an ID. A
+  malformed ID in a rule parameter panics in a rule and fails validation in a config.
+  Days of the week stay numbers (`ints_for_key`).

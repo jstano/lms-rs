@@ -66,11 +66,10 @@ impl HolidayEligibilityRule for PercentOfPayRule {
             0.0
         };
 
-        let earning_id = params.int_at(util::EARNING);
+        let earning_id = params.id_at(util::EARNING);
         // A missing earning type is a null dereference in Java (divergence 161).
-        let cost_based = services
-            .earning_types
-            .find_by_id(earning_id)
+        let cost_based = earning_id
+            .and_then(|id| services.earning_types.find_by_id(id))
             .is_some_and(|t| t.uom().is_cost_based());
         if cost_based {
             eligibility.eligible_hours = 0.0;
@@ -83,7 +82,7 @@ impl HolidayEligibilityRule for PercentOfPayRule {
             eligibility.rate = safe_divide(fixed_costs, avg_day, CURRENCY_ROUND_PRECISION, 0.0);
             eligibility.fixed_costs = 0.0;
         }
-        eligibility.earning_type_id = Some(earning_id);
+        eligibility.earning_type_id = earning_id;
         eligibility.eligible_worked = params.bool_at(util::ELIGIBLE_WORKED);
         eligibility.eligible_not_worked = params.bool_at(util::ELIGIBLE_NOT_WORKED);
         eligibility.hours_worked = worked;
@@ -123,6 +122,7 @@ fn fixed_costs(holiday_hours: f64, params: &RuleParams, hours: &[HolidayEligibil
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeShiftId, HolidayId, HolidayTypeId, JobId, PropertyId};
     use super::super::hours::HolidayEligibilityHours;
     use super::super::no_holiday::test_support::{Fakes, worker};
     use super::*;
@@ -132,7 +132,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn holiday() -> Holiday {
-        Holiday::new(1, 1, LocalDate::of(2024, 3, 20), "h", 1)
+        Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), LocalDate::of(2024, 3, 20), "h", HolidayTypeId::from_u128(1))
     }
     fn params(pairs: &[(&str, &str)]) -> RuleParams {
         let mut p = RuleParams::new();
@@ -148,9 +148,9 @@ mod tests {
     /// A worker (hourly rate 20) who put in `hours` on the holiday.
     fn card(hours: f64) -> TimeCardData {
         let shift = EmployeeShift::new(
-            1,
-            7,
-            3,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 20),
             ShiftType::Actual,
             Vec::new(),
@@ -168,7 +168,7 @@ mod tests {
 
     fn base() -> Vec<(&'static str, &'static str)> {
         vec![
-            ("earning", "5"),
+            ("earning", "00000000-0000-0000-0000-000000000005"),
             ("startCalculationFrom", "PD"),
             ("avgDayCalcPeriod", "LASTX"),
             ("lastXDaysValue", "14"),
@@ -187,8 +187,8 @@ mod tests {
         let mut fakes = Fakes::new();
         fakes.hours = history();
         fakes.earning_type = Some(EarningType::new(
-            5,
-            1,
+            EarningTypeId::from_u128(5),
+            PropertyId::from_u128(1),
             "Hol",
             EarnType::Regular,
             UOM::Dollars,
@@ -216,7 +216,7 @@ mod tests {
     fn an_hours_earning_turns_the_costs_into_a_rate() {
         let mut fakes = Fakes::new();
         fakes.hours = history();
-        fakes.earning_type = Some(EarningType::new(5, 1, "Hol", EarnType::Regular, UOM::Hours));
+        fakes.earning_type = Some(EarningType::new(EarningTypeId::from_u128(5), PropertyId::from_u128(1), "Hol", EarnType::Regular, UOM::Hours));
         let mut out = EmployeeHolidayEligibility {
             fixed_costs: 9.0,
             ..Default::default()
@@ -238,8 +238,8 @@ mod tests {
         let mut fakes = Fakes::new();
         fakes.hours = history();
         fakes.earning_type = Some(EarningType::new(
-            5,
-            1,
+            EarningTypeId::from_u128(5),
+            PropertyId::from_u128(1),
             "Hol",
             EarnType::Regular,
             UOM::Dollars,
@@ -272,8 +272,8 @@ mod tests {
         let mut fakes = Fakes::new();
         fakes.hours = vec![day(5, 30.0, 100.0), day(6, 30.0, 100.0)];
         fakes.earning_type = Some(EarningType::new(
-            5,
-            1,
+            EarningTypeId::from_u128(5),
+            PropertyId::from_u128(1),
             "Hol",
             EarnType::Regular,
             UOM::Dollars,

@@ -164,6 +164,7 @@ fn last_x_weeks_worked(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, PropertyId};
     use super::*;
     use crate::rules::ports::EligibleHours;
     use date_range_rs::WeeklyDateRange;
@@ -176,32 +177,32 @@ mod tests {
     impl HolidayDataPort for Weeks {
         fn week_start_of_nth_past_worked_week(
             &self,
-            _: i32,
+            _: EmployeeId,
             _: i32,
             _: LocalDate,
         ) -> Option<LocalDate> {
             self.0
         }
-        fn eligible_hours(&self, _: i32, _: &DateRange) -> Option<EligibleHours> {
+        fn eligible_hours(&self, _: EmployeeId, _: &DateRange) -> Option<EligibleHours> {
             None
         }
         fn load_holiday_eligibility_hours(
             &self,
-            _: i32,
+            _: EmployeeId,
             _: &DateRange,
-            _: &[i32],
+            _: &[PropertyId],
         ) -> Vec<super::super::hours::HolidayEligibilityHours> {
             Vec::new()
         }
-        fn number_dates_of_holiday_eligibility(&self, _: i32, _: &DateRange) -> i32 {
+        fn number_dates_of_holiday_eligibility(&self, _: EmployeeId, _: &DateRange) -> i32 {
             0
         }
         fn load_holiday_eligibility_hours_with_other_earnings(
             &self,
-            _: i32,
+            _: EmployeeId,
             _: &DateRange,
-            _: &[i32],
-            _: &[i32],
+            _: &[EarningTypeId],
+            _: &[PropertyId],
         ) -> Vec<super::super::hours::HolidayEligibilityHours> {
             Vec::new()
         }
@@ -216,7 +217,7 @@ mod tests {
     }
 
     fn employee(hire: LocalDate) -> Employee {
-        Employee::new(7, 1, "e", Vec::new()).with_dates(Some(hire), None, None)
+        Employee::new(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", Vec::new()).with_dates(Some(hire), None, None)
     }
 
     #[test]

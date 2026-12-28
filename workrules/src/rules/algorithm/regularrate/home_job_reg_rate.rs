@@ -54,6 +54,7 @@ impl RegularRateRule for HomeJobRegRateRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -64,10 +65,10 @@ mod tests {
     use crate::rules::params::RuleParams;
     use crate::rules::rule_class::RuleClass;
 
-    fn rule_item(id: i32) -> RuleItem {
+    fn rule_item(id: RuleItemId) -> RuleItem {
         RuleItem::new(
             id,
-            1,
+            RuleSetId::from_u128(1),
             "Home job rate",
             RuleClass::HomeJobRrr,
             RuleParams::new(),
@@ -78,43 +79,43 @@ mod tests {
     fn rates_are_set_to_the_home_job_rate() {
         let shift_date = LocalDate::of(2016, 6, 1);
         let job_status = EmployeeJobStatus::new(
-            1,
-            100,
-            1,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(1999, 10, 10),
             LocalDate::of(3000, 10, 10),
             EmployeePayType::Hourly,
             7.5,
             true,
         );
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_net_hours(8.0);
-        let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
-        HomeJobRegRateRule.execute_for_shift(&shift, &mut distribution, &dataset, &rule_item(10));
+        HomeJobRegRateRule.execute_for_shift(&shift, &mut distribution, &dataset, &rule_item(RuleItemId::from_u128(10)));
 
         assert_eq!(distribution.base_rate(), 7.5);
-        assert_eq!(distribution.rate_rule_item_id(), Some(10));
+        assert_eq!(distribution.rate_rule_item_id(), Some(RuleItemId::from_u128(10)));
     }
 
     #[test]
     fn no_home_job_status_prices_at_zero() {
-        let employee = Employee::new(100, 1, "Alex Kim", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning = EmployeeEarning::new(
-            1,
-            100,
-            1,
-            5,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
+            EarningTypeId::from_u128(5),
             LocalDate::of(2016, 6, 1),
             4.0,
             0.0,
             EarningSource::Rule,
         );
 
-        HomeJobRegRateRule.execute_for_earning(&mut earning, &dataset, &rule_item(10));
+        HomeJobRegRateRule.execute_for_earning(&mut earning, &dataset, &rule_item(RuleItemId::from_u128(10)));
 
         assert_eq!(earning.rate(), 0.0);
     }
@@ -128,30 +129,30 @@ mod tests {
         fn rates_should_be_set_to_home_job_rate() {
             let shift_date = LocalDate::of(2016, 6, 1);
             let job_status = EmployeeJobStatus::new(
-                1,
-                100,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(1),
                 LocalDate::of(1999, 10, 10),
                 LocalDate::of(3000, 10, 10),
                 EmployeePayType::Hourly,
                 7.5,
                 true,
             );
-            let employee = Employee::new(100, 1, "", vec![job_status]);
+            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status]);
             let dataset = TimeCardData::new().with_employee(employee);
-            let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
+            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                 .with_net_hours(8.0);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             HomeJobRegRateRule.execute_for_shift(
                 &shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(10),
+                &rule_item(RuleItemId::from_u128(10)),
             );
 
             assert_eq!(distribution.base_rate(), 7.5);
-            assert_eq!(distribution.rate_rule_item_id(), Some(10));
+            assert_eq!(distribution.rate_rule_item_id(), Some(RuleItemId::from_u128(10)));
         }
     }
 }

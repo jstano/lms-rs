@@ -64,6 +64,7 @@ fn threshold(punch_type: PunchType, params: &RuleParams) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -74,9 +75,9 @@ mod tests {
 
     fn shift_with(punch: EmployeeShiftPunch) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![punch],
@@ -86,7 +87,7 @@ mod tests {
     #[test]
     fn a_punch_the_rule_set_gates_off_is_left_alone() {
         let punch = EmployeeShiftPunch::new(
-            1,
+            EmployeeShiftPunchId::from_u128(1),
             PunchType::In,
             PunchSource::Manual,
             LocalDateTime::of(2010, 1, 2, 7, 40, 0),
@@ -108,7 +109,7 @@ mod tests {
     fn rounding_an_in_punch_moves_the_shift_start() {
         // The rule writes only the punch; the shift follows through the cursor.
         let punch = EmployeeShiftPunch::new(
-            1,
+            EmployeeShiftPunchId::from_u128(1),
             PunchType::In,
             PunchSource::Clock,
             LocalDateTime::of(2010, 1, 2, 7, 40, 0),
@@ -126,7 +127,7 @@ mod tests {
     #[test]
     fn the_rule_is_idempotent_because_it_rounds_from_the_adjusted_time() {
         let punch = EmployeeShiftPunch::new(
-            1,
+            EmployeeShiftPunchId::from_u128(1),
             PunchType::In,
             PunchSource::Clock,
             LocalDateTime::of(2010, 1, 2, 7, 40, 0),
@@ -153,6 +154,7 @@ mod tests {
 /// writes. Nothing else about the cases changed.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -183,13 +185,13 @@ mod java_parity_tests {
         params: RuleParams,
     ) -> LocalDateTime {
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![EmployeeShiftPunch::new(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 punch_type,
                 source,
                 dt(punch_time),

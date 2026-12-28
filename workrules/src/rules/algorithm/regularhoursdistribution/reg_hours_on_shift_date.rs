@@ -45,6 +45,7 @@ impl RegularHoursDistributionRule for RegularHoursOnShiftDateRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::hours_distribution_type::HoursDistributionType;
@@ -54,9 +55,9 @@ mod tests {
 
     fn shift() -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 4),
             ShiftType::Actual,
             Vec::new(),
@@ -66,8 +67,8 @@ mod tests {
 
     fn rule_item(params: RuleParams) -> RuleItem {
         RuleItem::new(
-            7,
-            1,
+            RuleItemId::from_u128(7),
+            RuleSetId::from_u128(1),
             "Regular hours on shift date",
             RuleClass::RegHoursRhd,
             params,
@@ -89,21 +90,21 @@ mod tests {
             distribution.hours_distribution_type_id(),
             Some(HoursDistributionType::REGULAR_ID)
         );
-        assert_eq!(distribution.hours_rule_item_id(), Some(7));
+        assert_eq!(distribution.hours_rule_item_id(), Some(RuleItemId::from_u128(7)));
     }
 
     #[test]
     fn a_configured_bucket_overrides_the_regular_default() {
         let mut shift = shift();
         let params = crate::rule_params! {
-            crate::rules::algorithm::single_distribution_type_config::HOURS_DISTRIBUTION_TYPE_ID => "3"
+            crate::rules::algorithm::single_distribution_type_config::HOURS_DISTRIBUTION_TYPE_ID => "00000000-0000-0000-0000-000000000003"
         };
 
         RegularHoursOnShiftDateRule.execute(&mut shift, &rule_item(params));
 
         assert_eq!(
             shift.hours_distributions()[0].hours_distribution_type_id(),
-            Some(3)
+            Some(ids::HoursDistributionTypeId::from_u128(3))
         );
     }
 }

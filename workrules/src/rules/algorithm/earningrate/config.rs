@@ -20,6 +20,7 @@
 //! every config validates a non-empty `selectedEarnings`, whether or not its
 //! rule reads the parameter.
 
+use ids::EarningTypeId;
 use crate::common::json_ids::ids_for_key;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
@@ -33,7 +34,7 @@ pub const RATE_FACTOR: &str = "rateFactor";
 pub const USE_MIN_WAGE: &str = "useMinWage";
 
 /// The earning-type ids a rule's `selectedEarnings` parameter selects.
-pub fn selected_earning_ids(params: &RuleParams) -> Vec<i32> {
+pub fn selected_earning_ids(params: &RuleParams) -> Vec<EarningTypeId> {
     ids_for_key(SELECTED_EARNINGS, params)
 }
 
@@ -289,17 +290,17 @@ impl RuleConfig for PriorBalancesRateRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut params = earning_rate_default_values();
-        params.set(PRIOR_BALANCES_HOURS_ACCRUAL, "0");
-        params.set(COSTS_ACCRUAL, "0");
+        params.set(PRIOR_BALANCES_HOURS_ACCRUAL, "");
+        params.set(COSTS_ACCRUAL, "");
         params
     }
 
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let mut results = ValidationResults::new();
-        if params.int_at(PRIOR_BALANCES_HOURS_ACCRUAL) <= 0 {
+        if params.try_id_at::<EarningTypeId>(PRIOR_BALANCES_HOURS_ACCRUAL).is_none() {
             results.push("Hours Accrual must be selected.".to_string());
         }
-        if params.int_at(COSTS_ACCRUAL) <= 0 {
+        if params.try_id_at::<EarningTypeId>(COSTS_ACCRUAL).is_none() {
             results.push("Costs Accrual must be selected.".to_string());
         }
         results
@@ -327,17 +328,17 @@ impl RuleConfig for CalculatedAccrualRateRuleConfig {
 
     fn default_values(&self) -> RuleParams {
         let mut params = earning_rate_default_values();
-        params.set(COST_ACCRUAL, "0");
-        params.set(CALC_ACCRUAL_HOURS_ACCRUAL, "0");
+        params.set(COST_ACCRUAL, "");
+        params.set(CALC_ACCRUAL_HOURS_ACCRUAL, "");
         params
     }
 
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let mut results = earning_rate_validate(params);
-        if params.int_at(COST_ACCRUAL) <= 0 {
+        if params.try_id_at::<EarningTypeId>(COST_ACCRUAL).is_none() {
             results.push("Cost Accrual must be selected.".to_string());
         }
-        if params.int_at(CALC_ACCRUAL_HOURS_ACCRUAL) <= 0 {
+        if params.try_id_at::<EarningTypeId>(CALC_ACCRUAL_HOURS_ACCRUAL).is_none() {
             results.push("Hours Accrual must be selected.".to_string());
         }
         results
@@ -371,7 +372,7 @@ mod tests {
     #[test]
     fn a_negative_rate_factor_is_invalid() {
         let mut params = HomeJobRateRuleConfig.default_values();
-        params.set(SELECTED_EARNINGS, "[1]");
+        params.set(SELECTED_EARNINGS, "[\"00000000-0000-0000-0000-000000000001\"]");
         params.set(RATE_FACTOR, "-1.0");
         assert_eq!(HomeJobRateRuleConfig.validate(&params).len(), 1);
     }
@@ -404,7 +405,7 @@ mod tests {
     #[test]
     fn avg_day_x_weeks_rejects_a_non_positive_week_count() {
         let mut params = AvgDayXWeeksRateRuleConfig.default_values();
-        params.set(SELECTED_EARNINGS, "[1]");
+        params.set(SELECTED_EARNINGS, "[\"00000000-0000-0000-0000-000000000001\"]");
         params.set(LAST_X_WEEKS, "0");
         assert_eq!(AvgDayXWeeksRateRuleConfig.validate(&params).len(), 1);
     }
@@ -415,8 +416,8 @@ mod tests {
         assert_eq!(PriorBalancesRateRuleConfig.validate(&defaults).len(), 2);
 
         let mut params = defaults;
-        params.set(PRIOR_BALANCES_HOURS_ACCRUAL, "11");
-        params.set(COSTS_ACCRUAL, "22");
+        params.set(PRIOR_BALANCES_HOURS_ACCRUAL, "00000000-0000-0000-0000-00000000000b");
+        params.set(COSTS_ACCRUAL, "00000000-0000-0000-0000-000000000016");
         assert!(PriorBalancesRateRuleConfig.validate(&params).is_empty());
     }
 

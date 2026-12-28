@@ -89,14 +89,20 @@ mod tests {
     fn on_shift_date_defaults_to_the_regular_bucket_and_nothing_else() {
         let defaults = RegularHoursOnShiftDateRuleConfig.default_values();
 
-        assert_eq!(defaults.int_at(HOURS_DISTRIBUTION_TYPE_ID), 1);
+        assert_eq!(
+            defaults.id_at(HOURS_DISTRIBUTION_TYPE_ID),
+            Some(crate::entity::hours_distribution_type::HoursDistributionType::REGULAR_ID)
+        );
     }
 
     #[test]
     fn by_day_defaults_to_midnight() {
         let defaults = RegularHoursByDayRuleConfig.default_values();
 
-        assert_eq!(defaults.int_at(HOURS_DISTRIBUTION_TYPE_ID), 1);
+        assert_eq!(
+            defaults.id_at(HOURS_DISTRIBUTION_TYPE_ID),
+            Some(crate::entity::hours_distribution_type::HoursDistributionType::REGULAR_ID)
+        );
         assert_eq!(defaults.get(DAY_START_AND_END_TIME), Some("00:00:00"));
     }
 
@@ -104,7 +110,10 @@ mod tests {
     fn by_work_week_defaults_to_midnight() {
         let defaults = RegularHoursByWorkWeekRuleConfig.default_values();
 
-        assert_eq!(defaults.int_at(HOURS_DISTRIBUTION_TYPE_ID), 1);
+        assert_eq!(
+            defaults.id_at(HOURS_DISTRIBUTION_TYPE_ID),
+            Some(crate::entity::hours_distribution_type::HoursDistributionType::REGULAR_ID)
+        );
         assert_eq!(defaults.get(DAY_START_AND_END_TIME), Some("00:00:00"));
     }
 

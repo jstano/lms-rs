@@ -12,10 +12,11 @@
 //! That is worth preserving: a site whose buckets carry different ids still
 //! works, and one that renames them silently stops.
 
+use ids::HoursDistributionTypeId;
 /// A bucket hours fall into. `HoursDistributionType`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HoursDistributionType {
-    id: i32,
+    id: HoursDistributionTypeId,
     name: String,
     processor_code: String,
     premium: bool,
@@ -32,16 +33,18 @@ impl HoursDistributionType {
     /// The name of the double-time bucket. `DOUBLE_TIME_NAME`.
     pub const DOUBLE_TIME_NAME: &'static str = "Double Time";
 
-    /// The well-known ids Java declares alongside the names. The rules do not
-    /// use them — they match on name — but a fixture may.
-    pub const REGULAR_ID: i32 = 1;
+    /// The IDs `schema.xml` seeds these three with. The rules match on name.
+    pub const REGULAR_ID: HoursDistributionTypeId =
+        HoursDistributionTypeId::from_u128(0x01a2a5b2_e96f_75d2_800e_6d9fdcbd445a);
     /// See [`REGULAR_ID`](Self::REGULAR_ID).
-    pub const OVERTIME_ID: i32 = 2;
+    pub const OVERTIME_ID: HoursDistributionTypeId =
+        HoursDistributionTypeId::from_u128(0x01a2a5b2_e96f_7e2b_81d0_b963d87568ea);
     /// See [`REGULAR_ID`](Self::REGULAR_ID).
-    pub const DT_ID: i32 = 3;
+    pub const DT_ID: HoursDistributionTypeId =
+        HoursDistributionTypeId::from_u128(0x01a2a5b2_e96f_7420_bb49_e6c058970296);
 
     /// Build a distribution type.
-    pub fn new(id: i32, name: impl Into<String>, premium: bool) -> Self {
+    pub fn new(id: HoursDistributionTypeId, name: impl Into<String>, premium: bool) -> Self {
         Self {
             id,
             name: name.into(),
@@ -60,7 +63,7 @@ impl HoursDistributionType {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> HoursDistributionTypeId {
         self.id
     }
 
@@ -119,7 +122,7 @@ mod tests {
 
     #[test]
     fn a_site_configured_bucket_is_not_system_generated() {
-        let shift_differential = HoursDistributionType::new(9, "Shift Differential", true);
+        let shift_differential = HoursDistributionType::new(HoursDistributionTypeId::from_u128(9), "Shift Differential", true);
 
         assert!(!shift_differential.is_system_generated());
         assert!(shift_differential.premium());

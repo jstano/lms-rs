@@ -48,6 +48,7 @@
 //! range is active, so from the sixth worked day the first hour is already
 //! overtime.
 
+use ids::{HoursDistributionTypeId, RuleItemId};
 use crate::common::numbers::round_hours;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
@@ -259,9 +260,9 @@ fn create_distribution(
     time_card: &mut dyn TimeCard,
     shift_index: usize,
     distribution_index: usize,
-    overtime_type: i32,
-    double_time_type: i32,
-    rule_item_id: i32,
+    overtime_type: HoursDistributionTypeId,
+    double_time_type: HoursDistributionTypeId,
+    rule_item_id: RuleItemId,
     weekly: &mut WorkedDayAccumulator,
     daily: &mut DailyHours,
 ) {
@@ -308,6 +309,7 @@ fn create_distribution(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
@@ -320,10 +322,10 @@ mod tests {
     use crate::rules::params::RuleParams;
     use crate::rules::rule_class::RuleClass;
 
-    pub(super) const JOB: i32 = 11;
-    pub(super) const REGULAR: i32 = 1;
-    pub(super) const OVERTIME: i32 = 2;
-    pub(super) const DOUBLE_TIME: i32 = 3;
+    pub(super) const JOB: JobId = JobId::from_u128(11);
+    pub(super) const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    pub(super) const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
+    pub(super) const DOUBLE_TIME: HoursDistributionTypeId = HoursDistributionType::DT_ID;
 
     pub(super) fn today() -> LocalDate {
         LocalDate::of(2010, 1, 4)
@@ -340,12 +342,12 @@ mod tests {
 
     pub(super) fn employee(pay_type: EmployeePayType) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2009, 1, 1),
                 LocalDate::of(2099, 12, 31),
@@ -357,12 +359,12 @@ mod tests {
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
     }
 
     /// One shift on `date` carrying `hours` regular hours that day.
-    pub(super) fn shift(id: i32, offset: i64, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, 1, JOB, day(offset), ShiftType::Actual, Vec::new())
+    pub(super) fn shift(id: EmployeeShiftId, offset: i64, hours: f64) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, day(offset), ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![regular(day(offset), hours)])
     }
 
@@ -379,10 +381,10 @@ mod tests {
         for (key, value) in params {
             rule_params.set(*key, *value);
         }
-        RuleItem::new(1, 1, "", RuleClass::Dw6ot7dtNcsHdr, rule_params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "", RuleClass::Dw6ot7dtNcsHdr, rule_params)
     }
 
-    pub(super) fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(Option<i32>, f64)> {
+    pub(super) fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(Option<HoursDistributionTypeId>, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -392,7 +394,7 @@ mod tests {
 
     #[test]
     fn under_every_limit_nothing_happens() {
-        let mut card = card(vec![shift(1, 0, 5.0), shift(2, 1, 5.0)]);
+        let mut card = card(vec![shift(EmployeeShiftId::from_u128(1), 0, 5.0), shift(EmployeeShiftId::from_u128(2), 1, 5.0)]);
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
@@ -402,7 +404,7 @@ mod tests {
 
     #[test]
     fn the_daily_limit_pays_overtime_before_any_worked_day_limit() {
-        let mut card = card(vec![shift(1, 0, 10.0)]);
+        let mut card = card(vec![shift(EmployeeShiftId::from_u128(1), 0, 10.0)]);
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
@@ -417,7 +419,7 @@ mod tests {
         // Seven worked days: the last day's premium is entirely double time,
         // with nothing in the overtime bucket.
         let shifts = (0..7)
-            .map(|offset| shift(offset as i32 + 1, offset, 5.0))
+            .map(|offset| shift(EmployeeShiftId::from_u128((offset as i32 + 1) as u128), offset, 5.0))
             .collect();
         let mut card = card(shifts);
 
@@ -438,12 +440,12 @@ mod tests {
     fn the_worked_day_counter_never_resets() {
         // Six worked days with two gaps still reaches the sixth-day rule.
         let shifts = vec![
-            shift(1, 0, 5.0),
-            shift(2, 2, 5.0),
-            shift(3, 3, 5.0),
-            shift(4, 5, 5.0),
-            shift(5, 6, 5.0),
-            shift(6, 7, 5.0),
+            shift(EmployeeShiftId::from_u128(1), 0, 5.0),
+            shift(EmployeeShiftId::from_u128(2), 2, 5.0),
+            shift(EmployeeShiftId::from_u128(3), 3, 5.0),
+            shift(EmployeeShiftId::from_u128(4), 5, 5.0),
+            shift(EmployeeShiftId::from_u128(5), 6, 5.0),
+            shift(EmployeeShiftId::from_u128(6), 7, 5.0),
         ];
         let mut card = card(shifts);
 
@@ -460,7 +462,7 @@ mod tests {
     #[test]
     fn the_worked_day_limits_are_configurable() {
         let shifts = (0..3)
-            .map(|offset| shift(offset as i32 + 1, offset, 5.0))
+            .map(|offset| shift(EmployeeShiftId::from_u128((offset as i32 + 1) as u128), offset, 5.0))
             .collect();
         let mut card = card(shifts);
 
@@ -489,7 +491,7 @@ mod tests {
         // Five days of nine hours: 45 for the week against a limit of 40, and
         // the daily limit of 8 has already paid five of those.
         let shifts = (0..5)
-            .map(|offset| shift(offset as i32 + 1, offset, 9.0))
+            .map(|offset| shift(EmployeeShiftId::from_u128((offset as i32 + 1) as u128), offset, 9.0))
             .collect();
         let mut card = card(shifts);
 
@@ -507,7 +509,7 @@ mod tests {
     #[test]
     fn a_closed_day_is_left_alone_but_still_counts() {
         let mut card =
-            card(vec![shift(1, 0, 10.0), shift(2, 1, 10.0)]).with_calculation_start_date(day(1));
+            card(vec![shift(EmployeeShiftId::from_u128(1), 0, 10.0), shift(EmployeeShiftId::from_u128(2), 1, 10.0)]).with_calculation_start_date(day(1));
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
@@ -521,7 +523,7 @@ mod tests {
     #[test]
     fn a_salaried_exempt_shift_is_skipped() {
         let mut card =
-            card(vec![shift(1, 0, 12.0)]).with_employee(employee(EmployeePayType::SalariedExempt));
+            card(vec![shift(EmployeeShiftId::from_u128(1), 0, 12.0)]).with_employee(employee(EmployeePayType::SalariedExempt));
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
@@ -530,7 +532,7 @@ mod tests {
 
     #[test]
     fn an_overnight_shift_counts_as_a_worked_day_on_both_of_its_days() {
-        let overnight = EmployeeShift::new(1, 1, JOB, today(), ShiftType::Actual, Vec::new())
+        let overnight = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, today(), ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![regular(today(), 4.0), regular(day(1), 4.0)]);
         let mut card = card(vec![overnight]);
 
@@ -553,7 +555,7 @@ mod tests {
 
     #[test]
     fn a_property_with_no_double_time_bucket_writes_nothing() {
-        let mut card = card(vec![shift(1, 0, 12.0)]).with_hours_distribution_types(vec![
+        let mut card = card(vec![shift(EmployeeShiftId::from_u128(1), 0, 12.0)]).with_hours_distribution_types(vec![
             HoursDistributionType::new(REGULAR, "Regular", false),
             HoursDistributionType::new(OVERTIME, "Overtime", true),
         ]);
@@ -576,6 +578,7 @@ mod tests {
 /// so these transcriptions check the whole distribution list instead.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::EmployeeShiftId;
     use super::tests::{DOUBLE_TIME, OVERTIME, REGULAR, card, item, rows, shift, work_week};
     use super::*;
     use crate::rules::algorithm::hoursdistribution::config::DAILY_OT_LIMIT_PROP;
@@ -583,7 +586,7 @@ mod java_parity_tests {
     #[test]
     fn working_six_days_distributes_ot_seven_days_to_dt() {
         let shifts = (0..7)
-            .map(|offset| shift(offset as i32 + 1, offset, 5.0))
+            .map(|offset| shift(EmployeeShiftId::from_u128((offset as i32 + 1) as u128), offset, 5.0))
             .collect();
         let mut card = card(shifts);
 
@@ -612,7 +615,7 @@ mod java_parity_tests {
         let shifts = [0, 1, 2, 4, 5, 6]
             .into_iter()
             .enumerate()
-            .map(|(id, offset)| shift(id as i32 + 1, offset, 5.0))
+            .map(|(id, offset)| shift(EmployeeShiftId::from_u128((id as i32 + 1) as u128), offset, 5.0))
             .collect();
         let mut card = card(shifts);
 
@@ -635,11 +638,11 @@ mod java_parity_tests {
     #[test]
     fn daily_ot_is_distributed_properly_and_does_not_double_dip_premium_hours() {
         let mut card = card(vec![
-            shift(1, 0, 12.0),
-            shift(2, 1, 12.0),
-            shift(3, 2, 8.0),
-            shift(4, 3, 5.0),
-            shift(5, 4, 5.0),
+            shift(EmployeeShiftId::from_u128(1), 0, 12.0),
+            shift(EmployeeShiftId::from_u128(2), 1, 12.0),
+            shift(EmployeeShiftId::from_u128(3), 2, 8.0),
+            shift(EmployeeShiftId::from_u128(4), 3, 5.0),
+            shift(EmployeeShiftId::from_u128(5), 4, 5.0),
         ]);
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(

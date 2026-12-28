@@ -38,6 +38,35 @@ impl RuleParams {
         Self::default()
     }
 
+    /// The ID at `key`, or `None` when the parameter is missing or empty.
+    ///
+    /// # Panics
+    ///
+    /// If the value is not an ID.
+    pub fn id_at<T: std::str::FromStr>(&self, key: &str) -> Option<T> {
+        let value = self.get(key).map(str::trim).filter(|v| !v.is_empty())?;
+        Some(
+            value
+                .parse()
+                .unwrap_or_else(|_| panic!("rule parameter {key} is not an ID: {value:?}")),
+        )
+    }
+
+    /// [`id_at`](Self::id_at) for validation: a malformed value is `None` too.
+    pub fn try_id_at<T: std::str::FromStr>(&self, key: &str) -> Option<T> {
+        self.get(key)?.trim().parse().ok()
+    }
+
+    /// Sets `key` to the nil ID unless it already has a value, for rule tests
+    /// that don't care which earning type is configured.
+    #[cfg(test)]
+    pub(crate) fn or_nil_id(mut self, key: &str) -> Self {
+        if self.get(key).is_none_or(str::is_empty) {
+            self.set(key, ids::Uuid::nil().to_string());
+        }
+        self
+    }
+
     /// Is a key present?
     pub fn contains(&self, key: &str) -> bool {
         self.values.contains_key(key)

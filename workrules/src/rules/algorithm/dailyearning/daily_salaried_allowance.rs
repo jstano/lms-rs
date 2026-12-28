@@ -27,9 +27,10 @@
 //! Spec: `DailySalariedAllowanceRuleImplTest.groovy` — **filed under the
 //! `weeklyearning` test directory**, which is why it was missed at first.
 
+use ids::EmployeeEarningId;
 use crate::common::dates::translate_dow_from_iso;
 use crate::common::enums::earning_source::EarningSource;
-use crate::common::json_ids::ids_for_key;
+use crate::common::json_ids::ints_for_key;
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
@@ -71,7 +72,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> DailyEarningRule
             return;
         };
 
-        let included_days = ids_for_key(DOW_MULTIPLE, &params);
+        let included_days = ints_for_key(DOW_MULTIPLE, &params);
         let on_included_day =
             included_days.contains(&translate_dow_from_iso(date.day_of_week().value()));
         if !(on_included_day
@@ -105,11 +106,14 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> DailyEarningRule
         // The earning type is only ever *stored*, never inspected, so the
         // configured id is used as is. The Groovy spec stubs
         // `findByID` to return null and still expects exactly one save.
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             home.job_id(),
-            params.int_at(EARNING),
+            earning_type_id,
             date,
             0.0,
             0.0,
@@ -126,6 +130,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> DailyEarningRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -144,30 +149,30 @@ mod tests {
     /// 2014-05-06 is a Tuesday: ISO 2, database convention 3.
     const TUESDAY: &str = "[3]";
 
-    struct Types(HashMap<i32, EarningType>);
+    struct Types(HashMap<EarningTypeId, EarningType>);
     impl EarningTypePort for Types {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).cloned()
         }
     }
 
     fn types() -> Types {
-        let allowance = EarningType::new(1, 1, "Allowance", EarnType::Earning, UOM::Dollars);
-        let salary = EarningType::new(2, 1, "Salary", EarnType::Regular, UOM::Hours)
+        let allowance = EarningType::new(EarningTypeId::from_u128(1), PropertyId::from_u128(1), "Allowance", EarnType::Earning, UOM::Dollars);
+        let salary = EarningType::new(EarningTypeId::from_u128(2), PropertyId::from_u128(1), "Salary", EarnType::Regular, UOM::Hours)
             .with_flags(false, false, true, false);
-        let other = EarningType::new(3, 1, "Other", EarnType::Regular, UOM::Hours);
-        Types(HashMap::from([(1, allowance), (2, salary), (3, other)]))
+        let other = EarningType::new(EarningTypeId::from_u128(3), PropertyId::from_u128(1), "Other", EarnType::Regular, UOM::Hours);
+        Types(HashMap::from([(EarningTypeId::from_u128(1), allowance), (EarningTypeId::from_u128(2), salary), (EarningTypeId::from_u128(3), other)]))
     }
 
     fn employee(pay_type: EmployeePayType) -> Employee {
         let d = today();
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 d.minus_years(1),
                 d.plus_years(1),
@@ -185,13 +190,13 @@ mod tests {
 
     fn item(dows: &str, standard_day: &str) -> RuleItem {
         RuleItem::new(
-            4,
-            1,
+            RuleItemId::from_u128(4),
+            RuleSetId::from_u128(1),
             "Allowance",
             RuleClass::DlySalAllowDdf,
             rule_params! {
-                EARNING => "1", AMOUNT => "50", STANDARD_WORK_DAY => standard_day, DOW_MULTIPLE => dows
-            },
+                EARNING => "00000000-0000-0000-0000-000000000001", AMOUNT => "50", STANDARD_WORK_DAY => standard_day, DOW_MULTIPLE => dows
+            }.or_nil_id("earning"),
         )
     }
 
@@ -216,7 +221,7 @@ mod tests {
         assert_eq!(saved[0].earning_date(), today());
         assert_eq!(saved[0].pay_date(), Some(today()));
         assert_eq!(saved[0].job_id(), JOB);
-        assert_eq!(saved[0].rule_item_id(), Some(4));
+        assert_eq!(saved[0].rule_item_id(), Some(RuleItemId::from_u128(4)));
     }
 
     #[test]
@@ -258,10 +263,10 @@ mod tests {
     fn salary_distribution_hours_at_the_standard_day_suppress_the_allowance() {
         let salary = |hours| {
             crate::entity::employee_earning::EmployeeEarning::new(
-                1,
-                1,
+                EmployeeEarningId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
-                2,
+                EarningTypeId::from_u128(2),
                 today(),
                 hours,
                 0.0,
@@ -280,10 +285,10 @@ mod tests {
     #[test]
     fn earnings_not_in_the_salary_distribution_do_not_count() {
         let other = crate::entity::employee_earning::EmployeeEarning::new(
-            1,
-            1,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB,
-            3,
+            EarningTypeId::from_u128(3),
             today(),
             8.0,
             0.0,
@@ -296,7 +301,7 @@ mod tests {
     #[test]
     fn an_inactive_employee_is_skipped() {
         let mut c = card(
-            Employee::new(1, 1, "Pat", Vec::new()),
+            Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()),
             vec![shift_with_hours(today(), 4.0)],
         );
         assert!(run(&mut c, &item(TUESDAY, "8")).0.borrow().is_empty());
@@ -316,13 +321,13 @@ mod tests {
     ) -> Employee {
         let d = monday();
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(1),
                 d.minus_years(1),
                 d.plus_years(1),
                 pay_type,
@@ -339,19 +344,19 @@ mod tests {
 
     fn spec_item(dows: &str) -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "x",
             RuleClass::DlySalAllowDdf,
-            rule_params! { STANDARD_WORK_DAY => "8", DOW_MULTIPLE => dows },
+            rule_params! { STANDARD_WORK_DAY => "8", DOW_MULTIPLE => dows }.or_nil_id("earning"),
         )
     }
 
     fn spec_shift() -> crate::entity::employee_shift::EmployeeShift {
         crate::entity::employee_shift::EmployeeShift::new(
-            0,
-            1,
-            1,
+            EmployeeShiftId::from_u128(0),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
             monday(),
             crate::common::enums::shift_type::ShiftType::Actual,
             Vec::new(),
@@ -361,7 +366,7 @@ mod tests {
     /// The spec's `earningTypeDAO` is a bare mock that answers null.
     struct NullTypes;
     impl EarningTypePort for NullTypes {
-        fn find_by_id(&self, _id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, _id: EarningTypeId) -> Option<EarningType> {
             None
         }
     }
@@ -439,18 +444,18 @@ mod tests {
     fn spec_should_not_pay_if_salary_distribution_earnings_exceed_the_standard_day() {
         struct SalaryType;
         impl EarningTypePort for SalaryType {
-            fn find_by_id(&self, _id: i32) -> Option<EarningType> {
+            fn find_by_id(&self, _id: EarningTypeId) -> Option<EarningType> {
                 Some(
-                    EarningType::new(0, 1, "s", EarnType::Regular, UOM::Hours)
+                    EarningType::new(EarningTypeId::from_u128(0), PropertyId::from_u128(1), "s", EarnType::Regular, UOM::Hours)
                         .with_flags(false, false, true, false),
                 )
             }
         }
         let nine = crate::entity::employee_earning::EmployeeEarning::new(
-            0,
-            1,
-            1,
-            0,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
+            EarningTypeId::from_u128(0),
             monday(),
             9.0,
             0.0,

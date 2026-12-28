@@ -22,6 +22,7 @@
 //! `"RuleItem: <name>"`, so the note reads `Rule: RuleItem: <name>` — unlike the
 //! rest of the family, which uses `Rule: <rule set> - <config name>`.
 
+use ids::EmployeeEarningId;
 use super::PostCalcRule;
 use super::config::{GTD_PAY_PERIOD_HOURS, GuaranteedHoursInPayPeriodRuleConfig, PRORATE};
 use crate::common::enums::earning_source::EarningSource;
@@ -123,11 +124,11 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> PostCalcRule
         let Some(home) = employee.home_employee_job_status(date) else {
             return;
         };
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             home.job_id(),
             earning_type.id(),
@@ -148,6 +149,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> PostCalcRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -181,13 +183,13 @@ mod tests {
     /// Active over `[from, to]`; terminated the day after the **period** (the spec fixes that in setup, before it moves the active status).
     fn employee(from: LocalDate, to: LocalDate) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                19,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(19),
                 start(),
                 to,
                 EmployeePayType::Hourly,
@@ -205,7 +207,7 @@ mod tests {
         ])
     }
     fn shift(day: i64, errors: bool) -> EmployeeShift {
-        let s = EmployeeShift::new(day as i32, 1, 19, offset(day), ShiftType::Actual, vec![])
+        let s = EmployeeShift::new(EmployeeShiftId::from_u128((day as i32) as u128), EmployeeId::from_u128(1), JobId::from_u128(19), offset(day), ShiftType::Actual, vec![])
             .with_net_hours(8.0);
         if errors {
             s.with_errors(vec![ShiftErrorType::MissingOut])
@@ -215,21 +217,21 @@ mod tests {
     }
     fn item(prorate: &str) -> RuleItem {
         RuleItem::new(
-            9,
-            1,
+            RuleItemId::from_u128(9),
+            RuleSetId::from_u128(1),
             "GTD",
             RuleClass::GtdHoursInPayPeriod,
-            rule_params! { EARNING => "1", PRORATE => prorate, GTD_PAY_PERIOD_HOURS => "40.0" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", PRORATE => prorate, GTD_PAY_PERIOD_HOURS => "40.0" },
         )
     }
     fn earning_type(include: bool) -> FixedEarningType {
         FixedEarningType(
-            EarningType::new(1, 1, "GTD", EarnType::Regular, UOM::Hours)
+            EarningType::new(EarningTypeId::from_u128(1), PropertyId::from_u128(1), "GTD", EarnType::Regular, UOM::Hours)
                 .with_flags(false, false, include, false),
         )
     }
     fn prior_earning(day: i64) -> EmployeeEarning {
-        EmployeeEarning::new(0, 1, 19, 1, offset(day), 8.0, 0.0, EarningSource::Manual)
+        EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(1), JobId::from_u128(19), EarningTypeId::from_u128(1), offset(day), 8.0, 0.0, EarningSource::Manual)
     }
     fn run(
         emp: Employee,
@@ -292,9 +294,9 @@ mod tests {
         assert_eq!(e.earning_date(), period().end_date());
         assert_eq!(
             (e.employee_id(), e.job_id(), e.earning_type_id()),
-            (1, 19, 1)
+            (EmployeeId::from_u128(1), JobId::from_u128(19), EarningTypeId::from_u128(1))
         );
-        assert_eq!(e.rule_item_id(), Some(9));
+        assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(9)));
         assert_eq!((e.hours(), e.rate()), (8.0, 17.5));
         assert_eq!(e.total_dollars(), 140.0);
         assert_eq!(e.note(), "Rule: RuleItem: GTD");

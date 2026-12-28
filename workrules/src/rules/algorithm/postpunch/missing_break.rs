@@ -55,6 +55,7 @@
 //! With `checkForOnlyOneEarning`, no earning if the employee already answered NO to this rule item
 //! today **and** the card already has an earning of the configured type dated today.
 
+use ids::{EmployeeShiftId, EmployeeShiftPunchId, PropertyId};
 use super::config::{
     CHECK_FOR_IN_BREAK_FOR_BACK_MESSAGE, CHECK_FOR_ONLY_ONE_EARNING, CHECK_FOR_REJECTED_PUNCHES,
     CHECK_MISSING_BREAKS_PROP, EARNING_HOURS_PROP, FIRST_LATE_BREAK_MESSAGE_PROP,
@@ -314,7 +315,7 @@ impl<
             .collect()
     }
 
-    fn max_shift_ta(&self, property_id: i32) -> f64 {
+    fn max_shift_ta(&self, property_id: PropertyId) -> f64 {
         self.property_data
             .value_as_double(property_id, PropertyDataKey::MaxShiftTa)
             .unwrap_or(DEFAULT_MAX_SHIFT_TA)
@@ -339,7 +340,7 @@ impl<
             // Divergence 150: Java dereferences a null home job here.
             None => employee
                 .home_employee_job_status(punch_log.punch_date_time().to_local_date())
-                .and_then(|home| self.labor_structures.find_by_id(home.job_id())),
+                .and_then(|home| self.labor_structures.find_by_id(home.job_id().into())),
         }
     }
 
@@ -579,7 +580,6 @@ impl<
         // raw punch converted.
         let mut punches: Vec<EmployeeShiftPunch> = Vec::new();
         let mut identity: Vec<usize> = Vec::new();
-        let mut next_raw_id = 1000;
         let mut add = |own_punch: Option<(usize, &EmployeeShiftPunch)>,
                        raw: &Option<RawPunchLog>| {
             if let Some((index, punch)) = own_punch {
@@ -589,15 +589,15 @@ impl<
                 let time = raw.punch_date_time();
                 punches.push(
                     EmployeeShiftPunch::new(
-                        next_raw_id,
+                        EmployeeShiftPunchId::new(),
                         raw.punch_type(),
                         PunchSource::Clock,
                         time,
                     )
                     .with_times(Some(time), Some(time), Some(time)),
                 );
-                identity.push(next_raw_id as usize);
-                next_raw_id += 1;
+                // Counted down from the top, so it can't match an own-punch index.
+                identity.push(usize::MAX - punches.len());
             }
         };
         add(own_in, &Some(raw_in.clone()));
@@ -621,9 +621,9 @@ impl<
             hours = params.double_at(MIN_SHIFT_LENGTH_PROP);
         }
         let shift = EmployeeShift::new(
-            0,
+            EmployeeShiftId::new(),
             employee.id(),
-            job.id(),
+            job.id().as_job_id(),
             now.to_local_date(),
             ShiftType::Actual,
             punches,
@@ -651,9 +651,9 @@ impl<
         let earliest = punch_log
             .punch_date_time()
             .minus_minutes((self.max_shift_ta(employee.property_id()) * 60.0) as i64);
-        let job = self
-            .labor_structures
-            .find_by_id(punch_log.labor_structure_id())
+        let job = punch_log
+            .labor_structure_id()
+            .and_then(|id| self.labor_structures.find_by_id(id))
             .or_else(|| self.labor_structure_from_raw_or_home(employee, punch_log, earliest));
         let Some(job) = job else {
             return Vec::new();
@@ -754,9 +754,9 @@ impl<
         if !params.bool_at(CHECK_FOR_REJECTED_PUNCHES) {
             return Vec::new();
         }
-        let job = self
-            .labor_structures
-            .find_by_id(punch_log.labor_structure_id())
+        let job = punch_log
+            .labor_structure_id()
+            .and_then(|id| self.labor_structures.find_by_id(id))
             .or_else(|| self.labor_structure_from_raw_or_home(employee, punch_log, earliest));
         let Some(job) = job else {
             return Vec::new();
@@ -784,17 +784,20 @@ impl<
         let params = rule_item.params();
         if params.bool_at(CHECK_FOR_ONLY_ONE_EARNING) {
             let day = request.punch_log().punch_date_time().to_local_date();
-            let employee_id = time_card.employee().map_or(0, |e| e.id());
-            if let Some(log) = self.response_logs.post_punch_response_log_for_date(
-                employee_id,
-                request.rule_item_id(),
-                day,
-            ) {
+            let log = time_card.employee().and_then(|e| {
+                self.response_logs.post_punch_response_log_for_date(
+                    e.id(),
+                    request.rule_item_id(),
+                    day,
+                )
+            });
+            if let Some(log) = log {
                 let response = PostPunchResponse::from_code(&log.response().to_uppercase())
                     .ok_or_else(|| PostPunchError::UnknownResponse(log.response().to_string()))?;
                 if GENERATE_EARNING.contains(&response)
                     && time_card.earnings().iter().any(|e| {
-                        e.earning_date() == day && e.earning_type_id() == params.int_at(EARNING)
+                        e.earning_date() == day
+                            && Some(e.earning_type_id()) == params.id_at(EARNING)
                     })
                 {
                     return Ok(None);
@@ -830,6 +833,7 @@ impl<
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, LaborStructureId, RuleItemId, RuleSetId};
     use super::super::config::{
         CHECK_FOR_ONLY_ONE_EARNING as ONLY_ONE, FIRST_LATE_BREAK_MESSAGE_PROP as FIRST_LATE,
         SECOND_LATE_BREAK_MESSAGE_PROP as SECOND_LATE,
@@ -846,8 +850,8 @@ mod tests {
     use joda_rs::LocalDate;
     use std::collections::HashMap;
 
-    const JOB: i32 = 12;
-    const PROPERTY: i32 = 1;
+    const JOB: JobId = JobId::from_u128(12);
+    const PROPERTY: PropertyId = PropertyId::from_u128(1);
 
     // ---- ports ----
     #[derive(Clone, Default)]
@@ -860,8 +864,8 @@ mod tests {
     impl RawPunchLogPort for Raw {
         fn latest_rejected_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             kind: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -872,8 +876,8 @@ mod tests {
         }
         fn latest_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             kind: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -882,8 +886,8 @@ mod tests {
         }
         fn first_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             kind: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -892,8 +896,8 @@ mod tests {
         }
         fn first_non_rejected_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             kind: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -903,21 +907,21 @@ mod tests {
     }
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             // The Groovy's mock answers its one job whatever id (0 included) is asked for.
             let _ = id;
-            Some(LaborStructure::new(JOB, PROPERTY, "job", "J", None))
+            Some(LaborStructure::new(JOB.into(), PROPERTY, "job", "J", None))
         }
     }
     struct Data;
     impl PropertyDataPort for Data {
-        fn value(&self, _: i32, _: PropertyDataKey) -> Option<String> {
+        fn value(&self, _: PropertyId, _: PropertyDataKey) -> Option<String> {
             None
         }
-        fn value_as_double(&self, _: i32, _: PropertyDataKey) -> Option<f64> {
+        fn value_as_double(&self, _: PropertyId, _: PropertyDataKey) -> Option<f64> {
             Some(15.0)
         }
-        fn value_as_boolean(&self, _: i32, _: PropertyDataKey) -> Option<bool> {
+        fn value_as_boolean(&self, _: PropertyId, _: PropertyDataKey) -> Option<bool> {
             Some(false)
         }
     }
@@ -925,8 +929,8 @@ mod tests {
     impl PostPunchResponseLogPort for Logs {
         fn post_punch_response_log_for_date(
             &self,
-            _: i32,
-            _: i32,
+            _: EmployeeId,
+            _: RuleItemId,
             _: LocalDate,
         ) -> Option<PostPunchResponseLog> {
             self.0.map(PostPunchResponseLog::new)
@@ -947,15 +951,15 @@ mod tests {
     fn t(h: i32, m: i32) -> LocalDateTime {
         at(1, h, m)
     }
-    fn p(id: i32, kind: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
+    fn p(id: EmployeeShiftPunchId, kind: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, kind, PunchSource::Clock, time)
     }
     fn shift(punches: Vec<EmployeeShiftPunch>, date: LocalDateTime, net: f64) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, date.to_local_date(), ShiftType::Actual, punches)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date.to_local_date(), ShiftType::Actual, punches)
             .with_net_hours(net)
     }
     fn employee() -> Employee {
-        Employee::new(1, PROPERTY, "Pat", vec![])
+        Employee::new(EmployeeId::from_u128(1), PROPERTY, "Pat", vec![])
     }
     fn card(shifts: Vec<EmployeeShift>) -> TimeCardData {
         TimeCardData::new()
@@ -963,14 +967,14 @@ mod tests {
             .with_shifts(shifts)
     }
     fn log(kind: UFTCPunchType, time: LocalDateTime) -> PunchLog {
-        PunchLog::new(time, kind).with_labor_structure_id(JOB)
+        PunchLog::new(time, kind).with_labor_structure_id(JOB.into())
     }
     fn item(extra: &[(&str, &str)]) -> RuleItem {
         let mut params = RuleParams::new();
         for (k, v) in extra {
             params.set(*k, *v);
         }
-        RuleItem::new(47, 1, "mb", RuleClass::MissingBreakPpr, params)
+        RuleItem::new(RuleItemId::from_u128(47), RuleSetId::from_u128(1), "mb", RuleClass::MissingBreakPpr, params)
     }
     fn messages(r: &[RequestForPostPunchResponse]) -> Vec<String> {
         r.iter().map(|q| q.message().to_string()).collect()
@@ -979,10 +983,10 @@ mod tests {
     fn one_break_shift() -> EmployeeShift {
         shift(
             vec![
-                p(1, PunchType::In, t(2, 0)),
-                p(2, PunchType::Break, t(7, 0)),
-                p(3, PunchType::Back, t(7, 30)),
-                p(4, PunchType::Out, t(14, 30)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(2, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t(7, 0)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, t(7, 30)),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, t(14, 30)),
             ],
             t(14, 30),
             12.0,
@@ -1038,11 +1042,11 @@ mod tests {
             (FIRST_LATE, "firstLateBreakMessage"),
             (SECOND_LATE, "secondLateBreakMessage"),
         ];
-        let punch = PunchLog::new(now, UFTCPunchType::Out);
+        let punch = log(UFTCPunchType::Out, now);
         let r = rule(raw).run_post_punch(&card(vec![]), &punch, &item(&params));
         assert_eq!(r.len(), 2);
         assert_eq!(r[0].punch_log(), &punch);
-        assert_eq!((r[0].rule_item_id(), r[0].responses().len()), (47, 2));
+        assert_eq!((r[0].rule_item_id(), r[0].responses().len()), (RuleItemId::from_u128(47), 2));
         assert_eq!(r[0].message(), "firstMissingBreakMessage");
         assert_eq!(
             r[0].extra_data()["minBreakLength"],
@@ -1053,7 +1057,7 @@ mod tests {
     #[test]
     fn a_matching_shift_shorter_than_the_min_shift_length_returns_empty() {
         let punch_time = t(10, 30);
-        let matching = shift(vec![p(1, PunchType::Out, punch_time)], punch_time, 6.0);
+        let matching = shift(vec![p(EmployeeShiftPunchId::from_u128(1), PunchType::Out, punch_time)], punch_time, 6.0);
         let params = [
             (MIN_SHIFT_LENGTH_PROP, "8.0"),
             (ACTUAL_PUNCH_PROP, "false"),
@@ -1070,7 +1074,7 @@ mod tests {
     #[test]
     fn a_matching_shift_longer_than_the_max_hours_worked_returns_empty() {
         let punch_time = t(10, 30);
-        let matching = shift(vec![p(1, PunchType::Out, punch_time)], punch_time, 6.0);
+        let matching = shift(vec![p(EmployeeShiftPunchId::from_u128(1), PunchType::Out, punch_time)], punch_time, 6.0);
         let params = [
             (MIN_SHIFT_LENGTH_PROP, "3.0"),
             (ACTUAL_PUNCH_PROP, "false"),
@@ -1105,12 +1109,12 @@ mod tests {
         for check_missing in ["true", "false"] {
             let matching = shift(
                 vec![
-                    p(1, PunchType::In, t(2, 0)),
-                    p(2, PunchType::Break, t(7, 0)),
-                    p(3, PunchType::Back, t(7, 30)),
-                    p(4, PunchType::Break, t(12, 0)),
-                    p(5, PunchType::Back, t(12, 30)),
-                    p(6, PunchType::Out, t(14, 30)),
+                    p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(2, 0)),
+                    p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t(7, 0)),
+                    p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, t(7, 30)),
+                    p(EmployeeShiftPunchId::from_u128(4), PunchType::Break, t(12, 0)),
+                    p(EmployeeShiftPunchId::from_u128(5), PunchType::Back, t(12, 30)),
+                    p(EmployeeShiftPunchId::from_u128(6), PunchType::Out, t(14, 30)),
                 ],
                 t(14, 30),
                 12.0,
@@ -1153,7 +1157,7 @@ mod tests {
                 r[0].rule_item_id(),
                 r[0].responses().len()
             ),
-            (&punch, 47, 2)
+            (&punch, RuleItemId::from_u128(47), 2)
         );
         assert_eq!(r[0].message(), "secondMissingBreakMessage");
         assert_eq!(
@@ -1171,8 +1175,8 @@ mod tests {
     fn with_missing_breaks_off_and_no_breaks_taken_no_requests_are_returned() {
         let matching = shift(
             vec![
-                p(1, PunchType::In, at(1, 9, 0)),
-                p(2, PunchType::Out, at(1, 21, 0)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(1, 9, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(1, 21, 0)),
             ],
             at(1, 21, 0),
             12.0,
@@ -1198,12 +1202,12 @@ mod tests {
     fn short_or_late_breaks_return_requests_when_missing_breaks_are_not_checked() {
         let matching = shift(
             vec![
-                p(1, PunchType::In, t(2, 0)),
-                p(2, PunchType::Break, t(4, 0)),
-                p(3, PunchType::Back, t(4, 15)),
-                p(4, PunchType::Break, t(13, 0)),
-                p(5, PunchType::Back, t(13, 30)),
-                p(6, PunchType::Out, t(14, 30)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(2, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t(4, 0)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, t(4, 15)),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Break, t(13, 0)),
+                p(EmployeeShiftPunchId::from_u128(5), PunchType::Back, t(13, 30)),
+                p(EmployeeShiftPunchId::from_u128(6), PunchType::Out, t(14, 30)),
             ],
             t(14, 30),
             12.0,
@@ -1235,12 +1239,12 @@ mod tests {
     fn late_breaks_return_requests_when_missing_breaks_are_checked() {
         let matching = shift(
             vec![
-                p(1, PunchType::In, t(1, 0)),
-                p(2, PunchType::Break, t(4, 10)),
-                p(3, PunchType::Back, t(4, 20)),
-                p(4, PunchType::Break, t(11, 30)),
-                p(5, PunchType::Back, t(12, 0)),
-                p(6, PunchType::Out, t(13, 30)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(1, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t(4, 10)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, t(4, 20)),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Break, t(11, 30)),
+                p(EmployeeShiftPunchId::from_u128(5), PunchType::Back, t(12, 0)),
+                p(EmployeeShiftPunchId::from_u128(6), PunchType::Out, t(13, 30)),
             ],
             t(13, 30),
             12.0,
@@ -1273,7 +1277,7 @@ mod tests {
     }
 
     fn no_op_request() -> RequestForPostPunchResponse {
-        RequestForPostPunchResponse::new(log(UFTCPunchType::Out, t(14, 0)), 47, vec![], "")
+        RequestForPostPunchResponse::new(log(UFTCPunchType::Out, t(14, 0)), RuleItemId::from_u128(47), vec![], "")
             .with_selected_response(PostPunchResponseDto::from_response(PostPunchResponse::No))
     }
     fn earning_card(earnings: Vec<EmployeeEarning>) -> TimeCardData {
@@ -1282,14 +1286,14 @@ mod tests {
     fn earning_item(only_one: &str) -> RuleItem {
         item(&[
             (ONLY_ONE, only_one),
-            (EARNING, "15"),
+            (EARNING, "00000000-0000-0000-0000-00000000000f"),
             (EARNING_HOURS_PROP, "1"),
         ])
     }
-    fn earning_of_type(type_id: i32) -> EmployeeEarning {
+    fn earning_of_type(type_id: EarningTypeId) -> EmployeeEarning {
         EmployeeEarning::new(
-            0,
-            1,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
             JOB,
             type_id,
             t(14, 0).to_local_date(),
@@ -1302,7 +1306,7 @@ mod tests {
     #[test]
     fn handle_response_delegates_to_the_response_handler() {
         let r = rule(Raw::default()).handle_response(
-            &earning_card(vec![earning_of_type(15)]),
+            &earning_card(vec![earning_of_type(EarningTypeId::from_u128(15))]),
             &no_op_request(),
             &earning_item("false"),
             "RS",
@@ -1327,7 +1331,7 @@ mod tests {
     #[test]
     fn no_other_earning_is_created_when_only_one_per_day_is_set_and_one_exists() {
         let r = rule(Raw::default()).handle_response(
-            &earning_card(vec![earning_of_type(15)]),
+            &earning_card(vec![earning_of_type(EarningTypeId::from_u128(15))]),
             &no_op_request(),
             &earning_item("true"),
             "RS",
@@ -1467,12 +1471,12 @@ mod tests {
 
     #[test]
     fn back_with_a_shift_that_has_only_an_in_sends_two_attestations() {
-        let only_in = shift(vec![p(1, PunchType::In, t(2, 0))], t(14, 30), 12.0);
+        let only_in = shift(vec![p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(2, 0))], t(14, 30), 12.0);
         // The matched shift needs a BACK at the punch time to match; add one without a BREAK.
         let only_in =
-            EmployeeShift::new(1, 1, JOB, t(14, 30).to_local_date(), ShiftType::Actual, {
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, t(14, 30).to_local_date(), ShiftType::Actual, {
                 let mut v = only_in.punches().to_vec();
-                v.push(p(2, PunchType::Back, t(7, 30)));
+                v.push(p(EmployeeShiftPunchId::from_u128(2), PunchType::Back, t(7, 30)));
                 v
             });
         let r = rule(Raw::default()).run_post_punch(
@@ -1590,10 +1594,10 @@ mod tests {
         // BREAK, OUT-less pair: the BREAK is followed by an IN, so it is not a break.
         let odd = shift(
             vec![
-                p(1, PunchType::In, t(2, 0)),
-                p(2, PunchType::Break, t(7, 0)),
-                p(3, PunchType::In, t(7, 30)),
-                p(4, PunchType::Out, t(14, 30)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(2, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t(7, 0)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::In, t(7, 30)),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, t(14, 30)),
             ],
             t(14, 30),
             12.0,
@@ -1603,11 +1607,11 @@ mod tests {
         // The same punch held twice pairs the second copy with what follows the *first*.
         let twice = shift(
             vec![
-                p(1, PunchType::In, t(2, 0)),
-                p(2, PunchType::Break, t(7, 0)),
-                p(2, PunchType::Break, t(7, 0)),
-                p(3, PunchType::Back, t(7, 30)),
-                p(3, PunchType::Back, t(7, 30)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(2, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t(7, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t(7, 0)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, t(7, 30)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, t(7, 30)),
             ],
             t(14, 30),
             12.0,
@@ -1658,7 +1662,7 @@ mod tests {
         assert!(
             items.iter().all(|i| i.message() == "first"
                 && i.punch_type() == "BACK"
-                && i.rule_item_id() == 47)
+                && i.rule_item_id() == RuleItemId::from_u128(47))
         );
     }
 
@@ -1667,10 +1671,10 @@ mod tests {
         // One break only, at 3h with a 5h first limit: the first requirement finds it, so the second is missing.
         let one = shift(
             vec![
-                p(1, PunchType::In, t(2, 0)),
-                p(2, PunchType::Break, t(5, 0)),
-                p(3, PunchType::Back, t(5, 30)),
-                p(4, PunchType::Out, t(14, 30)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, t(2, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t(5, 0)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, t(5, 30)),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, t(14, 30)),
             ],
             t(14, 30),
             12.0,
@@ -1691,14 +1695,14 @@ mod tests {
     #[test]
     fn a_logged_answer_other_than_no_does_not_block_the_earning() {
         let r = rule_with(Raw::default(), Some("Yes")).handle_response(
-            &earning_card(vec![earning_of_type(15)]),
+            &earning_card(vec![earning_of_type(EarningTypeId::from_u128(15))]),
             &no_op_request(),
             &earning_item("true"),
             "RS",
         );
         assert!(r.unwrap().is_some());
         let r = rule_with(Raw::default(), None).handle_response(
-            &earning_card(vec![earning_of_type(15)]),
+            &earning_card(vec![earning_of_type(EarningTypeId::from_u128(15))]),
             &no_op_request(),
             &earning_item("true"),
             "RS",

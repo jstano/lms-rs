@@ -9,6 +9,7 @@
 //! `SHIFT_DIFF_OT` rule set for that date, and run each of its items in rule-set
 //! order (no priority sort).
 
+use ids::{JobId, RuleItemId};
 use crate::entity::rule_set::RuleSet;
 use crate::entity::time_card::TimeCard;
 use crate::rules::algorithm::shiftdifferenceot::{OvertimeRateLookup, ShiftDifferenceOT};
@@ -41,8 +42,8 @@ impl<'r, E: EmployeeEarningPort> ShiftDifferenceOTRunner<'r, E> {
         &self,
         time_card: &mut dyn TimeCard,
         rates: &OvertimeRateLookup<'_>,
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
-        rule_type_of_item: &dyn Fn(i32) -> Option<RuleType>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
+        rule_type_of_item: &dyn Fn(RuleItemId) -> Option<RuleType>,
     ) {
         if !time_card.has_shifts_or_earnings() {
             return;
@@ -75,6 +76,7 @@ impl<'r, E: EmployeeEarningPort> ShiftDifferenceOTRunner<'r, E> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
@@ -93,13 +95,13 @@ mod tests {
     }
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                10,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(10),
                 today().minus_years(1),
                 today().plus_years(1),
                 EmployeePayType::Hourly,
@@ -136,14 +138,14 @@ mod tests {
     }
     fn set() -> RuleSet {
         RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "s",
             RuleType::ShiftDiffOt,
             0,
             vec![RuleItem::new(
-                1,
-                1,
+                RuleItemId::from_u128(1),
+                RuleSetId::from_u128(1),
                 "x",
                 RuleClass::ShiftDifferenceOtSdo,
                 Default::default(),
@@ -157,7 +159,7 @@ mod tests {
     fn rules_shouldnt_run_if_no_earnings_or_shifts_exist_in_the_time_card() {
         let registry = Registry(Counter::default());
         let default_set = set();
-        let none = |_: i32, _: LocalDate| -> Option<&RuleSet> { None };
+        let none = |_: JobId, _: LocalDate| -> Option<&RuleSet> { None };
         let lookup = OvertimeRateLookup {
             registry: &NoRates,
             rule_set_for: &none,
@@ -184,14 +186,14 @@ mod tests {
     fn run_rules_will_run_the_rule_if_there_are_shifts_in_the_time_card() {
         let registry = Registry(Counter::default());
         let default_set = set();
-        let none = |_: i32, _: LocalDate| -> Option<&RuleSet> { None };
+        let none = |_: JobId, _: LocalDate| -> Option<&RuleSet> { None };
         let lookup = OvertimeRateLookup {
             registry: &NoRates,
             rule_set_for: &none,
             default_rule_set: &default_set,
         };
         let rule_set = set();
-        let shift = EmployeeShift::new(1, 1, 10, today(), ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), today(), ShiftType::Actual, Vec::new());
         let mut c = TimeCardData::new()
             .with_employee(employee())
             .with_shifts(vec![shift])
@@ -200,7 +202,7 @@ mod tests {
             &mut c,
             &lookup,
             |job, date| {
-                assert_eq!((job, date), (10, today()));
+                assert_eq!((job, date), (JobId::from_u128(10), today()));
                 Some(&rule_set)
             },
             &|_| None,
@@ -214,16 +216,16 @@ mod tests {
     fn no_home_job_on_the_calculation_start_date_means_nothing_runs() {
         let registry = Registry(Counter::default());
         let default_set = set();
-        let none = |_: i32, _: LocalDate| -> Option<&RuleSet> { None };
+        let none = |_: JobId, _: LocalDate| -> Option<&RuleSet> { None };
         let lookup = OvertimeRateLookup {
             registry: &NoRates,
             rule_set_for: &none,
             default_rule_set: &default_set,
         };
         let rule_set = set();
-        let shift = EmployeeShift::new(1, 1, 10, today(), ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(10), today(), ShiftType::Actual, Vec::new());
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(1, 1, "Pat", Vec::new()))
+            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(vec![shift])
             .with_calculation_start_date(today());
         ShiftDifferenceOTRunner::new(&registry, SavedEarnings::default()).run_rules(

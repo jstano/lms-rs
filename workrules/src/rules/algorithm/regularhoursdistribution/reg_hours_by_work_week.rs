@@ -54,11 +54,16 @@ impl<P: PropertyPort> RegularHoursDistributionRule for RegularHoursByWorkWeekRul
             .fixed(&RegularHoursByWorkWeekRuleConfig.default_values());
         let day_start_and_end_time = day_start_and_end_time(&params);
 
-        let period_end_date = self.property.period_end_date(shift.property_id());
-        let work_week = WeeklyDateRange::with_end_date(period_end_date)
-            .range_containing_date(shift.shift_date());
+        // Without a property there is no work week for the shift to span.
+        let spanned_week = shift
+            .property_id()
+            .map(|property_id| {
+                WeeklyDateRange::with_end_date(self.property.period_end_date(property_id))
+                    .range_containing_date(shift.shift_date())
+            })
+            .filter(|work_week| shift_spans_week(work_week, shift, day_start_and_end_time));
 
-        if shift_spans_week(&work_week, shift, day_start_and_end_time) {
+        if let Some(work_week) = spanned_week {
             let day_split_time = work_week
                 .end_date()
                 .plus_days(1)
@@ -99,6 +104,7 @@ fn shift_spans_week(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::rules::rule_class::RuleClass;
@@ -108,7 +114,7 @@ mod tests {
     struct FixedPeriod(LocalDate);
 
     impl PropertyPort for FixedPeriod {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             self.0
         }
     }
@@ -120,8 +126,8 @@ mod tests {
 
     fn rule_item(params: RuleParams) -> RuleItem {
         RuleItem::new(
-            11,
-            1,
+            RuleItemId::from_u128(11),
+            RuleSetId::from_u128(1),
             "Regular hours by work week",
             RuleClass::RegHoursByWorkWeekRhd,
             params,
@@ -130,14 +136,15 @@ mod tests {
 
     fn shift_from_to(start: joda_rs::LocalDateTime, end: joda_rs::LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             start.to_local_date(),
             ShiftType::Actual,
             Vec::new(),
         )
         .with_times(Some(start), Some(end))
+        .with_property_id(PropertyId::from_u128(1))
     }
 
     #[test]
@@ -205,6 +212,7 @@ mod tests {
 /// path instead.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_type::PunchType;
     use crate::common::enums::shift_type::ShiftType;
@@ -227,7 +235,7 @@ mod java_parity_tests {
     struct TodaysWorkWeek;
 
     impl PropertyPort for TodaysWorkWeek {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             today()
         }
     }
@@ -238,7 +246,7 @@ mod java_parity_tests {
 
     fn punch(punch_type: PunchType, time: joda_rs::LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(
-            0,
+            EmployeeShiftPunchId::from_u128(0),
             punch_type,
             crate::common::enums::punch_source::PunchSource::Clock,
             time,
@@ -250,15 +258,16 @@ mod java_parity_tests {
         end: joda_rs::LocalDateTime,
         punches: Vec<EmployeeShiftPunch>,
     ) -> EmployeeShift {
-        EmployeeShift::new(1, 1, 1, today(), ShiftType::Actual, punches)
-            .with_property_id(1)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, punches)
+            .with_property_id(PropertyId::from_u128(1))
             .with_times(Some(start), Some(end))
+        .with_property_id(PropertyId::from_u128(1))
     }
 
     fn rule_item() -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "",
             RuleClass::RegHoursByWorkWeekRhd,
             RegularHoursByWorkWeekRuleConfig.default_values(),
@@ -275,13 +284,13 @@ mod java_parity_tests {
         assert_eq!(distribution.date(), date);
         assert_eq!(distribution.hours(), hours);
         assert_eq!(distribution.original_hours(), hours);
-        assert_eq!(distribution.hours_rule_item_id(), Some(1));
+        assert_eq!(distribution.hours_rule_item_id(), Some(RuleItemId::from_u128(1)));
         assert_eq!(
             distribution.hours_distribution_type_id(),
             Some(HoursDistributionType::REGULAR_ID)
         );
         assert_eq!(distribution.rate_rule_item_id(), None);
-        assert_eq!(distribution.property_id(), 1);
+        assert_eq!(distribution.property_id(), Some(PropertyId::from_u128(1)));
     }
 
     #[test]
@@ -365,9 +374,9 @@ mod java_parity_tests {
         let start = midnight_tomorrow().minus_hours(4).minus_minutes(2);
         let end = midnight_tomorrow().plus_hours(6);
         let mut shift = EmployeeShift::new(
-            1,
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
             today(),
             ShiftType::Schedule,
             vec![
@@ -377,7 +386,7 @@ mod java_parity_tests {
                 punch(PunchType::Out, end),
             ],
         )
-        .with_property_id(1)
+        .with_property_id(PropertyId::from_u128(1))
         .with_times(Some(start), Some(end));
         shift.calc_worked_hours();
 

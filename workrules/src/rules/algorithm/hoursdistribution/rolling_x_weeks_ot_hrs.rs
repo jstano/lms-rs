@@ -103,12 +103,14 @@ impl<P: EmployeeShiftPort> RollingXWeeksOTHrsRule<P> {
                 ShiftType::Actual
             };
 
-            if let Some(totals) = self.shifts.net_and_ot_hours_for_period(
-                time_card.employee_id(),
-                &prior_weeks,
-                shift_type,
-                false,
-            ) {
+            if let Some(employee_id) = time_card.employee_id()
+                && let Some(totals) = self.shifts.net_and_ot_hours_for_period(
+                    employee_id,
+                    &prior_weeks,
+                    shift_type,
+                    false,
+                )
+            {
                 rolling.hours += totals.net_hours;
                 rolling.ot += totals.ot_hours;
             }
@@ -231,6 +233,7 @@ impl<P: EmployeeShiftPort> HoursDistributionRule for RollingXWeeksOTHrsRule<P> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, HoursDistributionTypeId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee::Employee;
@@ -244,20 +247,20 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    pub(super) const JOB: i32 = 1;
-    pub(super) const REGULAR: i32 = 1;
-    pub(super) const OVERTIME: i32 = 2;
+    pub(super) const JOB: JobId = JobId::from_u128(1);
+    pub(super) const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    pub(super) const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
 
     /// The DAO, answering fixed prior-window totals.
     pub(super) struct PriorWeeks(pub Option<NetAndOtHours>);
 
     impl EmployeeShiftPort for PriorWeeks {
-        fn net_actual_hours_in_period(&self, _employee_id: i32, _period: &DateRange) -> f64 {
+        fn net_actual_hours_in_period(&self, _employee_id: EmployeeId, _period: &DateRange) -> f64 {
             0.0
         }
         fn is_scheduled(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _date_time: LocalDateTime,
             _grace_pre_schedule: i32,
             _grace_post_schedule: i32,
@@ -266,7 +269,7 @@ mod tests {
         }
         fn net_and_ot_hours_for_period(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _period: &DateRange,
             _shift_type: ShiftType,
             _home_dept_only: bool,
@@ -291,12 +294,12 @@ mod tests {
 
     pub(super) fn employee(pay_type: EmployeePayType) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 work_week().start_date(),
                 work_week().end_date(),
@@ -307,18 +310,18 @@ mod tests {
         )
     }
 
-    pub(super) fn distribution(date: LocalDate, type_id: i32, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, date, Some(type_id), hours, 0.0)
+    pub(super) fn distribution(date: LocalDate, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
+        HoursDistribution::new(PropertyId::from_u128(1), date, Some(type_id), hours, 0.0)
     }
 
     pub(super) fn shift(
-        id: i32,
+        id: EmployeeShiftId,
         date: LocalDate,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
         EmployeeShift::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             JOB,
             date,
             crate::common::enums::shift_type::ShiftType::Actual,
@@ -341,13 +344,13 @@ mod tests {
         let mut params = RuleParams::new();
         params.set(WEEKLY_LIMIT_PROP, limit);
         params.set(WEEKS, weeks);
-        RuleItem::new(1, 1, "", RuleClass::RollingXWeeksOtHdr, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "", RuleClass::RollingXWeeksOtHdr, params)
     }
 
     pub(super) fn rows(
         card: &TimeCardData,
         shift_index: usize,
-    ) -> Vec<(LocalDate, Option<i32>, f64)> {
+    ) -> Vec<(LocalDate, Option<HoursDistributionTypeId>, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -358,7 +361,7 @@ mod tests {
     #[test]
     fn a_single_week_under_the_limit_pays_nothing() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![distribution(jan(1), REGULAR, 8.0)],
         )]);
@@ -373,7 +376,7 @@ mod tests {
         // With weeks = 1 the port is never consulted, so a rule wired to a
         // panicking one would still work.
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![distribution(jan(1), REGULAR, 12.0)],
         )]);
@@ -392,11 +395,11 @@ mod tests {
         // 2015-12-22 — so the card is summed and the port ignored.
         let mut card = card(vec![
             shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 LocalDate::of(2015, 12, 28),
                 vec![distribution(LocalDate::of(2015, 12, 28), REGULAR, 30.0)],
             ),
-            shift(2, jan(1), vec![distribution(jan(1), REGULAR, 12.0)]),
+            shift(EmployeeShiftId::from_u128(2), jan(1), vec![distribution(jan(1), REGULAR, 12.0)]),
         ]);
 
         RollingXWeeksOTHrsRule::new(PriorWeeks(Some(NetAndOtHours {
@@ -416,7 +419,7 @@ mod tests {
     #[test]
     fn a_window_reaching_before_the_dataset_uses_the_port() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![distribution(jan(1), REGULAR, 12.0)],
         )]);
@@ -438,7 +441,7 @@ mod tests {
     fn a_port_that_answers_nothing_leaves_the_totals_at_zero() {
         // Java's `result != null && result[0] != null` guard.
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![distribution(jan(1), REGULAR, 12.0)],
         )]);
@@ -451,7 +454,7 @@ mod tests {
     #[test]
     fn overtime_already_paid_in_the_prior_window_is_not_paid_again() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![distribution(jan(1), REGULAR, 12.0)],
         )]);
@@ -476,14 +479,14 @@ mod tests {
         let prior = LocalDate::of(2015, 12, 28);
         let mut card = card(vec![
             shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 prior,
                 vec![
                     distribution(prior, REGULAR, 40.0),
                     distribution(prior, HoursDistributionType::DT_ID, 4.0),
                 ],
             ),
-            shift(2, jan(1), vec![distribution(jan(1), REGULAR, 8.0)]),
+            shift(EmployeeShiftId::from_u128(2), jan(1), vec![distribution(jan(1), REGULAR, 8.0)]),
         ]);
 
         no_prior_weeks().execute(&mut card, &work_week(), &item("40.0", "2"));
@@ -498,7 +501,7 @@ mod tests {
     #[test]
     fn a_salaried_exempt_shift_neither_counts_nor_pays() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![distribution(jan(1), REGULAR, 50.0)],
         )])
@@ -513,7 +516,7 @@ mod tests {
     fn the_shifts_own_distribution_list_is_left_sorted_by_date() {
         // `sortHoursDistributions` sorts in place, not a copy.
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![
                 distribution(jan(3), REGULAR, 2.0),
@@ -533,7 +536,7 @@ mod tests {
     #[test]
     fn a_distribution_outside_the_work_week_is_not_counted() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![
                 distribution(jan(1), REGULAR, 8.0),
@@ -555,7 +558,7 @@ mod tests {
     #[test]
     fn a_property_with_no_overtime_bucket_pays_nothing() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             jan(1),
             vec![distribution(jan(1), REGULAR, 50.0)],
         )])
@@ -591,6 +594,7 @@ mod tests {
 /// plainly meant to say and is strictly stronger.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::EmployeeShiftId;
     use super::tests::{
         OVERTIME, REGULAR, card, distribution, item, jan, no_prior_weeks, rows, shift, work_week,
     };
@@ -600,8 +604,8 @@ mod java_parity_tests {
     #[test]
     fn for_a_single_week_shifts_over_the_rolling_limit_will_be_added_as_ot() {
         let mut card = card(vec![
-            shift(1, jan(1), vec![distribution(jan(1), REGULAR, 10.0)]),
-            shift(2, jan(3), vec![distribution(jan(3), REGULAR, 5.0)]),
+            shift(EmployeeShiftId::from_u128(1), jan(1), vec![distribution(jan(1), REGULAR, 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), jan(3), vec![distribution(jan(3), REGULAR, 5.0)]),
         ]);
 
         no_prior_weeks().execute(&mut card, &work_week(), &item("10", "1"));
@@ -617,8 +621,8 @@ mod java_parity_tests {
     #[test]
     fn for_multiple_weeks_the_prior_window_counts_toward_the_limit() {
         let mut card = card(vec![
-            shift(1, jan(1), vec![distribution(jan(1), REGULAR, 10.0)]),
-            shift(2, jan(3), vec![distribution(jan(3), REGULAR, 5.0)]),
+            shift(EmployeeShiftId::from_u128(1), jan(1), vec![distribution(jan(1), REGULAR, 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), jan(3), vec![distribution(jan(3), REGULAR, 5.0)]),
         ]);
 
         // `getNetAndOTHoursForPeriod(employee, _, ACTUAL, false) >> [16.0d, 0.0d]`
@@ -645,14 +649,14 @@ mod java_parity_tests {
     fn rule_correctly_backfills_shift_ot_on_spanning_distributions() {
         let mut card = card(vec![
             shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 jan(1),
                 vec![
                     distribution(jan(1), REGULAR, 5.0),
                     distribution(jan(2), REGULAR, 5.0),
                 ],
             ),
-            shift(2, jan(3), vec![distribution(jan(3), REGULAR, 5.0)]),
+            shift(EmployeeShiftId::from_u128(2), jan(3), vec![distribution(jan(3), REGULAR, 5.0)]),
         ]);
 
         no_prior_weeks().execute(&mut card, &work_week(), &item("4", "1"));

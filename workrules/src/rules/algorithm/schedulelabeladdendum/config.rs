@@ -3,6 +3,7 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/common/labor/rules/algorithm/schedulelabeladdendum/`.
 //! Display names in validation messages are placeholders; the conditions are exact.
 
+use ids::EarningTypeId;
 use crate::rules::algorithm::schedulelabel::config::SCHEDULE_LABEL;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
@@ -66,14 +67,14 @@ impl RuleConfig for AccrualBalanceLabelAddendumRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(SCHEDULE_LABEL, "");
-        p.set(ACCRUAL_PROP, "0");
+        p.set(ACCRUAL_PROP, "");
         p
     }
     fn validate(&self, p: &RuleParams) -> ValidationResults {
         let p = &p.fixed(&self.default_values());
         let mut r = ValidationResults::new();
         validate_label_text(p.get(SCHEDULE_LABEL).unwrap_or(""), &mut r);
-        if p.int_at(ACCRUAL_PROP) <= 0 {
+        if p.try_id_at::<EarningTypeId>(ACCRUAL_PROP).is_none() {
             r.push("Accrual must be selected".to_string());
         }
         r
@@ -126,13 +127,13 @@ mod tests {
 
     #[test]
     fn label_text_and_accrual_are_validated() {
-        let ok = rule_params! { SCHEDULE_LABEL => "VAC", ACCRUAL_PROP => "3" };
+        let ok = rule_params! { SCHEDULE_LABEL => "VAC", ACCRUAL_PROP => "00000000-0000-0000-0000-000000000003" };
         assert!(
             AccrualBalanceLabelAddendumRuleConfig
                 .validate(&ok)
                 .is_empty()
         );
-        let bad = rule_params! { SCHEDULE_LABEL => "", ACCRUAL_PROP => "0" };
+        let bad = rule_params! { SCHEDULE_LABEL => "", ACCRUAL_PROP => "" };
         assert_eq!(
             AccrualBalanceLabelAddendumRuleConfig.validate(&bad).len(),
             2

@@ -20,6 +20,7 @@
 //! [`weighted_ot_rate_validate`], which does not call [`overtime_rate_validate`]
 //! at all.
 
+use ids::EarningTypeId;
 use crate::common::json_ids::ids_for_key;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
@@ -32,7 +33,7 @@ pub const PREMIUM_TYPES: &str = "premiumTypes";
 
 /// The earning-type ids a rule's `premiumTypes` parameter selects.
 /// `OvertimeRateRuleConfig.getPremiumEarningTypeIdsList(Map)`.
-pub fn earning_type_ids(params: &RuleParams) -> Vec<i32> {
+pub fn earning_type_ids(params: &RuleParams) -> Vec<EarningTypeId> {
     ids_for_key(PREMIUM_TYPES, params)
 }
 

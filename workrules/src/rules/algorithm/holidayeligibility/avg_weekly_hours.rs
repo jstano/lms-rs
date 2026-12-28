@@ -27,7 +27,7 @@ impl HolidayEligibilityRule for AvgWeeklyHoursRule {
         let params = params.fixed(&AvgWeeklyHoursRuleConfig.default_values());
         let employee = employee_of(dataset);
         eligibility.fixed_costs = 0.0;
-        eligibility.earning_type_id = Some(params.int_at(HOLIDAY_EARNING_PROP));
+        eligibility.earning_type_id = params.id_at(HOLIDAY_EARNING_PROP);
         eligibility.eligible_worked = params.bool_at(util::ELIGIBLE_WORKED);
         eligibility.eligible_not_worked = params.bool_at(util::ELIGIBLE_NOT_WORKED);
 
@@ -81,6 +81,7 @@ fn average_weekly_hours(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeShiftId, HolidayId, HolidayTypeId, JobId, PropertyId};
     use super::super::hours::HolidayEligibilityHours;
     use super::super::no_holiday::test_support::{Fakes, worker};
     use super::*;
@@ -90,7 +91,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn holiday() -> Holiday {
-        Holiday::new(1, 1, LocalDate::of(2024, 3, 20), "h", 1)
+        Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), LocalDate::of(2024, 3, 20), "h", HolidayTypeId::from_u128(1))
     }
     fn params(pairs: &[(&str, &str)]) -> RuleParams {
         let mut p = RuleParams::new();
@@ -105,9 +106,9 @@ mod tests {
     /// A worker who put in `hours` on the holiday at the given regular rate.
     fn card(hours: f64) -> TimeCardData {
         let shift = EmployeeShift::new(
-            1,
-            7,
-            3,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 20),
             ShiftType::Actual,
             Vec::new(),
@@ -122,7 +123,7 @@ mod tests {
 
     fn base() -> Vec<(&'static str, &'static str)> {
         vec![
-            (HOLIDAY_EARNING_PROP, "5"),
+            (HOLIDAY_EARNING_PROP, "00000000-0000-0000-0000-000000000005"),
             ("weeksBack", "4"),
             ("startCalculationFrom", "PD"),
             ("paymentBasis", "[[0,20,4],[20.01,100,8]]"),
@@ -150,7 +151,7 @@ mod tests {
         // 120h / 4 weeks = 30 -> second band.
         assert_eq!(out.eligible_hours, 8.0);
         assert_eq!(out.avg_day, 6.0);
-        assert_eq!(out.earning_type_id, Some(5));
+        assert_eq!(out.earning_type_id, Some(EarningTypeId::from_u128(5)));
         assert!(out.eligible_worked && out.eligible_not_worked);
         assert_eq!(out.rate, 20.0);
         assert_eq!(out.fixed_costs, 0.0);

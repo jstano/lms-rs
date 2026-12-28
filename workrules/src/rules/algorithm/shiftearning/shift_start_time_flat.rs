@@ -89,7 +89,10 @@ impl<E: EmployeeEarningPort> ShiftEarningRule for ShiftStartTimeFlatRule<E> {
         });
 
         if starts_in_premium_period {
-            let mut earning = new_shift_earning(shift, params.int_at(EARNING), rule_item, true);
+            let Some(earning_type_id) = params.id_at(EARNING) else {
+                return;
+            };
+            let mut earning = new_shift_earning(shift, earning_type_id, rule_item, true);
             earning.set_dollars(round_to(
                 params.double_at(DIFF_RATE_PROP) * shift.net_hours_using(use_actual),
                 2,
@@ -107,6 +110,7 @@ impl<E: EmployeeEarningPort> ShiftEarningRule for ShiftStartTimeFlatRule<E> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -123,14 +127,14 @@ mod tests {
     }
     fn shift(start: LocalDateTime, end: LocalDateTime, net: f64) -> EmployeeShift {
         EmployeeShift::new(
-            7,
-            1,
-            9,
+            EmployeeShiftId::from_u128(7),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(9),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, start),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, end),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, start),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, end),
             ],
         )
         .with_times(Some(start), Some(end))
@@ -141,13 +145,13 @@ mod tests {
         ShiftStartTimeFlatRule::new(SavedEarnings::default()).execute(
             s,
             &mut c,
-            &RuleItem::new(2, 1, "SST", RuleClass::ShiftStartFlatDif, p),
+            &RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "SST", RuleClass::ShiftStartFlatDif, p.or_nil_id("earning")),
         );
         c
     }
     fn night() -> RuleParams {
         rule_params! {
-            DIFF_RATE_PROP => "0.5", EARNING => "3", START_TIME_PROP => "22:00:00",
+            DIFF_RATE_PROP => "0.5", EARNING => "00000000-0000-0000-0000-000000000003", START_TIME_PROP => "22:00:00",
             END_TIME_PROP => "06:00:00", ACTUAL_PUNCH_PROP => "false"
         }
     }
@@ -161,7 +165,7 @@ mod tests {
             (e.dollars(), e.hours(), e.rate(), e.total_dollars()),
             (4.0, 0.0, 0.0, 4.0)
         );
-        assert_eq!(e.shift_id(), Some(7));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(7)));
     }
 
     #[test]
@@ -195,9 +199,9 @@ mod tests {
     #[test]
     fn a_shift_without_both_times_or_with_no_in_punch_pays_nothing() {
         let open = EmployeeShift::new(
-            7,
-            1,
-            9,
+            EmployeeShiftId::from_u128(7),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(9),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             Vec::new(),
@@ -205,9 +209,9 @@ mod tests {
         .with_times(Some(at(6, 23, 0)), None);
         assert!(run(&open, night()).earnings().is_empty());
         let no_in = EmployeeShift::new(
-            7,
-            1,
-            9,
+            EmployeeShiftId::from_u128(7),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(9),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             Vec::new(),

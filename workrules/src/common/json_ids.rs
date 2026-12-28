@@ -5,70 +5,55 @@
 //!
 //! Rules carry multi-select settings — which earning types, which holiday
 //! types, which jobs — as a JSON array of ids in a single parameter string:
-//! `"[1,2,3]"`. Thirty-six call sites across the tree, all of this one shape.
+//! `["<uuid>", ...]`. Thirty-six call sites across the tree, all of this one shape.
 //!
-//! # Bad JSON is empty, not an error
-//!
-//! `getIdList` catches `JSONException`, prints the stack trace, and returns
-//! `Collections.EMPTY_LIST`. So a malformed parameter silently configures the
-//! rule with nothing selected rather than aborting the calculation — the
-//! opposite of the choice `RuleParams::int_at` makes for a malformed number
-//! (divergence 9), and faithful to each.
-//!
-//! A missing key is the same: `getIdsListForKey` passes `null` through to
-//! `new JSONArray(null)`, which throws and is caught.
-//!
-//! Only the rest of `JSONUtils` — object building, `collectionToJSONArray` —
-//! stays out; nothing in the rules tree writes JSON.
+//! A malformed or missing list configures the rule with nothing selected.
 
 use crate::rules::params::RuleParams;
+use std::str::FromStr;
 
-/// The id list a rule parameter holds. `getIdsListForKey(String, Map)`.
+/// The ID list a rule parameter holds: `["<uuid>", ...]`.
 ///
-/// A missing, empty or malformed value is an empty list.
-pub fn ids_for_key(key: &str, params: &RuleParams) -> Vec<i32> {
+/// A missing, empty or malformed value is an empty list, and one bad element
+/// empties the whole list.
+pub fn ids_for_key<T: FromStr>(key: &str, params: &RuleParams) -> Vec<T> {
     params.get(key).map(id_list).unwrap_or_default()
 }
 
-/// Parse `"[1,2,3]"`. `getIdList(String)`.
-///
-/// Java reads each element with `JSONArray.getInt`, which coerces a quoted
-/// `"1"` and a `1.0` to `1` and throws on anything else — and the throw is
-/// caught one frame up, discarding the **whole** list rather than the bad
-/// element. That is reproduced: one unparseable entry empties the result.
-pub fn id_list(value: &str) -> Vec<i32> {
-    let Ok(parsed) = serde_json::from_str::<Vec<serde_json::Value>>(value) else {
-        return Vec::new();
-    };
-
-    let mut ids = Vec::with_capacity(parsed.len());
-    for element in parsed {
-        match element_as_int(&element) {
-            Some(id) => ids.push(id),
-            None => return Vec::new(),
-        }
-    }
-    ids
+/// Parse a JSON array of ID strings, as [`ids_for_key`] does.
+pub fn id_list<T: FromStr>(value: &str) -> Vec<T> {
+    serde_json::from_str::<Vec<String>>(value)
+        .ok()
+        .and_then(|elements| elements.iter().map(|e| e.parse().ok()).collect())
+        .unwrap_or_default()
 }
 
-/// Parse `"[1,2,3]"`, refusing malformed input. `getIdsFromJSON(String)`.
+/// Parse a JSON array of ID strings, refusing malformed input.
 ///
 /// # Panics
 ///
-/// If the value is not a JSON array of integers. Java declares this one
-/// `throws JSONException` and `CaliforniaExtSpecialJobOTHrsRuleImpl` calls it
-/// without a catch, so a corrupt `specDaysOfWeek` or `specJobs` parameter
-/// aborts the calculation. That is the third spelling of this operation in the
-/// tree: [`id_list`] swallows the error and configures the rule with nothing,
-/// `EarningTypePaySet::from_json_string` panics, and so does this. All three
-/// are faithful to their Java.
-///
-/// [`id_list`]: crate::common::json_ids::id_list
-pub fn ids_from_json(value: &str) -> Vec<i32> {
-    let parsed: Vec<serde_json::Value> = serde_json::from_str(value)
-        .unwrap_or_else(|_| panic!("rule parameter is not a JSON array: {value:?}"));
+/// If the value is not a JSON array of IDs, so that a corrupt parameter aborts
+/// the calculation.
+pub fn ids_from_json<T: FromStr>(value: &str) -> Vec<T> {
+    serde_json::from_str::<Vec<String>>(value)
+        .unwrap_or_else(|_| panic!("rule parameter is not a JSON array of IDs: {value:?}"))
+        .iter()
+        .map(|element| {
+            element
+                .parse()
+                .unwrap_or_else(|_| panic!("JSON array element is not an ID: {element}"))
+        })
+        .collect()
+}
 
-    parsed
+/// A list of numbers that are not IDs, refusing malformed input.
+///
+/// # Panics
+///
+/// If the value is not a JSON array of numbers.
+pub fn ints_from_json(value: &str) -> Vec<i32> {
+    serde_json::from_str::<Vec<serde_json::Value>>(value)
+        .unwrap_or_else(|_| panic!("rule parameter is not a JSON array: {value:?}"))
         .iter()
         .map(|element| {
             element_as_int(element)
@@ -77,87 +62,78 @@ pub fn ids_from_json(value: &str) -> Vec<i32> {
         .collect()
 }
 
-/// `JSONArray.getInt(i)`'s coercions: a number truncated toward zero, or a
-/// string that parses as one.
+/// A list of numbers that are not IDs, such as days of the week: `"[2,3]"`.
+///
+/// Numbers may be quoted and are truncated toward zero. A missing or malformed
+/// value, or one bad element, is an empty list.
+pub fn ints_for_key(key: &str, params: &RuleParams) -> Vec<i32> {
+    params.get(key).map(int_list).unwrap_or_default()
+}
+
+fn int_list(value: &str) -> Vec<i32> {
+    serde_json::from_str::<Vec<serde_json::Value>>(value)
+        .ok()
+        .and_then(|elements| elements.iter().map(element_as_int).collect())
+        .unwrap_or_default()
+}
+
 fn element_as_int(element: &serde_json::Value) -> Option<i32> {
     match element {
         serde_json::Value::Number(number) => number.as_f64().map(|value| value as i32),
-        serde_json::Value::String(text) => text
-            .parse::<i32>()
-            .ok()
-            .or_else(|| text.parse::<f64>().ok().map(|value| value as i32)),
+        serde_json::Value::String(text) => text.parse::<f64>().ok().map(|value| value as i32),
         _ => None,
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use ids::JobId;
     use super::*;
     use crate::rule_params;
 
+    const ONE: &str = "00000000-0000-0000-0000-000000000001";
+
     #[test]
     fn a_json_array_of_ids_parses() {
-        assert_eq!(id_list("[1,2,3]"), vec![1, 2, 3]);
-        assert_eq!(id_list("[]"), Vec::<i32>::new());
-        assert_eq!(id_list("[7]"), vec![7]);
+        assert_eq!(id_list::<JobId>(&format!("[\"{ONE}\"]")), vec![JobId::from_u128(1)]);
+        assert_eq!(id_list::<JobId>("[]"), Vec::new());
     }
 
     #[test]
-    fn whitespace_is_not_significant() {
-        assert_eq!(id_list("[ 1, 2 , 3 ]"), vec![1, 2, 3]);
+    fn a_bad_list_or_element_is_an_empty_list() {
+        assert_eq!(id_list::<JobId>("not json"), Vec::new());
+        assert_eq!(id_list::<JobId>("[1,2]"), Vec::new());
+        assert_eq!(id_list::<JobId>(&format!("[\"{ONE}\",\"x\"]")), Vec::new());
     }
 
     #[test]
-    fn json_getint_coerces_strings_and_decimals() {
-        assert_eq!(id_list("[\"4\"]"), vec![4]);
-        assert_eq!(id_list("[4.0]"), vec![4]);
-        assert_eq!(
-            id_list("[4.7]"),
-            vec![4],
-            "truncated toward zero, as Java does"
-        );
+    fn a_missing_key_is_an_empty_list() {
+        assert_eq!(ids_for_key::<JobId>("missing", &RuleParams::new()), Vec::new());
     }
 
     #[test]
-    fn malformed_json_is_an_empty_list_not_a_panic() {
-        // Java prints a stack trace and returns EMPTY_LIST; the rule then runs
-        // configured with nothing selected.
-        assert_eq!(id_list("not json"), Vec::<i32>::new());
-        assert_eq!(id_list("[1,2"), Vec::<i32>::new());
-        assert_eq!(id_list(""), Vec::<i32>::new());
-    }
-
-    #[test]
-    fn one_bad_element_discards_the_whole_list() {
-        // getInt throws mid-loop and the catch is outside it, so the partially
-        // built list never escapes.
-        assert_eq!(id_list("[1,{},3]"), Vec::<i32>::new());
-        assert_eq!(id_list("[1,null,3]"), Vec::<i32>::new());
-    }
-
-    #[test]
-    fn the_unchecked_parser_panics_where_the_checked_one_returns_empty() {
-        assert_eq!(ids_from_json("[1,2,3]"), vec![1, 2, 3]);
-        assert_eq!(ids_from_json("[]"), Vec::<i32>::new());
+    #[should_panic(expected = "not an integer")]
+    fn the_unchecked_integer_parser_rejects_a_bad_element() {
+        let _ = ints_from_json("[1,\"x\"]");
     }
 
     #[test]
     #[should_panic(expected = "not a JSON array")]
     fn the_unchecked_parser_rejects_malformed_json() {
-        let _ = ids_from_json("not json");
+        let _ = ids_from_json::<JobId>("not json");
     }
 
     #[test]
-    #[should_panic(expected = "not an integer")]
+    #[should_panic(expected = "not an ID")]
     fn the_unchecked_parser_rejects_a_bad_element() {
-        let _ = ids_from_json("[1,{},3]");
+        let _ = ids_from_json::<JobId>("[\"x\"]");
     }
 
     #[test]
-    fn a_missing_key_is_an_empty_list() {
-        let params = rule_params! { "holidayTypes" => "[1,2]" };
+    fn numbers_that_are_not_ids_are_read_as_integers() {
+        let params = rule_params! { "days" => "[2,\"3\",4.7]" };
 
-        assert_eq!(ids_for_key("holidayTypes", &params), vec![1, 2]);
-        assert_eq!(ids_for_key("earningTypes", &params), Vec::<i32>::new());
+        assert_eq!(ints_for_key("days", &params), vec![2, 3, 4]);
+        assert_eq!(ints_for_key("missing", &params), Vec::<i32>::new());
     }
 }

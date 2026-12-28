@@ -38,7 +38,7 @@
 use crate::common::dates::{duration_in_fractional_hours, translate_dow_from_iso};
 use crate::common::enums::punch_type::PunchType;
 use crate::common::enums::uom::UOM;
-use crate::common::json_ids::ids_for_key;
+use crate::common::json_ids::ints_for_key;
 use crate::common::numbers::round_to;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::rule_item::RuleItem;
@@ -134,7 +134,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> ShiftEarningRule
         let min_between = params.double_at(MIN_HRS_BETWEEN);
         let min_paid = params.double_at(MIN_HOURS_PAID);
         let max_paid = params.double_at(MAX_HOURS_PAID);
-        let dows = ids_for_key(DOW_PROP, &params);
+        let dows = ints_for_key(DOW_PROP, &params);
 
         let (Some(shift_start), Some(shift_end)) = (
             shift.punch_time_of_type(PunchType::In, use_actual),
@@ -175,7 +175,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> ShiftEarningRule
             }
             premium_hours = premium_hours.max(min_paid).min(max_paid);
 
-            let earning_type_id = params.int_at(EARNING);
+            let Some(earning_type_id) = params.id_at(EARNING) else {
+                continue;
+            };
             let Some(earning_type) = self.earning_types.find_by_id(earning_type_id) else {
                 continue;
             };
@@ -206,6 +208,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> ShiftEarningRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -224,21 +227,21 @@ mod tests {
     fn at(hours: i64) -> LocalDateTime {
         base().plus_hours(hours)
     }
-    fn p(id: i32, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
+    fn p(id: EmployeeShiftPunchId, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, t, PunchSource::Clock, when)
     }
     /// A shift of IN/OUT hours-from-midnight with optional `(break start, minutes)`.
     fn shift(in_h: i64, out_h: i64, brk: Option<(i64, i64)>) -> EmployeeShift {
-        let mut punches = vec![p(1, PunchType::In, at(in_h))];
+        let mut punches = vec![p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(in_h))];
         if let Some((start, minutes)) = brk {
-            punches.push(p(2, PunchType::Break, at(start)));
-            punches.push(p(3, PunchType::Back, at(start).plus_minutes(minutes)));
+            punches.push(p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, at(start)));
+            punches.push(p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, at(start).plus_minutes(minutes)));
         }
-        punches.push(p(4, PunchType::Out, at(out_h)));
+        punches.push(p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, at(out_h)));
         EmployeeShift::new(
-            5,
-            1,
-            9,
+            EmployeeShiftId::from_u128(5),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(9),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             punches,
@@ -247,7 +250,7 @@ mod tests {
     }
     fn run(s: &EmployeeShift, uom: UOM, extra: &[(&str, &str)]) -> TimeCardData {
         let mut params = rule_params! {
-            DIFF_RATE_PROP => "2", EARNING => "3", START_TIME_PROP => "22:00:00",
+            DIFF_RATE_PROP => "2", EARNING => "00000000-0000-0000-0000-000000000003", START_TIME_PROP => "22:00:00",
             END_TIME_PROP => "06:00:00", ACTUAL_PUNCH_PROP => "false"
         };
         for (k, v) in extra {
@@ -262,7 +265,7 @@ mod tests {
         .execute(
             s,
             &mut c,
-            &RuleItem::new(2, 1, "TOD", RuleClass::TimeOfDayDifRateDif, params),
+            &RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "TOD", RuleClass::TimeOfDayDifRateDif, params),
         );
         c
     }
@@ -275,7 +278,7 @@ mod tests {
             (e.hours(), e.rate(), e.dollars(), e.total_dollars()),
             (5.0, 2.0, 0.0, 10.0)
         );
-        assert_eq!(e.shift_id(), Some(5));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(5)));
     }
 
     #[test]

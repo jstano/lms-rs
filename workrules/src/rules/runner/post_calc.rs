@@ -28,6 +28,7 @@
 //! Java resolves rule sets through `RuleUtils`; here the caller supplies
 //! `rule_set_for(job_id, date)`, as for the other runners.
 
+use ids::JobId;
 use crate::entity::rule_set::RuleSet;
 use crate::entity::time_card::TimeCard;
 use crate::rules::algorithm::postcalc::PostCalcRule;
@@ -53,7 +54,7 @@ impl<'r, P: PropertyPort> PostCalcRunner<'r, P> {
     pub fn run_rules<'a>(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         self.run_shift_rules(time_card, &rule_set_for);
         self.run_daily_rules(time_card, &rule_set_for);
@@ -64,7 +65,7 @@ impl<'r, P: PropertyPort> PostCalcRunner<'r, P> {
     fn run_shift_rules<'a>(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_set_for: &impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: &impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         // Java streams the live list; the rules add earnings, never shifts.
         let count = time_card.shifts().len();
@@ -94,7 +95,7 @@ impl<'r, P: PropertyPort> PostCalcRunner<'r, P> {
     fn run_daily_rules<'a>(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_set_for: &impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: &impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         if !time_card.has_shifts_or_earnings() {
             return;
@@ -128,7 +129,7 @@ impl<'r, P: PropertyPort> PostCalcRunner<'r, P> {
     fn run_weekly_rules<'a>(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_set_for: &impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: &impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         if !time_card.has_shifts_or_earnings() {
             return;
@@ -161,7 +162,7 @@ impl<'r, P: PropertyPort> PostCalcRunner<'r, P> {
     fn run_pay_period_rules<'a>(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_set_for: &impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: &impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         if !time_card.has_shifts_or_earnings() {
             return;
@@ -182,7 +183,7 @@ impl<'r, P: PropertyPort> PostCalcRunner<'r, P> {
     fn rule_set_for_range<'a>(
         time_card: &dyn TimeCard,
         period: &DateRange,
-        rule_set_for: &impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: &impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) -> Option<&'a RuleSet> {
         let home = time_card
             .employee()?
@@ -198,6 +199,8 @@ impl<'r, P: PropertyPort> PostCalcRunner<'r, P> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId, UserId};
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -214,8 +217,8 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    const HOME_JOB: i32 = 10;
-    const OTHER_JOB: i32 = 11;
+    const HOME_JOB: JobId = JobId::from_u128(10);
+    const OTHER_JOB: JobId = JobId::from_u128(11);
     type Log = Rc<RefCell<Vec<String>>>;
 
     fn d(day: i32) -> LocalDate {
@@ -234,7 +237,7 @@ mod tests {
         ) {
             self.0
                 .borrow_mut()
-                .push(format!("shift {} item{} {set}", shift.id(), item.id()));
+                .push(format!("shift {} item{} {set}", shift.id().uuid().as_u128(), item.id().uuid().as_u128()));
         }
         fn execute_daily(
             &self,
@@ -245,7 +248,7 @@ mod tests {
         ) {
             self.0
                 .borrow_mut()
-                .push(format!("daily {date} item{} {set}", item.id()));
+                .push(format!("daily {date} item{} {set}", item.id().uuid().as_u128()));
         }
         fn execute_weekly(
             &self,
@@ -258,7 +261,7 @@ mod tests {
                 "weekly {}..{} item{} {set}",
                 week.start_date(),
                 week.end_date(),
-                item.id()
+                item.id().uuid().as_u128()
             ));
         }
         fn execute_pay_period(
@@ -272,7 +275,7 @@ mod tests {
                 "period {}..{} item{} {set}",
                 p.start_date(),
                 p.end_date(),
-                item.id()
+                item.id().uuid().as_u128()
             ));
         }
     }
@@ -286,7 +289,7 @@ mod tests {
             _i: &RuleItem,
             _s: &str,
         ) {
-            shift.approve(5, LocalDate::of(2014, 5, 7).at_start_of_day());
+            shift.approve(UserId::from_u128(5), LocalDate::of(2014, 5, 7).at_start_of_day());
         }
     }
     struct Registry {
@@ -307,7 +310,7 @@ mod tests {
     }
     struct Property;
     impl PropertyPort for Property {
-        fn period_end_date(&self, _p: i32) -> LocalDate {
+        fn period_end_date(&self, _p: PropertyId) -> LocalDate {
             d(10) // a Saturday: weeks run Sunday-Saturday
         }
     }
@@ -322,29 +325,29 @@ mod tests {
             log,
         )
     }
-    fn item(id: i32, class: RuleClass) -> RuleItem {
-        RuleItem::new(id, 1, "item", class, Default::default())
+    fn item(id: RuleItemId, class: RuleClass) -> RuleItem {
+        RuleItem::new(id, RuleSetId::from_u128(1), "item", class, Default::default())
     }
     fn set(name: &str, items: Vec<RuleItem>) -> RuleSet {
-        RuleSet::new(1, 1, name, RuleType::PostCalc, 0, items)
+        RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(1), name, RuleType::PostCalc, 0, items)
     }
     fn employee() -> Employee {
         let status = |id, job, from, to, home| {
-            EmployeeJobStatus::new(id, 1, job, from, to, EmployeePayType::Hourly, 10.0, home)
+            EmployeeJobStatus::new(id, EmployeeId::from_u128(1), job, from, to, EmployeePayType::Hourly, 10.0, home)
         };
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![
-                status(1, HOME_JOB, d(1).minus_years(1), d(1).plus_years(1), true),
-                status(2, OTHER_JOB, d(1).minus_years(1), d(1).plus_years(1), false),
+                status(EmployeeJobStatusId::from_u128(1), HOME_JOB, d(1).minus_years(1), d(1).plus_years(1), true),
+                status(EmployeeJobStatusId::from_u128(2), OTHER_JOB, d(1).minus_years(1), d(1).plus_years(1), false),
             ],
         )
     }
-    fn shift(id: i32, job: i32, day: i32) -> EmployeeShift {
-        EmployeeShift::new(id, 1, job, d(day), ShiftType::Actual, vec![])
-            .with_hours_distributions(vec![HoursDistribution::new(1, d(day), Some(1), 8.0, 0.0)])
+    fn shift(id: EmployeeShiftId, job: JobId, day: i32) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), job, d(day), ShiftType::Actual, vec![])
+            .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), d(day), Some(HoursDistributionType::REGULAR_ID), 8.0, 0.0)])
     }
     /// Pay period 4-17 May; calculation starts the 4th.
     fn card(shifts: Vec<EmployeeShift>) -> TimeCardData {
@@ -362,8 +365,8 @@ mod tests {
 
     #[test]
     fn stages_run_in_order_shift_daily_weekly_pay_period() {
-        let rs = set("RS", vec![item(1, RuleClass::TipMakeUpPcr)]);
-        let mut c = card(vec![shift(7, HOME_JOB, 6)]);
+        let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr)]);
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)]);
         let log = run(&mut c, &rs);
         let calls = log.borrow().clone();
         let stages: Vec<&str> = calls.iter().map(|l| l.split(' ').next().unwrap()).collect();
@@ -375,8 +378,8 @@ mod tests {
 
     #[test]
     fn the_daily_stage_stops_at_the_last_actual_date_not_the_pay_period_end() {
-        let rs = set("RS", vec![item(1, RuleClass::TipMakeUpPcr)]);
-        let mut c = card(vec![shift(7, HOME_JOB, 6)]);
+        let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr)]);
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)]);
         let dailies: Vec<String> = run(&mut c, &rs)
             .borrow()
             .iter()
@@ -391,8 +394,8 @@ mod tests {
 
     #[test]
     fn the_weekly_stage_extends_to_the_pay_period_end() {
-        let rs = set("RS", vec![item(1, RuleClass::TipMakeUpPcr)]);
-        let mut c = card(vec![shift(7, HOME_JOB, 6)]);
+        let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr)]);
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)]);
         let weeks: Vec<String> = run(&mut c, &rs)
             .borrow()
             .iter()
@@ -411,8 +414,8 @@ mod tests {
 
     #[test]
     fn the_pay_period_stage_gets_the_current_pay_period() {
-        let rs = set("RS", vec![item(1, RuleClass::TipMakeUpPcr)]);
-        let mut c = card(vec![shift(7, HOME_JOB, 6)]);
+        let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr)]);
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)]);
         let periods: Vec<String> = run(&mut c, &rs)
             .borrow()
             .iter()
@@ -427,16 +430,16 @@ mod tests {
 
     #[test]
     fn an_empty_card_runs_nothing_but_shift_rules_have_no_shifts_to_run_on() {
-        let rs = set("RS", vec![item(1, RuleClass::TipMakeUpPcr)]);
+        let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr)]);
         let mut c = card(vec![]);
         assert!(run(&mut c, &rs).borrow().is_empty());
     }
 
     #[test]
     fn earnings_alone_are_enough_for_the_later_stages() {
-        let rs = set("RS", vec![item(1, RuleClass::TipMakeUpPcr)]);
+        let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr)]);
         let earning =
-            EmployeeEarning::new(0, 1, HOME_JOB, 1, d(6), 1.0, 1.0, EarningSource::Manual);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(1), HOME_JOB, EarningTypeId::from_u128(1), d(6), 1.0, 1.0, EarningSource::Manual);
         let mut c = card(vec![]).with_earnings(vec![earning]);
         let log = run(&mut c, &rs);
         let calls = log.borrow();
@@ -449,12 +452,12 @@ mod tests {
         let rs = set(
             "RS",
             vec![
-                item(3, RuleClass::TipMakeUpPcr),
-                item(2, RuleClass::MinWageCompliancePcr), // not in the test registry
-                item(1, RuleClass::TipMakeUpPcr),
+                item(RuleItemId::from_u128(3), RuleClass::TipMakeUpPcr),
+                item(RuleItemId::from_u128(2), RuleClass::MinWageCompliancePcr), // not in the test registry
+                item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr),
             ],
         );
-        let mut c = card(vec![shift(7, HOME_JOB, 6)]);
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)]);
         let log = run(&mut c, &rs);
         let shifts: Vec<String> = log
             .borrow()
@@ -467,13 +470,13 @@ mod tests {
 
     #[test]
     fn a_shift_changed_by_a_rule_is_written_back_and_closed_shifts_are_skipped() {
-        let rs = set("RS", vec![item(1, RuleClass::ApproveBySchedPcr)]);
-        let mut c = card(vec![shift(7, HOME_JOB, 6), shift(8, HOME_JOB, 6)])
+        let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::ApproveBySchedPcr)]);
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6), shift(EmployeeShiftId::from_u128(8), HOME_JOB, 6)])
             .with_calculation_start_date(d(4));
         run(&mut c, &rs);
-        assert_eq!(c.shifts()[0].mgr_approved_by(), Some(5));
+        assert_eq!(c.shifts()[0].mgr_approved_by(), Some(UserId::from_u128(5)));
         // A card whose calculation starts after the shift's date has it closed.
-        let mut closed = card(vec![shift(7, HOME_JOB, 6)]).with_calculation_start_date(d(8));
+        let mut closed = card(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)]).with_calculation_start_date(d(8));
         run(&mut closed, &rs);
         assert_eq!(closed.shifts()[0].mgr_approved_by(), None);
     }
@@ -483,7 +486,7 @@ mod tests {
         let (reg, _) = registry();
         let asked = RefCell::new(Vec::new());
         let rs = set("RS", vec![]);
-        let mut c = card(vec![shift(7, OTHER_JOB, 6)]);
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(7), OTHER_JOB, 6)]);
         PostCalcRunner::new(&reg, Property).run_rules(&mut c, |job, date| {
             asked.borrow_mut().push((job, date));
             Some(&rs)
@@ -503,10 +506,10 @@ mod tests {
 
     #[test]
     fn a_range_with_no_home_job_runs_no_weekly_or_pay_period_rules() {
-        let rs = set("RS", vec![item(1, RuleClass::TipMakeUpPcr)]);
+        let rs = set("RS", vec![item(RuleItemId::from_u128(1), RuleClass::TipMakeUpPcr)]);
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(1, 1, "Pat", vec![]))
-            .with_shifts(vec![shift(7, HOME_JOB, 6)])
+            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![]))
+            .with_shifts(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)])
             .with_current_pay_period(DateRange::new(d(4), d(17)))
             .with_calculation_start_date(d(4));
         let log = run(&mut c, &rs);
@@ -521,12 +524,12 @@ mod tests {
         let rs = set("RS", vec![]);
         // Home job ends the 12th: the 11-17 week resolves on the 12th, the period too.
         let emp = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 HOME_JOB,
                 d(1),
                 d(12),
@@ -537,7 +540,7 @@ mod tests {
         );
         let mut c = TimeCardData::new()
             .with_employee(emp)
-            .with_shifts(vec![shift(7, HOME_JOB, 6)])
+            .with_shifts(vec![shift(EmployeeShiftId::from_u128(7), HOME_JOB, 6)])
             .with_current_pay_period(DateRange::new(d(4), d(17)))
             .with_calculation_start_date(d(4));
         PostCalcRunner::new(&reg, Property).run_rules(&mut c, |job, date| {

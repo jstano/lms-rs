@@ -7,6 +7,7 @@
 //! the earning to pay it as, the hours it came to, and the figures that led
 //! there. The rules only write it; the holiday-pay process reads it afterwards.
 
+use ids::{EarningTypeId, EmployeeId, HolidayEligibilityId, HolidayId, PayGroupId, RuleItemId};
 /// One employee's holiday-pay outcome. `EmployeeHolidayEligibility`.
 ///
 /// Every field is public: Java exposes a getter and setter for each and the
@@ -15,17 +16,17 @@
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EmployeeHolidayEligibility {
     /// `getId()`.
-    pub id: i32,
+    pub id: Option<HolidayEligibilityId>,
     /// `getHolidayId()`.
-    pub holiday_id: i32,
+    pub holiday_id: Option<HolidayId>,
     /// `getPayGroupId()`.
-    pub pay_group_id: i32,
+    pub pay_group_id: Option<PayGroupId>,
     /// `getEarningTypeId()`; `None` is null — no holiday pay.
-    pub earning_type_id: Option<i32>,
+    pub earning_type_id: Option<EarningTypeId>,
     /// `getEmployeeId()`.
-    pub employee_id: i32,
+    pub employee_id: Option<EmployeeId>,
     /// `getRuleItemId()`.
-    pub rule_item_id: Option<i32>,
+    pub rule_item_id: Option<RuleItemId>,
     /// `getHoursWorked()`: hours worked on the holiday itself.
     pub hours_worked: f64,
     /// `getOtherHours()`: hours from earnings on the holiday.

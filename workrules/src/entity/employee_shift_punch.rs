@@ -30,6 +30,7 @@
 //!
 //! [`EmployeeShift`]: crate::entity::employee_shift::EmployeeShift
 
+use ids::EmployeeShiftPunchId;
 use crate::common::enums::punch_source::PunchSource;
 use crate::common::enums::punch_type::PunchType;
 use joda_rs::LocalDateTime;
@@ -37,7 +38,7 @@ use joda_rs::LocalDateTime;
 /// One punch on a shift. `EmployeeShiftPunch`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmployeeShiftPunch {
-    id: i32,
+    id: EmployeeShiftPunchId,
     punch_type: PunchType,
     punch_time: Option<LocalDateTime>,
     adj_time: Option<LocalDateTime>,
@@ -58,7 +59,7 @@ impl EmployeeShiftPunch {
     /// `adjTime` and `roundedTime` all set to the recorded time, so a rounding
     /// rule has something to round *from* and its effect is visible as a change
     /// to `roundedTime` alone.
-    pub fn new(id: i32, punch_type: PunchType, source: PunchSource, time: LocalDateTime) -> Self {
+    pub fn new(id: EmployeeShiftPunchId, punch_type: PunchType, source: PunchSource, time: LocalDateTime) -> Self {
         Self {
             id,
             punch_type,
@@ -112,12 +113,12 @@ impl EmployeeShiftPunch {
 
     /// `setID()`. A shift split off a schedule resets its punches' ids to 0 so
     /// they persist as new rows.
-    pub fn set_id(&mut self, id: i32) {
+    pub fn set_id(&mut self, id: EmployeeShiftPunchId) {
         self.id = id;
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> EmployeeShiftPunchId {
         self.id
     }
 
@@ -204,7 +205,7 @@ mod tests {
 
     #[test]
     fn a_new_punch_has_all_three_times_equal() {
-        let punch = EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(7, 40));
+        let punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(7, 40));
 
         assert_eq!(punch.punch_time(), Some(at(7, 40)));
         assert_eq!(punch.adj_time(), Some(at(7, 40)));
@@ -213,9 +214,9 @@ mod tests {
 
     #[test]
     fn a_punch_carries_its_type_and_source() {
-        let punch = EmployeeShiftPunch::new(1, PunchType::Break, PunchSource::Manual, at(12, 0));
+        let punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::Break, PunchSource::Manual, at(12, 0));
 
-        assert_eq!(punch.id(), 1);
+        assert_eq!(punch.id(), EmployeeShiftPunchId::from_u128(1));
         assert_eq!(punch.punch_type(), PunchType::Break);
         assert_eq!(punch.source(), PunchSource::Manual);
         assert_eq!(punch.badge_no(), "");
@@ -224,7 +225,7 @@ mod tests {
     #[test]
     fn setting_the_rounded_time_reports_whether_it_changed() {
         // The condition Java tests before calling back into the shift.
-        let mut punch = EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(7, 40));
+        let mut punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(7, 40));
 
         assert!(!punch.set_rounded_time(Some(at(7, 40))), "same value");
         assert!(punch.set_rounded_time(Some(at(7, 45))), "different value");
@@ -237,7 +238,7 @@ mod tests {
     fn the_adjusted_time_is_independent_of_the_rounded_time() {
         // Rounding rules read adj_time and write rounded_time, so a rule that
         // runs twice rounds from the same base both times.
-        let mut punch = EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(7, 40));
+        let mut punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(7, 40));
 
         punch.set_rounded_time(Some(at(7, 45)));
 
@@ -246,7 +247,7 @@ mod tests {
 
     #[test]
     fn the_adjusted_time_can_be_replaced() {
-        let mut punch = EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(7, 40));
+        let mut punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(7, 40));
         punch.set_adj_time(Some(at(8, 0)));
         assert_eq!(punch.adj_time(), Some(at(8, 0)));
         assert_eq!(punch.punch_time(), Some(at(7, 40)), "the raw time is kept");

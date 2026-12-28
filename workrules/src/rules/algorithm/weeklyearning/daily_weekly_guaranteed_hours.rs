@@ -33,6 +33,7 @@
 //! description. The `ruleDescription` argument the runner passes is **ignored**;
 //! the rule asks for the description itself (stood in for by the item's name).
 
+use ids::EarningTypeId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::json_ids::ids_for_key;
 use crate::common::numbers::{round_currency, round_hours};
@@ -82,7 +83,7 @@ impl<E: EmployeeEarningPort> DailyWeeklyGuaranteedHoursRule<E> {
         &self,
         time_card: &mut dyn TimeCard,
         rule_item: &RuleItem,
-        earning_type_id: i32,
+        earning_type_id: EarningTypeId,
         factor: f64,
         date: LocalDate,
         hours_owed: f64,
@@ -125,7 +126,9 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for DailyWeeklyGuaranteedHoursRul
         let params = rule_item
             .params()
             .fixed(&DailyWeeklyGuaranteedHoursRuleConfig.default_values());
-        let earning_type_id = params.int_at(EARNING);
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let (min_daily, max_daily) = (
             params.double_at(MIN_DAILY_HRS),
             params.double_at(MAX_DAILY_HRS),
@@ -235,6 +238,8 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for DailyWeeklyGuaranteedHoursRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::employee_status_type::EmployeeStatusType;
@@ -252,7 +257,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use date_range_rs::daterange::weekly_date_range::WeeklyDateRange;
 
-    const JOB: i32 = 11;
+    const JOB: JobId = JobId::from_u128(11);
     const DESC: &str = "ruleUtils description";
 
     fn max_date() -> LocalDate {
@@ -269,12 +274,12 @@ mod tests {
 
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 today().minus_days(100),
                 max_date(),
@@ -292,9 +297,9 @@ mod tests {
 
     fn shift(day: i32) -> EmployeeShift {
         let date = today().plus_days(i64::from(day));
-        EmployeeShift::new(day + 10, 1, JOB, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128((day + 10) as u128), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_net_hours(8.0)
-            .with_hours_distributions(vec![HoursDistribution::new(1, date, Some(1), 8.0, 0.0)])
+            .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), date, Some(HoursDistributionType::REGULAR_ID), 8.0, 0.0)])
     }
 
     fn five_shifts() -> Vec<EmployeeShift> {
@@ -316,7 +321,7 @@ mod tests {
     }
 
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, DESC, RuleClass::DailyWeeklyGuaranteedHrsWdf, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), DESC, RuleClass::DailyWeeklyGuaranteedHrsWdf, params)
     }
 
     fn run(c: &mut TimeCardData, p: RuleParams) -> SavedEarnings {
@@ -339,17 +344,17 @@ mod tests {
         total: f64,
         prefix: &str,
     ) -> bool {
-        e.employee_id() == 1
+        e.employee_id() == EmployeeId::from_u128(1)
             && e.hours() == hours
             && e.rate() == rate
             && e.dollars() == 0.0
             && e.total_dollars() == total
             && e.earning_date() == date
             && e.pay_date() == Some(date)
-            && e.earning_type_id() == 21
+            && e.earning_type_id() == EarningTypeId::from_u128(21)
             && e.job_id() == JOB
             && e.source() == EarningSource::Rule
-            && e.rule_item_id() == Some(1)
+            && e.rule_item_id() == Some(RuleItemId::from_u128(1))
             && e.shift_id().is_none()
             && e.note() == format!("{prefix}{DESC}")
     }
@@ -363,7 +368,7 @@ mod tests {
     #[test]
     fn no_hours_should_result_in_no_earnings() {
         let mut c = card(Vec::new());
-        let saved = run(&mut c, rule_params! { EARNING => "21" });
+        let saved = run(&mut c, rule_params! { EARNING => "00000000-0000-0000-0000-000000000015" });
         assert!(c.earnings().is_empty());
         assert!(saved.0.borrow().is_empty());
     }
@@ -374,7 +379,7 @@ mod tests {
         let saved = run(
             &mut c,
             rule_params! {
-                EARNING => "21", MIN_DAILY_HRS => "10", MAX_DAILY_HRS => "99", MIN_WEEKLY_HRS => "10"
+                EARNING => "00000000-0000-0000-0000-000000000015", MIN_DAILY_HRS => "10", MAX_DAILY_HRS => "99", MIN_WEEKLY_HRS => "10"
             },
         );
         assert!(any(&c, |e| matches(
@@ -394,7 +399,7 @@ mod tests {
         let saved = run(
             &mut c,
             rule_params! {
-                EARNING => "21", MIN_DAILY_HRS => "0", MAX_DAILY_HRS => "4.5", MIN_WEEKLY_HRS => "0"
+                EARNING => "00000000-0000-0000-0000-000000000015", MIN_DAILY_HRS => "0", MAX_DAILY_HRS => "4.5", MIN_WEEKLY_HRS => "0"
             },
         );
         assert!(any(&c, |e| matches(
@@ -413,7 +418,7 @@ mod tests {
         let mut c = card(all_shifts());
         let saved = run(
             &mut c,
-            rule_params! { EARNING => "21", MIN_WEEKLY_HRS => "44" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000015", MIN_WEEKLY_HRS => "44" },
         );
         assert!(any(&c, |e| matches(
             e,
@@ -431,7 +436,7 @@ mod tests {
         let mut c = card(all_shifts());
         let saved = run(
             &mut c,
-            rule_params! { EARNING => "21", MIN_WEEKLY_HRS => "0", MAX_WEEKLY_HRS => "36" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000015", MIN_WEEKLY_HRS => "0", MAX_WEEKLY_HRS => "36" },
         );
         assert!(any(&c, |e| matches(
             e,
@@ -463,7 +468,7 @@ mod tests {
         c = c.with_employee(e);
         let saved = run(
             &mut c,
-            rule_params! { EARNING => "21", MIN_WEEKLY_HRS => "44", MAX_WEEKLY_HRS => "50" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000015", MIN_WEEKLY_HRS => "44", MAX_WEEKLY_HRS => "50" },
         );
         assert!(c.earnings().is_empty());
         assert!(saved.0.borrow().is_empty());
@@ -475,7 +480,7 @@ mod tests {
         let saved = run(
             &mut c,
             rule_params! {
-                EARNING => "21", MIN_WEEKLY_HRS => "0", MAX_WEEKLY_HRS => "36", RATE_FACTOR => "2"
+                EARNING => "00000000-0000-0000-0000-000000000015", MIN_WEEKLY_HRS => "0", MAX_WEEKLY_HRS => "36", RATE_FACTOR => "2"
             },
         );
         assert!(any(&c, |e| matches(
@@ -492,8 +497,8 @@ mod tests {
     fn additional_earnings() -> Vec<EmployeeEarning> {
         let earning = |type_id, day, hours| {
             EmployeeEarning::new(
-                0,
-                1,
+                EmployeeEarningId::from_u128(0),
+                EmployeeId::from_u128(1),
                 JOB,
                 type_id,
                 today().plus_days(day),
@@ -503,9 +508,9 @@ mod tests {
             )
         };
         vec![
-            earning(25, 1, 5.0),
-            earning(30, 1, 7.0),
-            earning(25, 2, 5.0),
+            earning(EarningTypeId::from_u128(25), 1, 5.0),
+            earning(EarningTypeId::from_u128(30), 1, 7.0),
+            earning(EarningTypeId::from_u128(25), 2, 5.0),
         ]
     }
 
@@ -515,7 +520,7 @@ mod tests {
         let saved = run(
             &mut c,
             rule_params! {
-                EARNING => "21", MIN_WEEKLY_HRS => "0", MAX_WEEKLY_HRS => "36", ADDITIONAL_HOURS => "[25]"
+                EARNING => "00000000-0000-0000-0000-000000000015", MIN_WEEKLY_HRS => "0", MAX_WEEKLY_HRS => "36", ADDITIONAL_HOURS => "[\"00000000-0000-0000-0000-000000000019\"]"
             },
         );
         assert_eq!(c.earnings().len(), 4);
@@ -537,7 +542,7 @@ mod tests {
         let saved = run(
             &mut c,
             rule_params! {
-                EARNING => "21", MIN_DAILY_HRS => "0", MAX_DAILY_HRS => "36", ADDITIONAL_HOURS => "[25]"
+                EARNING => "00000000-0000-0000-0000-000000000015", MIN_DAILY_HRS => "0", MAX_DAILY_HRS => "36", ADDITIONAL_HOURS => "[\"00000000-0000-0000-0000-000000000019\"]"
             },
         );
         assert_eq!(c.earnings().len(), 4);
@@ -560,7 +565,7 @@ mod tests {
         run(
             &mut c,
             rule_params! {
-                EARNING => "21", MIN_DAILY_HRS => "10", MAX_DAILY_HRS => "99", MIN_WEEKLY_HRS => "0"
+                EARNING => "00000000-0000-0000-0000-000000000015", MIN_DAILY_HRS => "10", MAX_DAILY_HRS => "99", MIN_WEEKLY_HRS => "0"
             },
         );
         assert!(c.earnings().is_empty());
@@ -569,12 +574,12 @@ mod tests {
     #[test]
     fn a_day_with_no_home_job_is_skipped() {
         let no_home = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 today().minus_days(100),
                 max_date(),
@@ -591,7 +596,7 @@ mod tests {
         let mut c = card(vec![shift(1)]).with_employee(no_home);
         run(
             &mut c,
-            rule_params! { EARNING => "21", MIN_DAILY_HRS => "10", MAX_DAILY_HRS => "99" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000015", MIN_DAILY_HRS => "10", MAX_DAILY_HRS => "99" },
         );
         assert!(c.earnings().is_empty());
     }
@@ -601,7 +606,7 @@ mod tests {
         let mut c = card(vec![shift(1)]);
         run(
             &mut c,
-            rule_params! { EARNING => "21", MIN_DAILY_HRS => "8", MAX_DAILY_HRS => "8", MIN_WEEKLY_HRS => "8", MAX_WEEKLY_HRS => "8" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000015", MIN_DAILY_HRS => "8", MAX_DAILY_HRS => "8", MIN_WEEKLY_HRS => "8", MAX_WEEKLY_HRS => "8" },
         );
         assert!(c.earnings().is_empty());
     }
@@ -614,7 +619,7 @@ mod tests {
         run(
             &mut c,
             rule_params! {
-                EARNING => "21", MIN_DAILY_HRS => "10", MAX_DAILY_HRS => "99", MIN_WEEKLY_HRS => "10"
+                EARNING => "00000000-0000-0000-0000-000000000015", MIN_DAILY_HRS => "10", MAX_DAILY_HRS => "99", MIN_WEEKLY_HRS => "10"
             },
         );
         assert_eq!(c.earnings().len(), 1);

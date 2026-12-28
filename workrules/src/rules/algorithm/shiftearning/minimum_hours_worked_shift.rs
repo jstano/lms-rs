@@ -98,7 +98,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -147,6 +147,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -163,30 +164,30 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const HOME_JOB: i32 = 1;
-    const RECENT_JOB: i32 = 2;
-    const MIN_WAGE_JOB: i32 = 3;
+    const HOME_JOB: JobId = JobId::from_u128(1);
+    const RECENT_JOB: JobId = JobId::from_u128(2);
+    const MIN_WAGE_JOB: JobId = JobId::from_u128(3);
     const NOTE: &str = "Rule: testSet - Minimum Hours Worked";
 
     fn date() -> LocalDate {
         LocalDate::of(2015, 2, 17)
     }
 
-    fn shift(id: i32, hours: i64, job: i32) -> EmployeeShift {
+    fn shift(id: EmployeeShiftId, hours: i64, job: JobId) -> EmployeeShift {
         let t = date().at_start_of_day().plus_hours(hours);
-        EmployeeShift::new(id, 1, job, date(), ShiftType::Actual, Vec::new())
+        EmployeeShift::new(id, EmployeeId::from_u128(1), job, date(), ShiftType::Actual, Vec::new())
             .with_times(Some(t), Some(t))
             .with_net_hours(hours as f64)
     }
 
-    fn employee(home_job: i32) -> Employee {
+    fn employee(home_job: JobId) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 home_job,
                 date().minus_years(1),
                 date().plus_years(1),
@@ -203,7 +204,7 @@ mod tests {
     }
 
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(5, 1, NOTE, RuleClass::MinimumHoursWorkedShiftDif, params)
+        RuleItem::new(RuleItemId::from_u128(5), RuleSetId::from_u128(1), NOTE, RuleClass::MinimumHoursWorkedShiftDif, params)
     }
 
     fn run(
@@ -224,16 +225,16 @@ mod tests {
     }
 
     fn pay_params() -> RuleParams {
-        rule_params! { MIN_DAILY_HRS => "6", EARNING => "1", RATE_FACTOR => "1" }
+        rule_params! { MIN_DAILY_HRS => "6", EARNING => "00000000-0000-0000-0000-000000000001", RATE_FACTOR => "1" }
     }
 
     // ---- java_parity_tests: MinimumHoursWorkedShiftDifferentialRuleImplTest.groovy ----
 
     #[test]
     fn someone_inactive_on_the_date_is_not_paid() {
-        let s = shift(1, 3, HOME_JOB);
+        let s = shift(EmployeeShiftId::from_u128(1), 3, HOME_JOB);
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(1, 1, "Pat", Vec::new()))
+            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(vec![s.clone()]);
         let saved = run(&s, &mut c, UOM::Hours, 0.0, RuleParams::new());
         assert!(saved.0.borrow().is_empty());
@@ -241,7 +242,7 @@ mod tests {
 
     #[test]
     fn shifts_outside_the_calculation_period_are_not_paid() {
-        let s = shift(1, 3, HOME_JOB);
+        let s = shift(EmployeeShiftId::from_u128(1), 3, HOME_JOB);
         let mut c = TimeCardData::new()
             .with_employee(employee(RECENT_JOB))
             .with_shifts(vec![s.clone()])
@@ -252,8 +253,8 @@ mod tests {
 
     #[test]
     fn a_shift_that_is_not_the_latest_of_the_day_is_not_paid() {
-        let early = shift(1, 2, HOME_JOB);
-        let late = shift(2, 3, RECENT_JOB);
+        let early = shift(EmployeeShiftId::from_u128(1), 2, HOME_JOB);
+        let late = shift(EmployeeShiftId::from_u128(2), 3, RECENT_JOB);
         let mut c = TimeCardData::new()
             .with_employee(employee(RECENT_JOB))
             .with_shifts(vec![early.clone(), late]);
@@ -263,7 +264,7 @@ mod tests {
 
     #[test]
     fn someone_who_did_not_work_hours_is_not_paid() {
-        let s = shift(1, 0, HOME_JOB);
+        let s = shift(EmployeeShiftId::from_u128(1), 0, HOME_JOB);
         let mut c = TimeCardData::new()
             .with_employee(employee(RECENT_JOB))
             .with_shifts(vec![s.clone()]);
@@ -273,7 +274,7 @@ mod tests {
 
     #[test]
     fn someone_who_worked_more_than_the_minimum_is_not_paid() {
-        let s = shift(1, 10, HOME_JOB);
+        let s = shift(EmployeeShiftId::from_u128(1), 10, HOME_JOB);
         let mut c = TimeCardData::new()
             .with_employee(employee(RECENT_JOB))
             .with_shifts(vec![s.clone()]);
@@ -287,9 +288,9 @@ mod tests {
         assert!(saved.0.borrow().is_empty());
     }
 
-    fn two_shift_card(home: i32) -> (EmployeeShift, TimeCardData) {
-        let early = shift(1, 2, HOME_JOB);
-        let late = shift(2, 3, home);
+    fn two_shift_card(home: JobId) -> (EmployeeShift, TimeCardData) {
+        let early = shift(EmployeeShiftId::from_u128(1), 2, HOME_JOB);
+        let late = shift(EmployeeShiftId::from_u128(2), 3, home);
         let c = TimeCardData::new()
             .with_employee(employee(home))
             .with_shifts(vec![early, late.clone()]);
@@ -301,10 +302,10 @@ mod tests {
         assert_eq!(e.earning_date(), date());
         assert_eq!(e.pay_date(), Some(date()));
         assert_eq!(e.source(), EarningSource::Rule);
-        assert_eq!(e.earning_type_id(), 0);
-        assert_eq!(e.rule_item_id(), Some(5));
+        assert_eq!(e.earning_type_id(), EarningTypeId::from_u128(0));
+        assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(5)));
         assert_eq!(e.note(), NOTE);
-        assert_eq!(e.employee_id(), 1);
+        assert_eq!(e.employee_id(), EmployeeId::from_u128(1));
         assert_eq!(e.job_id(), s.job_id());
         assert_eq!((e.dollars(), e.hours(), e.rate()), (dollars, hours, rate));
         assert_eq!(e.total_dollars(), dollars + hours * rate);
@@ -327,8 +328,8 @@ mod tests {
         for (uom, dollars, hours, rate) in
             [(UOM::Dollars, 15.0, 0.0, 0.0), (UOM::Hours, 0.0, 1.0, 15.0)]
         {
-            let early = shift(1, 2, HOME_JOB);
-            let late = shift(2, 3, MIN_WAGE_JOB);
+            let early = shift(EmployeeShiftId::from_u128(1), 2, HOME_JOB);
+            let late = shift(EmployeeShiftId::from_u128(2), 3, MIN_WAGE_JOB);
             let mut c = TimeCardData::new()
                 .with_employee(employee(MIN_WAGE_JOB))
                 .with_shifts(vec![early, late.clone()]);
@@ -361,11 +362,11 @@ mod tests {
 
     #[test]
     fn minimum_wage_earning_uses_the_rate_factor() {
-        let late = shift(2, 2, MIN_WAGE_JOB);
+        let late = shift(EmployeeShiftId::from_u128(2), 2, MIN_WAGE_JOB);
         let mut c = TimeCardData::new()
             .with_employee(employee(MIN_WAGE_JOB))
             .with_shifts(vec![late.clone()]);
-        let mut p = rule_params! { MIN_DAILY_HRS => "6", EARNING => "1", RATE_FACTOR => "1.5" };
+        let mut p = rule_params! { MIN_DAILY_HRS => "6", EARNING => "00000000-0000-0000-0000-000000000001", RATE_FACTOR => "1.5" };
         p.set(MINIMUM_WAGE_PROP, "true");
         let saved = run(&late, &mut c, UOM::Hours, 15.0, p);
         let e = &saved.0.borrow()[0];
@@ -379,8 +380,8 @@ mod tests {
 
     #[test]
     fn shifts_with_errors_do_not_count_toward_the_day() {
-        let bad = shift(1, 2, HOME_JOB).with_errors(vec![ShiftErrorType::MissingOut]);
-        let late = shift(2, 3, RECENT_JOB);
+        let bad = shift(EmployeeShiftId::from_u128(1), 2, HOME_JOB).with_errors(vec![ShiftErrorType::MissingOut]);
+        let late = shift(EmployeeShiftId::from_u128(2), 3, RECENT_JOB);
         let mut c = TimeCardData::new()
             .with_employee(employee(RECENT_JOB))
             .with_shifts(vec![bad, late.clone()]);
@@ -394,7 +395,7 @@ mod tests {
 
     #[test]
     fn exactly_the_minimum_is_not_paid() {
-        let s = shift(1, 6, RECENT_JOB);
+        let s = shift(EmployeeShiftId::from_u128(1), 6, RECENT_JOB);
         let mut c = TimeCardData::new()
             .with_employee(employee(RECENT_JOB))
             .with_shifts(vec![s.clone()]);

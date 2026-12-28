@@ -23,6 +23,7 @@
 //! - A `DOLLARS` earning type pays `round_currency(round_currency(rate × hours) ×
 //!   factor)` dollars; otherwise `hours` at `round_currency(rate × factor)`.
 
+use ids::{JobId, LaborStructureId};
 use crate::common::enums::uom::UOM;
 use crate::common::json_ids::ids_for_key;
 use crate::common::numbers::round_currency;
@@ -100,10 +101,10 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
         self.parent_of(shift.job_id()) != self.parent_of(home.job_id())
     }
 
-    fn parent_of(&self, job_id: i32) -> Option<i32> {
+    fn parent_of(&self, job_id: JobId) -> Option<LaborStructureId> {
         self.calendar
             .labor_structures()
-            .find_by_id(job_id)
+            .find_by_id(job_id.into())
             .and_then(|job| job.parent_labor_structure_id())
     }
 
@@ -119,7 +120,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
         if params.bool_at(HOME_AS_BASE_PROP) {
             earning_rate_home_job(employee, date, earning_type, &self.min_wage)
         } else if params.bool_at(HOME_DEPT_RATE_PROP) {
-            let job = self.calendar.labor_structures().find_by_id(shift.job_id())?;
+            let job = self.calendar.labor_structures().find_by_id(shift.job_id().into())?;
             match employee.home_employee_job_status(date) {
                 Some(home) if job.parent_labor_structure_id() == self.parent_of(home.job_id()) => {
                     Some(home.hourly_rate())
@@ -162,7 +163,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(rate) = self.rate(shift, employee, &earning_type, &params) else {
@@ -190,6 +191,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, HolidayId, HolidayTypeId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -211,18 +213,18 @@ mod tests {
     use joda_rs::{LocalDate, LocalDateTime};
 
     const NOTE: &str = "Rule: testName - Holiday Rate Factor Earning";
-    const JOB: i32 = 5;
-    const PARENT: i32 = 50;
+    const JOB: JobId = JobId::from_u128(5);
+    const PARENT: LaborStructureId = LaborStructureId::from_u128(50);
 
     struct Jobs(Vec<LaborStructure>);
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             self.0.iter().find(|a| a.id() == id).cloned()
         }
     }
     struct Calendar(Vec<Holiday>);
     impl HolidayPort for Calendar {
-        fn find_all_for_property(&self, _p: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, _p: PropertyId) -> Vec<Holiday> {
             self.0.clone()
         }
     }
@@ -232,20 +234,20 @@ mod tests {
     }
     fn holidays() -> Vec<Holiday> {
         vec![
-            Holiday::new(1, 1, d(2013, 1, 1), "New Year", 1),
-            Holiday::new(2, 1, d(2013, 7, 4), "Fourth", 2),
-            Holiday::new(3, 1, d(2013, 11, 11), "Veterans", 3),
-            Holiday::new(4, 1, d(2013, 12, 25), "Christmas", 4),
+            Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), d(2013, 1, 1), "New Year", HolidayTypeId::from_u128(1)),
+            Holiday::new(HolidayId::from_u128(2), PropertyId::from_u128(1), d(2013, 7, 4), "Fourth", HolidayTypeId::from_u128(2)),
+            Holiday::new(HolidayId::from_u128(3), PropertyId::from_u128(1), d(2013, 11, 11), "Veterans", HolidayTypeId::from_u128(3)),
+            Holiday::new(HolidayId::from_u128(4), PropertyId::from_u128(1), d(2013, 12, 25), "Christmas", HolidayTypeId::from_u128(4)),
         ]
     }
     fn job() -> LaborStructure {
-        LaborStructure::new(JOB, 1, "job", "J", Some(PARENT))
+        LaborStructure::new(JOB.into(), PropertyId::from_u128(1), "job", "J", Some(PARENT))
             .with_pay_rates(vec![LaborStructurePayRate::new(d(2012, 12, 31), 11.5)])
     }
-    fn status(home: bool, job: i32, rate: f64) -> EmployeeJobStatus {
+    fn status(home: bool, job: JobId, rate: f64) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            if home { 2 } else { 1 },
-            1,
+            if home { EmployeeJobStatusId::from_u128(2) } else { EmployeeJobStatusId::from_u128(1) },
+            EmployeeId::from_u128(1),
             job,
             d(2011, 12, 31),
             d(2013, 12, 31),
@@ -256,8 +258,8 @@ mod tests {
     }
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![status(false, JOB, 10.5), status(true, JOB, 9.5)],
         )
@@ -268,23 +270,23 @@ mod tests {
         let at = |h, m| LocalDateTime::of(2013, 1, 1, h, m, 0);
         let p = |id, t, when| EmployeeShiftPunch::new(id, t, PunchSource::Clock, when);
         EmployeeShift::new(
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB,
             date,
             ShiftType::Schedule,
             vec![
-                p(1, PunchType::In, at(1, 1)),
-                p(2, PunchType::Break, at(4, 1)),
-                p(3, PunchType::Back, at(5, 1)),
-                p(4, PunchType::Out, at(9, 1)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(1, 1)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, at(4, 1)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, at(5, 1)),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, at(9, 1)),
             ],
         )
         .with_net_hours(10.0)
         .with_adj_hours(10.5)
     }
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, NOTE, RuleClass::HolidayFactorDif, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), NOTE, RuleClass::HolidayFactorDif, params.or_nil_id("earning"))
     }
     #[allow(clippy::too_many_arguments)]
     fn params(
@@ -315,7 +317,7 @@ mod tests {
             .with_shifts(vec![s.clone()])
             .with_calculation_start_date(d(2012, 12, 31));
         let saved = SavedEarnings::default();
-        let earning_type = EarningType::new(31, 1, "Hol", EarnType::Regular, uom)
+        let earning_type = EarningType::new(EarningTypeId::from_u128(31), PropertyId::from_u128(1), "Hol", EarnType::Regular, uom)
             .with_flags(true, false, false, false);
         HolidayRateFactorRule::new(
             FixedEarningType(earning_type),
@@ -342,79 +344,79 @@ mod tests {
         // earning is all zero; a real earning *is* created — see the next test.
         let rows: Vec<(RuleParams, LocalDate, UOM, Option<(f64, f64, f64)>)> = vec![
             (
-                params("1", "0.5", "true", "true", "true", "true", "[1]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.5", "true", "true", "true", "true", "[\"00000000-0000-0000-0000-000000000001\"]", "99"),
                 d(2012, 1, 1),
                 D,
                 None,
             ),
             (
-                params("1", "0.5", "true", "true", "true", "true", "[1]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.5", "true", "true", "true", "true", "[\"00000000-0000-0000-0000-000000000001\"]", "99"),
                 d(2013, 7, 4),
                 D,
                 None,
             ),
             (
-                params("1", "0.5", "true", "true", "true", "false", "[1]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.5", "true", "true", "true", "false", "[\"00000000-0000-0000-0000-000000000001\"]", "99"),
                 d(2013, 1, 1),
                 D,
                 Some((83.125, 0.0, 0.0)),
             ),
             (
-                params("1", "0.5", "true", "true", "false", "false", "[2]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.5", "true", "true", "false", "false", "[\"00000000-0000-0000-0000-000000000002\"]", "99"),
                 d(2013, 7, 4),
                 D,
                 Some((83.125, 0.0, 0.0)),
             ),
             (
-                params("1", "0.5", "true", "false", "false", "false", "[2]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.5", "true", "false", "false", "false", "[\"00000000-0000-0000-0000-000000000002\"]", "99"),
                 d(2013, 7, 4),
                 D,
                 Some((91.875, 0.0, 0.0)),
             ),
             (
-                params("1", "0.5", "false", "false", "false", "false", "[2]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.5", "false", "false", "false", "false", "[\"00000000-0000-0000-0000-000000000002\"]", "99"),
                 d(2013, 7, 4),
                 D,
                 Some((52.5, 0.0, 0.0)),
             ),
             (
-                params("1", "0.75", "false", "false", "false", "false", "[3]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.75", "false", "false", "false", "false", "[\"00000000-0000-0000-0000-000000000003\"]", "99"),
                 d(2013, 11, 11),
                 D,
                 Some((78.75, 0.0, 0.0)),
             ),
             (
-                params("1", "0.75", "true", "true", "true", "false", "[3]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.75", "true", "true", "true", "false", "[\"00000000-0000-0000-0000-000000000003\"]", "99"),
                 d(2013, 11, 11),
                 H,
                 Some((0.0, 7.125, 17.5)),
             ),
             (
-                params("1", "0.75", "true", "true", "false", "false", "[3]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.75", "true", "true", "false", "false", "[\"00000000-0000-0000-0000-000000000003\"]", "99"),
                 d(2013, 11, 11),
                 H,
                 Some((0.0, 7.125, 17.5)),
             ),
             (
-                params("1", "0.75", "true", "false", "false", "false", "[4]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.75", "true", "false", "false", "false", "[\"00000000-0000-0000-0000-000000000004\"]", "99"),
                 d(2013, 12, 25),
                 H,
                 Some((0.0, 7.875, 17.5)),
             ),
             (
-                params("1", "0.75", "false", "false", "false", "false", "[4]", "99"),
+                params("00000000-0000-0000-0000-000000000001", "0.75", "false", "false", "false", "false", "[\"00000000-0000-0000-0000-000000000004\"]", "99"),
                 d(2013, 12, 25),
                 H,
                 Some((0.0, 7.875, 10.0)),
             ),
             (
-                params("1", "0.75", "true", "true", "true", "false", "[3]", "10"),
+                params("00000000-0000-0000-0000-000000000001", "0.75", "true", "true", "true", "false", "[\"00000000-0000-0000-0000-000000000003\"]", "10"),
                 d(2013, 11, 11),
                 H,
                 Some((0.0, 7.125, 10.0)),
             ),
             (
-                params("1", "0.75", "true", "true", "true", "false", "[3]", "10"),
+                params("00000000-0000-0000-0000-000000000001", "0.75", "true", "true", "true", "false", "[\"00000000-0000-0000-0000-000000000003\"]", "10"),
                 d(2013, 11, 11),
                 D,
                 Some((71.25, 0.0, 0.0)),
@@ -429,12 +431,12 @@ mod tests {
                     let e = &card.earnings()[0];
                     assert_eq!(e.earning_date(), date, "row {i}");
                     assert_eq!(e.pay_date(), Some(date));
-                    assert_eq!(e.employee_id(), 1);
+                    assert_eq!(e.employee_id(), EmployeeId::from_u128(1));
                     assert_eq!(e.job_id(), JOB);
                     assert_eq!(e.source(), EarningSource::Rule);
                     assert_eq!(e.note(), NOTE);
-                    assert_eq!(e.rule_item_id(), Some(1));
-                    assert_eq!(e.shift_id(), Some(1));
+                    assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(1)));
+                    assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(1)));
                     assert_eq!(
                         (e.dollars(), e.rate(), e.hours()),
                         (dollars, rate, hours),
@@ -454,7 +456,7 @@ mod tests {
         let (card, saved) = run(
             shift(d(2013, 1, 1)),
             UOM::Hours,
-            params("0", "0.5", "true", "true", "false", "false", "[1]", "99"),
+            params("00000000-0000-0000-0000-000000000000", "0.5", "true", "true", "false", "false", "[\"00000000-0000-0000-0000-000000000001\"]", "99"),
         );
         assert_eq!(saved.0.borrow().len(), 1);
         let e = &card.earnings()[0];
@@ -467,7 +469,7 @@ mod tests {
         shift(d(2013, 1, 1))
     }
     fn base() -> RuleParams {
-        params("1", "1", "false", "true", "false", "false", "[1]", "99")
+        params("00000000-0000-0000-0000-000000000001", "1", "false", "true", "false", "false", "[\"00000000-0000-0000-0000-000000000001\"]", "99")
     }
 
     #[test]
@@ -486,8 +488,8 @@ mod tests {
         let saved = SavedEarnings::default();
         HolidayRateFactorRule::new(
             FixedEarningType(EarningType::new(
-                31,
-                1,
+                EarningTypeId::from_u128(31),
+                PropertyId::from_u128(1),
                 "Hol",
                 EarnType::Regular,
                 UOM::Hours,
@@ -506,13 +508,13 @@ mod tests {
         let (_, saved) = run(
             new_years(),
             UOM::Hours,
-            params("1", "1", "false", "true", "false", "false", "[2,3]", "99"),
+            params("00000000-0000-0000-0000-000000000001", "1", "false", "true", "false", "false", "[\"00000000-0000-0000-0000-000000000002\",\"00000000-0000-0000-0000-000000000003\"]", "99"),
         );
         assert!(saved.0.borrow().is_empty());
         let (_, saved) = run(
             new_years(),
             UOM::Hours,
-            params("1", "1", "false", "true", "false", "false", "[]", "99"),
+            params("00000000-0000-0000-0000-000000000001", "1", "false", "true", "false", "false", "[]", "99"),
         );
         assert!(saved.0.borrow().is_empty());
     }
@@ -527,18 +529,18 @@ mod tests {
 
     #[test]
     fn home_dept_only_needs_a_home_job_in_the_shift_jobs_department() {
-        let only = params("1", "1", "false", "true", "false", "true", "[1]", "99");
+        let only = params("00000000-0000-0000-0000-000000000001", "1", "false", "true", "false", "true", "[\"00000000-0000-0000-0000-000000000001\"]", "99");
         // Same department: paid.
         let (_, saved) = run(new_years(), UOM::Hours, only.clone());
         assert_eq!(saved.0.borrow().len(), 1);
 
         // Home job in another department: not paid.
-        let other_job = LaborStructure::new(6, 1, "other", "O", Some(PARENT + 1));
+        let other_job = LaborStructure::new(LaborStructureId::from_u128(6), PropertyId::from_u128(1), "other", "O", Some(LaborStructureId::from_u128(PARENT.uuid().as_u128() + 1)));
         let away = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
-            vec![status(true, 6, 9.5), status(false, JOB, 10.5)],
+            vec![status(true, JobId::from_u128(6), 9.5), status(false, JOB, 10.5)],
         );
         let (_, saved) = run_with(
             away,
@@ -550,23 +552,23 @@ mod tests {
         assert!(saved.0.borrow().is_empty());
 
         // No home job at all: not paid.
-        let no_home = Employee::new(1, 1, "Pat", vec![status(false, JOB, 10.5)]);
+        let no_home = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(false, JOB, 10.5)]);
         let (_, saved) = run_with(no_home, vec![job()], new_years(), UOM::Hours, only);
         assert!(saved.0.borrow().is_empty());
     }
 
     #[test]
     fn home_dept_rate_uses_the_home_rate_in_the_same_department_else_the_jobs_pay_rate() {
-        let dept_rate = params("1", "1", "false", "false", "true", "false", "[1]", "99");
+        let dept_rate = params("00000000-0000-0000-0000-000000000001", "1", "false", "false", "true", "false", "[\"00000000-0000-0000-0000-000000000001\"]", "99");
         let (card, _) = run(new_years(), UOM::Hours, dept_rate.clone());
         assert_eq!(card.earnings()[0].rate(), 9.5);
 
-        let other_job = LaborStructure::new(6, 1, "other", "O", Some(PARENT + 1));
+        let other_job = LaborStructure::new(LaborStructureId::from_u128(6), PropertyId::from_u128(1), "other", "O", Some(LaborStructureId::from_u128(PARENT.uuid().as_u128() + 1)));
         let away = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
-            vec![status(true, 6, 9.5), status(false, JOB, 10.5)],
+            vec![status(true, JobId::from_u128(6), 9.5), status(false, JOB, 10.5)],
         );
         let (card, _) = run_with(
             away,
@@ -580,7 +582,7 @@ mod tests {
 
     #[test]
     fn the_home_rate_is_floored_at_minimum_wage_for_a_type_that_asks() {
-        let cheap = Employee::new(1, 1, "Pat", vec![status(true, JOB, 5.0)]);
+        let cheap = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![status(true, JOB, 5.0)]);
         let (card, _) = run_with(cheap, vec![job()], new_years(), UOM::Hours, base());
         assert_eq!(card.earnings()[0].rate(), 7.79);
     }
@@ -590,7 +592,7 @@ mod tests {
         let (card, _) = run(
             new_years(),
             UOM::Hours,
-            params("1", "1", "true", "true", "false", "false", "[1]", "4"),
+            params("00000000-0000-0000-0000-000000000001", "1", "true", "true", "false", "false", "[\"00000000-0000-0000-0000-000000000001\"]", "4"),
         );
         assert_eq!(card.earnings()[0].hours(), 4.0);
     }

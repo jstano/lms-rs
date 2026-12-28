@@ -80,10 +80,13 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for WeeklyHrsFixedRule<E> {
         }
 
         if total >= min && total <= max {
+            let Some(earning_type_id) = params.id_at(EARNING) else {
+                return;
+            };
             let mut earning = rule_earning(
                 employee_id,
                 job_id,
-                params.int_at(EARNING),
+                earning_type_id,
                 end,
                 rule_item,
                 None,
@@ -102,6 +105,7 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for WeeklyHrsFixedRule<E> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -116,7 +120,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 7;
+    const JOB: JobId = JobId::from_u128(7);
 
     fn week() -> DateRange {
         DateRange::new(LocalDate::of(2014, 5, 5), LocalDate::of(2014, 5, 11))
@@ -124,12 +128,12 @@ mod tests {
 
     fn employee(job_start: LocalDate) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 job_start,
                 LocalDate::of(2015, 1, 1),
@@ -142,8 +146,8 @@ mod tests {
 
     fn shift(day: i32, hours: f64) -> EmployeeShift {
         EmployeeShift::new(
-            day,
-            1,
+            EmployeeShiftId::from_u128(day as u128),
+            EmployeeId::from_u128(1),
             JOB,
             LocalDate::of(2014, 5, day),
             ShiftType::Actual,
@@ -154,7 +158,7 @@ mod tests {
 
     fn params(min: &str, max: &str) -> RuleParams {
         rule_params! {
-            DOLLARS_PROP => "25", EARNING => "4", MIN_HRS_PROP => min, MAX_HRS_PROP => max,
+            DOLLARS_PROP => "25", EARNING => "00000000-0000-0000-0000-000000000004", MIN_HRS_PROP => min, MAX_HRS_PROP => max,
             ACTUAL_PUNCH_PROP => "false"
         }
     }
@@ -164,7 +168,7 @@ mod tests {
         WeeklyHrsFixedRule::new(saved.clone()).execute(
             card,
             &week(),
-            &RuleItem::new(3, 1, "WHF", RuleClass::WklyHrsFixedWdf, p),
+            &RuleItem::new(RuleItemId::from_u128(3), RuleSetId::from_u128(1), "WHF", RuleClass::WklyHrsFixedWdf, p),
             "Rule: set - WHF",
         );
         saved
@@ -210,8 +214,8 @@ mod tests {
     fn shifts_with_errors_and_outside_the_week_do_not_count() {
         let bad = shift(6, 30.0).with_errors(vec![ShiftErrorType::MissingOut]);
         let outside = EmployeeShift::new(
-            9,
-            1,
+            EmployeeShiftId::from_u128(9),
+            EmployeeId::from_u128(1),
             JOB,
             LocalDate::of(2014, 5, 12),
             ShiftType::Actual,

@@ -83,7 +83,7 @@ impl<T: EarningTypePort, A: LaborStructurePort, L: DefaultLocalePort>
         };
         let effective = self
             .labor_structures
-            .find_by_id(job)
+            .find_by_id(job.into())
             .map_or(0.0, |j| j.effective_tip_rate(date, &self.labor_structures));
         computed < effective
     }
@@ -144,6 +144,7 @@ impl<T: EarningTypePort, A: LaborStructurePort, L: DefaultLocalePort> PostPunchR
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::super::config::{DEFAULT_MESSAGE, RESOURCE_MESSAGE_MAP};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -162,17 +163,17 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    const JOB: i32 = 4;
-    const OTHER_JOB: i32 = 2;
-    const TIP_TYPE: i32 = 1;
-    const NOT_TIP_TYPE: i32 = 2;
+    const JOB: LaborStructureId = LaborStructureId::from_u128(4);
+    const OTHER_JOB: LaborStructureId = LaborStructureId::from_u128(2);
+    const TIP_TYPE: EarningTypeId = EarningTypeId::from_u128(1);
+    const NOT_TIP_TYPE: EarningTypeId = EarningTypeId::from_u128(2);
 
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             let tip_rate = if id == JOB { 7.0 } else { 0.0 };
             Some(
-                LaborStructure::new(id, 1, "job", "J", None).with_pay_rates(vec![
+                LaborStructure::new(id, PropertyId::from_u128(1), "job", "J", None).with_pay_rates(vec![
                     LaborStructurePayRate::new(LocalDate::of(2000, 1, 1), 10.0).with_tip_rate(tip_rate),
                 ]),
             )
@@ -180,11 +181,11 @@ mod tests {
     }
     struct Types;
     impl EarningTypePort for Types {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             Some(
                 EarningType::new(
                     id,
-                    1,
+                    PropertyId::from_u128(1),
                     "t",
                     crate::common::enums::earn_type::EarnType::Regular,
                     UOM::Dollars,
@@ -208,20 +209,20 @@ mod tests {
     }
     /// A shift with one OUT punch at `out`, on `job` and `date`, with 8 net hours.
     fn shift(
-        id: i32,
-        job: i32,
+        id: EmployeeShiftId,
+        job: JobId,
         date: LocalDate,
         out: LocalDateTime,
         errors: bool,
     ) -> EmployeeShift {
         let s = EmployeeShift::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             job,
             date,
             ShiftType::Actual,
             vec![EmployeeShiftPunch::new(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 PunchType::Out,
                 PunchSource::Clock,
                 out,
@@ -235,37 +236,37 @@ mod tests {
         }
     }
     fn valid_shift() -> EmployeeShift {
-        shift(1, JOB, today(), now(), false)
+        shift(EmployeeShiftId::from_u128(1), JOB.as_job_id(), today(), now(), false)
     }
     fn other() -> EmployeeShift {
-        shift(2, OTHER_JOB, today(), now(), false)
+        shift(EmployeeShiftId::from_u128(2), OTHER_JOB.as_job_id(), today(), now(), false)
     }
     fn error() -> EmployeeShift {
-        shift(3, JOB, today(), now(), true)
+        shift(EmployeeShiftId::from_u128(3), JOB.as_job_id(), today(), now(), true)
     }
     fn wrong_time() -> EmployeeShift {
-        shift(4, JOB, today(), now().plus_hours(5), false)
+        shift(EmployeeShiftId::from_u128(4), JOB.as_job_id(), today(), now().plus_hours(5), false)
     }
     fn wrong_date() -> EmployeeShift {
-        shift(5, JOB, today().plus_days(1), now(), false)
+        shift(EmployeeShiftId::from_u128(5), JOB.as_job_id(), today().plus_days(1), now(), false)
     }
-    fn earning(job: i32, type_id: i32, date: LocalDate) -> EmployeeEarning {
-        let mut e = EmployeeEarning::new(0, 1, job, type_id, date, 0.0, 0.0, EarningSource::Manual);
+    fn earning(job: JobId, type_id: EarningTypeId, date: LocalDate) -> EmployeeEarning {
+        let mut e = EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(1), job, type_id, date, 0.0, 0.0, EarningSource::Manual);
         e.set_dollars(80.0);
         e.calc_and_set_total_dollars();
         e
     }
     fn tip() -> EmployeeEarning {
-        earning(JOB, TIP_TYPE, today())
+        earning(JOB.as_job_id(), TIP_TYPE, today())
     }
     fn tip_bad_job() -> EmployeeEarning {
-        earning(OTHER_JOB, TIP_TYPE, today())
+        earning(OTHER_JOB.as_job_id(), TIP_TYPE, today())
     }
     fn tip_bad_date() -> EmployeeEarning {
-        earning(JOB, TIP_TYPE, today().plus_days(1))
+        earning(JOB.as_job_id(), TIP_TYPE, today().plus_days(1))
     }
     fn not_tip() -> EmployeeEarning {
-        earning(JOB, NOT_TIP_TYPE, today())
+        earning(JOB.as_job_id(), NOT_TIP_TYPE, today())
     }
 
     fn run(
@@ -279,8 +280,8 @@ mod tests {
             .with_earnings(earnings);
         let punch = PunchLog::new(now(), kind).with_labor_structure_id(JOB);
         let item = RuleItem::new(
-            19,
-            1,
+            RuleItemId::from_u128(19),
+            RuleSetId::from_u128(1),
             "urt",
             RuleClass::UnderReportedTipsOnOutPpr,
             rule_params! { DEFAULT_MESSAGE => "ABC", RESOURCE_MESSAGE_MAP => "{'en':'XYZ'}" },
@@ -411,7 +412,7 @@ mod tests {
                 None => assert!(requests.is_empty(), "{scenario}"),
                 Some(message) => {
                     let r = &requests[0];
-                    assert_eq!(r.rule_item_id(), 19, "{scenario}");
+                    assert_eq!(r.rule_item_id(), RuleItemId::from_u128(19), "{scenario}");
                     assert_eq!(
                         r.punch_log(),
                         &PunchLog::new(now(), kind).with_labor_structure_id(JOB),
@@ -438,15 +439,15 @@ mod tests {
         let rule = UnderReportedTipsOnOutRule::new(Types, Jobs, Language("en"));
         let card = TimeCardData::new();
         let item = RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "u",
             RuleClass::UnderReportedTipsOnOutPpr,
             Default::default(),
         );
         let request = RequestForPostPunchResponse::new(
             PunchLog::new(now(), UFTCPunchType::Out),
-            1,
+            RuleItemId::from_u128(1),
             vec![],
             "",
         )
@@ -463,7 +464,7 @@ mod tests {
     #[test]
     fn a_tip_rate_exactly_at_the_job_rate_is_enough() {
         // 56 dollars over 8 hours is exactly 7.00 an hour.
-        let mut e = earning(JOB, TIP_TYPE, today());
+        let mut e = earning(JOB.as_job_id(), TIP_TYPE, today());
         e.set_dollars(56.0);
         e.calc_and_set_total_dollars();
         assert!(run("en", UFTCPunchType::Out, vec![valid_shift()], vec![e]).is_empty());
@@ -471,12 +472,12 @@ mod tests {
 
     #[test]
     fn a_job_with_no_tip_rate_never_prompts() {
-        let shift = shift(1, OTHER_JOB, today(), now(), false);
+        let shift = shift(EmployeeShiftId::from_u128(1), OTHER_JOB.as_job_id(), today(), now(), false);
         let punch = PunchLog::new(now(), UFTCPunchType::Out).with_labor_structure_id(OTHER_JOB);
         let card = TimeCardData::new().with_shifts(vec![shift]);
         let item = RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "u",
             RuleClass::UnderReportedTipsOnOutPpr,
             Default::default(),
@@ -490,8 +491,8 @@ mod tests {
         let card = TimeCardData::new().with_shifts(vec![valid_shift()]);
         let punch = PunchLog::new(now(), UFTCPunchType::Out).with_labor_structure_id(JOB);
         let item = RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "u",
             RuleClass::UnderReportedTipsOnOutPpr,
             Default::default(),
@@ -506,8 +507,8 @@ mod tests {
         let card = TimeCardData::new().with_shifts(vec![valid_shift()]);
         let punch = PunchLog::new(now(), UFTCPunchType::Out).with_labor_structure_id(JOB);
         let item = RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "u",
             RuleClass::UnderReportedTipsOnOutPpr,
             rule_params! { DEFAULT_MESSAGE => "ABC", RESOURCE_MESSAGE_MAP => "not json" },

@@ -110,6 +110,7 @@ fn falls_within_threshold(break_minutes: i32, break_length: i32, grace_period: i
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -126,16 +127,16 @@ mod tests {
     /// In 8:00, Break 12:00, Back at the given time, Out 16:00.
     fn shift(back_at: LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(8, 0)),
-                EmployeeShiftPunch::new(2, PunchType::Break, PunchSource::Clock, at(12, 0)),
-                EmployeeShiftPunch::new(3, PunchType::Back, PunchSource::Clock, back_at),
-                EmployeeShiftPunch::new(4, PunchType::Out, PunchSource::Clock, at(16, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(8, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Break, PunchSource::Clock, at(12, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(3), PunchType::Back, PunchSource::Clock, back_at),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(4), PunchType::Out, PunchSource::Clock, at(16, 0)),
             ],
         )
     }
@@ -212,14 +213,14 @@ mod tests {
     #[test]
     fn a_shift_with_no_break_has_nothing_to_snap_to() {
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(8, 0)),
-                EmployeeShiftPunch::new(2, PunchType::Back, PunchSource::Clock, at(12, 32)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(8, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Back, PunchSource::Clock, at(12, 32)),
             ],
         );
 

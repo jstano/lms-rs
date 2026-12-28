@@ -17,10 +17,11 @@
 //!
 //! An `EmployeeEarning` carries only its rule item's **id**, so the caller
 //! supplies `rule_type_of_item` for what Java reads as
-//! `earning.getRuleItem().getRuleClass().getRuleType()`. And an earning with
-//! id 0 has never been persisted: it is dropped from the card without a delete.
-//! An earning whose shift is not on the card counts as open.
+//! `earning.getRuleItem().getRuleClass().getRuleType()`. Every earning has an id
+//! from the moment it is made, so each cleared one is also removed through the
+//! port, which ignores an id it never stored. An earning whose shift is not on the card counts as open.
 
+use ids::RuleItemId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::entity::time_card::TimeCard;
 use crate::rules::ports::EmployeeEarningPort;
@@ -31,7 +32,7 @@ pub fn clear_time_card_earnings(
     time_card: &mut dyn TimeCard,
     earnings: &mut dyn EmployeeEarningPort,
     rule_types: &[RuleType],
-    rule_type_of_item: &dyn Fn(i32) -> Option<RuleType>,
+    rule_type_of_item: &dyn Fn(RuleItemId) -> Option<RuleType>,
 ) {
     let doomed: Vec<usize> = time_card
         .earnings()
@@ -60,8 +61,6 @@ pub fn clear_time_card_earnings(
         removed.push(time_card.earnings_mut().remove(index));
     }
     for earning in removed.into_iter().rev() {
-        if earning.id() != 0 {
-            earnings.remove(earning.id());
-        }
+        earnings.remove(earning.id());
     }
 }

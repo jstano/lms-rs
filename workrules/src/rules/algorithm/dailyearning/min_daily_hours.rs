@@ -13,6 +13,7 @@
 //!
 //! The earning is appended to the card and then saved — in that order.
 
+use ids::EmployeeEarningId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::enums::uom::UOM;
 use crate::common::numbers::round_currency;
@@ -69,7 +70,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -85,7 +86,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
 
         let amount = params.double_at(AMOUNT);
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             home.job_id(),
             earning_type.id(),
@@ -111,6 +112,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_status_type::EmployeeStatusType;
     use crate::common::enums::label_source::LabelSource;
@@ -122,7 +124,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
 
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(7, 1, "Lieu Day", RuleClass::MinDailyHrsDdf, params)
+        RuleItem::new(RuleItemId::from_u128(7), RuleSetId::from_u128(1), "Lieu Day", RuleClass::MinDailyHrsDdf, params.or_nil_id("earning"))
     }
 
     fn run(card: &mut TimeCardData, uom: UOM, params: RuleParams) -> SavedEarnings {
@@ -180,7 +182,7 @@ mod tests {
         assert_eq!(e.dollars(), 0.0);
         assert_eq!(e.earning_date(), today());
         assert_eq!(e.job_id(), JOB);
-        assert_eq!(e.employee_id(), 1);
+        assert_eq!(e.employee_id(), EmployeeId::from_u128(1));
         assert_eq!(saved.0.borrow().len(), 1);
     }
 
@@ -200,7 +202,7 @@ mod tests {
     }
 
     fn label(text: &str) -> EmployeeScheduleLabel {
-        EmployeeScheduleLabel::new(1, today(), text, LabelSource::Manual)
+        EmployeeScheduleLabel::new(EmployeeId::from_u128(1), today(), text, LabelSource::Manual)
     }
 
     #[test]
@@ -308,7 +310,7 @@ mod tests {
     fn no_home_job_pays_nothing() {
         let mut c = TimeCardData::new()
             .with_employee(
-                crate::entity::employee::Employee::new(1, 1, "Pat", Vec::new()).with_statuses(
+                crate::entity::employee::Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()).with_statuses(
                     vec![crate::entity::employee_status::EmployeeStatus::new(
                         today(),
                         today(),

@@ -17,6 +17,7 @@
 //! No Groovy spec exists for this rule; the behaviour tests below are written
 //! from the Java.
 
+use ids::JobId;
 use crate::common::numbers::round_currency;
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::employee_shift::EmployeeShift;
@@ -48,7 +49,7 @@ impl<M: MinWagePort> JobDTRateRule<M> {
     fn rate(
         &self,
         effective_date: LocalDate,
-        job_id: i32,
+        job_id: JobId,
         dataset: &dyn TimeCard,
         dt_factor: f64,
     ) -> f64 {
@@ -106,6 +107,7 @@ impl<M: MinWagePort> DoubleTimeRateRule for JobDTRateRule<M> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -121,8 +123,8 @@ mod tests {
     impl MinWagePort for FixedMinWage {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.0
@@ -131,9 +133,9 @@ mod tests {
 
     fn job_status(hourly_rate: f64) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
-            1,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(1999, 10, 10),
             LocalDate::of(3000, 10, 10),
             EmployeePayType::Hourly,
@@ -142,34 +144,34 @@ mod tests {
         )
     }
 
-    fn rule_item(id: i32, params: RuleParams) -> RuleItem {
-        RuleItem::new(id, 1, "Job DT rate", RuleClass::JobDrr, params)
+    fn rule_item(id: RuleItemId, params: RuleParams) -> RuleItem {
+        RuleItem::new(id, RuleSetId::from_u128(1), "Job DT rate", RuleClass::JobDrr, params)
     }
 
     #[test]
     fn the_job_rate_is_multiplied_by_the_dt_factor() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(10.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(10.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new());
-        let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-        let item = rule_item(1, rule_params! { DOUBLETIME_FACTOR_PROP => "2.0" });
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+        let item = rule_item(RuleItemId::from_u128(1), rule_params! { DOUBLETIME_FACTOR_PROP => "2.0" });
         let rule = JobDTRateRule::new(FixedMinWage(7.25));
 
         rule.execute_for_shift(&shift, &mut distribution, &dataset, &item);
 
         assert_eq!(distribution.premium_rate(), 20.0);
-        assert_eq!(distribution.rate_rule_item_id(), Some(1));
+        assert_eq!(distribution.rate_rule_item_id(), Some(RuleItemId::from_u128(1)));
     }
 
     #[test]
     fn the_rate_is_floored_at_minimum_wage() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(5.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(5.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new());
-        let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-        let item = rule_item(1, rule_params! { DOUBLETIME_FACTOR_PROP => "2.0" });
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+        let item = rule_item(RuleItemId::from_u128(1), rule_params! { DOUBLETIME_FACTOR_PROP => "2.0" });
         let rule = JobDTRateRule::new(FixedMinWage(7.25));
 
         rule.execute_for_shift(&shift, &mut distribution, &dataset, &item);
@@ -181,30 +183,30 @@ mod tests {
     #[should_panic]
     fn a_missing_job_status_panics() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new());
-        let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new());
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
         let rule = JobDTRateRule::new(FixedMinWage(7.25));
 
         rule.execute_for_shift(
             &shift,
             &mut distribution,
             &dataset,
-            &rule_item(1, RuleParams::new()),
+            &rule_item(RuleItemId::from_u128(1), RuleParams::new()),
         );
     }
 
     #[test]
     fn a_non_premium_earning_type_is_left_alone() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(10.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(10.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 5, earning_date, 4.0, 3.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(5), earning_date, 4.0, 3.0, EarningSource::Rule);
         let item = rule_item(
-            1,
-            rule_params! { crate::rules::algorithm::doubletimerate::config::PREMIUM_TYPES => "[99]" },
+            RuleItemId::from_u128(1),
+            rule_params! { crate::rules::algorithm::doubletimerate::config::PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000063\"]" },
         );
         let rule = JobDTRateRule::new(FixedMinWage(7.25));
 
@@ -216,15 +218,15 @@ mod tests {
     #[test]
     fn a_premium_earning_type_gets_the_dt_rate_added_on_top() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(10.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(10.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 5, earning_date, 4.0, 3.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(5), earning_date, 4.0, 3.0, EarningSource::Rule);
         let item = rule_item(
-            1,
+            RuleItemId::from_u128(1),
             rule_params! {
                 DOUBLETIME_FACTOR_PROP => "1.0",
-                crate::rules::algorithm::doubletimerate::config::PREMIUM_TYPES => "[5]"
+                crate::rules::algorithm::doubletimerate::config::PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000005\"]"
             },
         );
         let rule = JobDTRateRule::new(FixedMinWage(7.25));

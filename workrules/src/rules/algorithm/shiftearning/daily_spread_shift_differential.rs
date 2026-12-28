@@ -108,7 +108,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -144,6 +144,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::punch_source::PunchSource;
@@ -162,9 +163,9 @@ mod tests {
 
     const EMP_MIN_WAGE: f64 = 5.0;
     const JOB_STATUS_RATE: f64 = 10.0;
-    const HOME_JOB: i32 = 1;
-    const MOST_HOURS_JOB: i32 = 2;
-    const OTHER_JOB: i32 = 3;
+    const HOME_JOB: JobId = JobId::from_u128(1);
+    const MOST_HOURS_JOB: JobId = JobId::from_u128(2);
+    const OTHER_JOB: JobId = JobId::from_u128(3);
 
     fn today() -> LocalDate {
         LocalDate::of(2015, 2, 16)
@@ -177,7 +178,7 @@ mod tests {
         let status = |id, job, rate| {
             EmployeeJobStatus::new(
                 id,
-                1,
+                EmployeeId::from_u128(1),
                 job,
                 today().minus_weeks(1).minus_years(1),
                 today().plus_weeks(1).plus_years(1),
@@ -187,13 +188,13 @@ mod tests {
             )
         };
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![
-                status(1, HOME_JOB, 0.0),
-                status(2, OTHER_JOB, 0.0),
-                status(3, MOST_HOURS_JOB, JOB_STATUS_RATE),
+                status(EmployeeJobStatusId::from_u128(1), HOME_JOB, 0.0),
+                status(EmployeeJobStatusId::from_u128(2), OTHER_JOB, 0.0),
+                status(EmployeeJobStatusId::from_u128(3), MOST_HOURS_JOB, JOB_STATUS_RATE),
             ],
         )
     }
@@ -202,22 +203,22 @@ mod tests {
     /// shift's own date; net hours is the nonsensical `out + in` that fixes the
     /// sort order.
     fn shift(
-        id: i32,
+        id: EmployeeShiftId,
         shift_date_time: LocalDateTime,
         in_hour: i32,
         out_hour: i32,
-        job: i32,
+        job: JobId,
     ) -> EmployeeShift {
         let at = |h| today().at_time(LocalTime::of(h, 0, 0));
         EmployeeShift::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             job,
             shift_date_time.to_local_date(),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(in_hour)),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, at(out_hour)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(in_hour)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, at(out_hour)),
             ],
         )
         .with_times(Some(shift_date_time), None)
@@ -318,12 +319,12 @@ mod tests {
         for (uom, use_min_wage, in_h, out_h, count, hours, rate, dollars, total, calc_start) in rows
         {
             let shifts = vec![
-                shift(1, now(), in_h, out_h, HOME_JOB),
-                shift(2, now().plus_hours(2), in_h, out_h - 1, OTHER_JOB),
-                shift(3, now().plus_days(1), in_h, out_h, OTHER_JOB),
-                shift(4, now().plus_hours(8), in_h, out_h + 1, MOST_HOURS_JOB),
-                shift(5, now().plus_hours(4), in_h, out_h + 1, OTHER_JOB),
-                shift(6, now().minus_days(1), in_h, out_h, OTHER_JOB),
+                shift(EmployeeShiftId::from_u128(1), now(), in_h, out_h, HOME_JOB),
+                shift(EmployeeShiftId::from_u128(2), now().plus_hours(2), in_h, out_h - 1, OTHER_JOB),
+                shift(EmployeeShiftId::from_u128(3), now().plus_days(1), in_h, out_h, OTHER_JOB),
+                shift(EmployeeShiftId::from_u128(4), now().plus_hours(8), in_h, out_h + 1, MOST_HOURS_JOB),
+                shift(EmployeeShiftId::from_u128(5), now().plus_hours(4), in_h, out_h + 1, OTHER_JOB),
+                shift(EmployeeShiftId::from_u128(6), now().minus_days(1), in_h, out_h, OTHER_JOB),
             ];
             let target = shifts[3].clone();
             let mut card = TimeCardData::new()
@@ -341,7 +342,7 @@ mod tests {
             .execute(
                 &target,
                 &mut card,
-                &RuleItem::new(1, 1, "Spread", RuleClass::DailySpreadShiftDif, params),
+                &RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "Spread", RuleClass::DailySpreadShiftDif, params.or_nil_id("earning")),
             );
 
             assert_eq!(
@@ -379,15 +380,15 @@ mod tests {
         .execute(
             target,
             &mut card,
-            &RuleItem::new(1, 1, "Spread", RuleClass::DailySpreadShiftDif, params),
+            &RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "Spread", RuleClass::DailySpreadShiftDif, params.or_nil_id("earning")),
         );
         card
     }
 
     #[test]
     fn only_the_last_shift_of_the_day_by_net_hours_then_start_runs() {
-        let small = shift(1, now(), 7, 17, HOME_JOB);
-        let big = shift(2, now().plus_hours(4), 7, 19, MOST_HOURS_JOB);
+        let small = shift(EmployeeShiftId::from_u128(1), now(), 7, 17, HOME_JOB);
+        let big = shift(EmployeeShiftId::from_u128(2), now().plus_hours(4), 7, 19, MOST_HOURS_JOB);
         assert!(
             run_for(&small, vec![small.clone(), big.clone()], RuleParams::new())
                 .earnings()
@@ -403,8 +404,8 @@ mod tests {
 
     #[test]
     fn a_tie_on_net_hours_goes_to_the_later_starting_shift() {
-        let a = shift(1, now().plus_hours(1), 7, 19, HOME_JOB);
-        let b = shift(2, now().plus_hours(5), 7, 19, MOST_HOURS_JOB);
+        let a = shift(EmployeeShiftId::from_u128(1), now().plus_hours(1), 7, 19, HOME_JOB);
+        let b = shift(EmployeeShiftId::from_u128(2), now().plus_hours(5), 7, 19, MOST_HOURS_JOB);
         assert!(
             run_for(&a, vec![a.clone(), b.clone()], RuleParams::new())
                 .earnings()
@@ -420,9 +421,9 @@ mod tests {
 
     #[test]
     fn shifts_with_errors_do_not_count_and_cannot_be_the_last() {
-        let bad_big = shift(2, now().plus_hours(4), 7, 21, OTHER_JOB)
+        let bad_big = shift(EmployeeShiftId::from_u128(2), now().plus_hours(4), 7, 21, OTHER_JOB)
             .with_errors(vec![ShiftErrorType::MissingOut]);
-        let ok = shift(1, now(), 7, 19, MOST_HOURS_JOB);
+        let ok = shift(EmployeeShiftId::from_u128(1), now(), 7, 19, MOST_HOURS_JOB);
         let card = run_for(&ok, vec![ok.clone(), bad_big.clone()], RuleParams::new());
         assert_eq!(card.earnings().len(), 1);
         assert!(
@@ -434,7 +435,7 @@ mod tests {
 
     #[test]
     fn exactly_the_minimum_spread_pays_nothing() {
-        let s = shift(1, now(), 8, 18, MOST_HOURS_JOB);
+        let s = shift(EmployeeShiftId::from_u128(1), now(), 8, 18, MOST_HOURS_JOB);
         assert!(
             run_for(&s, vec![s.clone()], rule_params! { MIN_HRS_SPREAD => "10" })
                 .earnings()

@@ -24,6 +24,7 @@
 //! (`round_currency(shortfall × rate × factor)` otherwise); the stored rate is
 //! zero for `DOLLARS` and `round_hours(rate × factor)` otherwise.
 
+use ids::EmployeeEarningId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::enums::punch_type::PunchType;
 use crate::common::enums::uom::UOM;
@@ -116,7 +117,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -137,7 +138,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
         let uom = earning_type.uom();
 
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             primary.job_id(),
             earning_type.id(),
@@ -168,6 +169,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::employee_status_type::EmployeeStatusType;
@@ -185,8 +187,8 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDateTime;
 
-    const HOME_JOB: i32 = 0;
-    const PUNCHED_JOB: i32 = 99;
+    const HOME_JOB: JobId = JobId::from_u128(0);
+    const PUNCHED_JOB: JobId = JobId::from_u128(99);
 
     fn midnight(date: LocalDate) -> LocalDateTime {
         date.at_start_of_day()
@@ -194,16 +196,16 @@ mod tests {
 
     /// `getShiftOnDateWithHoursAndJob`: a shift starting at midnight with an
     /// OUT punch `hours` later and `netHours = hours`.
-    fn shift(date: LocalDate, hours: f64, job: i32) -> EmployeeShift {
+    fn shift(date: LocalDate, hours: f64, job: JobId) -> EmployeeShift {
         let out = midnight(date).plus_hours(hours as i64);
         EmployeeShift::new(
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             job,
             date,
             ShiftType::Actual,
             vec![EmployeeShiftPunch::new(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 PunchType::Out,
                 PunchSource::Clock,
                 out,
@@ -218,7 +220,7 @@ mod tests {
         let status = |id, job, home| {
             EmployeeJobStatus::new(
                 id,
-                1,
+                EmployeeId::from_u128(1),
                 job,
                 d.minus_years(1),
                 d.plus_years(1),
@@ -228,10 +230,10 @@ mod tests {
             )
         };
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
-            vec![status(1, HOME_JOB, true), status(2, PUNCHED_JOB, false)],
+            vec![status(EmployeeJobStatusId::from_u128(1), HOME_JOB, true), status(EmployeeJobStatusId::from_u128(2), PUNCHED_JOB, false)],
         )
         .with_statuses(vec![EmployeeStatus::new(
             d.minus_years(1),
@@ -241,7 +243,7 @@ mod tests {
     }
 
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(5, 1, "testSet", RuleClass::MinHoursWorkedDdf, params)
+        RuleItem::new(RuleItemId::from_u128(5), RuleSetId::from_u128(1), "testSet", RuleClass::MinHoursWorkedDdf, params.or_nil_id("earning"))
     }
 
     fn run(card: &mut TimeCardData, uom: UOM, params: RuleParams) -> SavedEarnings {
@@ -259,7 +261,7 @@ mod tests {
 
     #[test]
     fn someone_inactive_on_the_date_is_not_paid() {
-        let inactive = Employee::new(1, 1, "Pat", Vec::new());
+        let inactive = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new());
         let mut c = card(inactive, vec![shift(today(), 2.0, HOME_JOB)]);
         let saved = run(&mut c, UOM::Hours, RuleParams::new());
         assert!(saved.0.borrow().is_empty());
@@ -305,7 +307,7 @@ mod tests {
         let saved = run(
             &mut c,
             uom,
-            rule_params! { MIN_DAILY_HRS => "6", EARNING => "1" },
+            rule_params! { MIN_DAILY_HRS => "6", EARNING => "00000000-0000-0000-0000-000000000001" },
         );
         assert_eq!(saved.0.borrow().len(), 1);
         let e = &c.earnings()[0];
@@ -338,7 +340,7 @@ mod tests {
         run(
             &mut c,
             UOM::Hours,
-            rule_params! { MIN_DAILY_HRS => "6", EARNING => "1", MIN_QUALIFYING_HOURS => "4" },
+            rule_params! { MIN_DAILY_HRS => "6", EARNING => "00000000-0000-0000-0000-000000000001", MIN_QUALIFYING_HOURS => "4" },
         );
         assert!(c.earnings().is_empty());
     }
@@ -373,7 +375,7 @@ mod tests {
     #[test]
     fn with_no_out_punches_the_first_shift_is_primary() {
         let no_out = |job| {
-            EmployeeShift::new(1, 1, job, today(), ShiftType::Actual, Vec::new())
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), job, today(), ShiftType::Actual, Vec::new())
                 .with_net_hours(2.0)
         };
         let mut c = card(

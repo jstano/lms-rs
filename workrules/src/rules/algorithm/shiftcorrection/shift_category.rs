@@ -104,6 +104,7 @@ impl ShiftCorrectionRule for ShiftCategoryCorrectionRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId, ShiftCategoryId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::employee_shift_punch::EmployeeShiftPunch;
@@ -118,27 +119,27 @@ mod tests {
     }
 
     fn rule_item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, "category", RuleClass::ShiftCategoryScr, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "category", RuleClass::ShiftCategoryScr, params)
     }
 
-    fn actual(in_at: LocalDateTime, source: PunchSource, job: i32) -> EmployeeShift {
+    fn actual(in_at: LocalDateTime, source: PunchSource, job: JobId) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
             job,
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, source, in_at),
-                EmployeeShiftPunch::new(2, PunchType::Out, source, at(17, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, source, in_at),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, source, at(17, 0)),
             ],
         )
     }
 
-    fn schedule(start: LocalDateTime, job: i32, category: i32) -> EmployeeShift {
+    fn schedule(start: LocalDateTime, job: JobId, category: ShiftCategoryId) -> EmployeeShift {
         EmployeeShift::new(
-            9,
-            100,
+            EmployeeShiftId::from_u128(9),
+            EmployeeId::from_u128(100),
             job,
             LocalDate::of(2014, 5, 6),
             ShiftType::Schedule,
@@ -155,39 +156,39 @@ mod tests {
 
     #[test]
     fn the_matching_schedules_category_is_applied() {
-        let mut shift = actual(at(8, 10), PunchSource::Clock, 1);
+        let mut shift = actual(at(8, 10), PunchSource::Clock, JobId::from_u128(1));
         run(
             &mut shift,
-            vec![schedule(at(8, 0), 1, 7)],
+            vec![schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))],
             RuleParams::new(),
         );
-        assert_eq!(shift.shift_category_id(), Some(7));
+        assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(7)));
     }
 
     #[test]
     fn the_nearest_start_wins() {
-        let mut shift = actual(at(8, 20), PunchSource::Clock, 1);
-        let far = schedule(at(8, 0), 1, 7);
-        let near = schedule(at(8, 30), 1, 8);
+        let mut shift = actual(at(8, 20), PunchSource::Clock, JobId::from_u128(1));
+        let far = schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7));
+        let near = schedule(at(8, 30), JobId::from_u128(1), ShiftCategoryId::from_u128(8));
         run(&mut shift, vec![far, near], RuleParams::new());
-        assert_eq!(shift.shift_category_id(), Some(8));
+        assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(8)));
     }
 
     #[test]
     fn a_tie_keeps_the_first_listed_schedule() {
-        let mut shift = actual(at(8, 30), PunchSource::Clock, 1);
-        let early = schedule(at(8, 0), 1, 7);
-        let late = schedule(at(9, 0), 1, 8);
+        let mut shift = actual(at(8, 30), PunchSource::Clock, JobId::from_u128(1));
+        let early = schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7));
+        let late = schedule(at(9, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(8));
         run(&mut shift, vec![early, late], RuleParams::new());
-        assert_eq!(shift.shift_category_id(), Some(7));
+        assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(7)));
     }
 
     #[test]
     fn a_manual_punch_stops_the_rule() {
-        let mut shift = actual(at(8, 0), PunchSource::Manual, 1);
+        let mut shift = actual(at(8, 0), PunchSource::Manual, JobId::from_u128(1));
         run(
             &mut shift,
-            vec![schedule(at(8, 0), 1, 7)],
+            vec![schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))],
             RuleParams::new(),
         );
         assert_eq!(shift.shift_category_id(), None);
@@ -195,10 +196,10 @@ mod tests {
 
     #[test]
     fn a_different_job_is_skipped_when_matching_on_job() {
-        let mut shift = actual(at(8, 0), PunchSource::Clock, 1);
+        let mut shift = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
         run(
             &mut shift,
-            vec![schedule(at(8, 0), 2, 7)],
+            vec![schedule(at(8, 0), JobId::from_u128(2), ShiftCategoryId::from_u128(7))],
             RuleParams::new(),
         );
         assert_eq!(shift.shift_category_id(), None);
@@ -206,25 +207,25 @@ mod tests {
 
     #[test]
     fn a_different_job_matches_when_not_matching_on_job() {
-        let mut shift = actual(at(8, 0), PunchSource::Clock, 1);
+        let mut shift = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
         run(
             &mut shift,
-            vec![schedule(at(8, 0), 2, 7)],
+            vec![schedule(at(8, 0), JobId::from_u128(2), ShiftCategoryId::from_u128(7))],
             rule_params! { MATCH_JOB => "false" },
         );
-        assert_eq!(shift.shift_category_id(), Some(7));
+        assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(7)));
     }
 
     #[test]
     fn the_window_is_inclusive_at_both_ends() {
         let params = rule_params! { GRACE_PRE_START_PROP => "60", GRACE_POST_START_PROP => "60" };
         for start in [at(7, 0), at(9, 0)] {
-            let mut shift = actual(at(8, 0), PunchSource::Clock, 1);
-            run(&mut shift, vec![schedule(start, 1, 7)], params.clone());
-            assert_eq!(shift.shift_category_id(), Some(7), "{start:?}");
+            let mut shift = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
+            run(&mut shift, vec![schedule(start, JobId::from_u128(1), ShiftCategoryId::from_u128(7))], params.clone());
+            assert_eq!(shift.shift_category_id(), Some(ShiftCategoryId::from_u128(7)), "{start:?}");
         }
-        let mut shift = actual(at(8, 0), PunchSource::Clock, 1);
-        run(&mut shift, vec![schedule(at(9, 1), 1, 7)], params);
+        let mut shift = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
+        run(&mut shift, vec![schedule(at(9, 1), JobId::from_u128(1), ShiftCategoryId::from_u128(7))], params);
         assert_eq!(shift.shift_category_id(), None);
     }
 
@@ -232,28 +233,28 @@ mod tests {
     #[test]
     fn the_pre_grace_extends_the_window_later_not_earlier() {
         let params = rule_params! { GRACE_PRE_START_PROP => "120", GRACE_POST_START_PROP => "0" };
-        let mut later = actual(at(8, 0), PunchSource::Clock, 1);
-        run(&mut later, vec![schedule(at(10, 0), 1, 7)], params.clone());
-        assert_eq!(later.shift_category_id(), Some(7));
+        let mut later = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
+        run(&mut later, vec![schedule(at(10, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))], params.clone());
+        assert_eq!(later.shift_category_id(), Some(ShiftCategoryId::from_u128(7)));
 
-        let mut earlier = actual(at(8, 0), PunchSource::Clock, 1);
-        run(&mut earlier, vec![schedule(at(6, 0), 1, 7)], params);
+        let mut earlier = actual(at(8, 0), PunchSource::Clock, JobId::from_u128(1));
+        run(&mut earlier, vec![schedule(at(6, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))], params);
         assert_eq!(earlier.shift_category_id(), None);
     }
 
     #[test]
     fn a_shift_with_no_in_punch_is_left_alone() {
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             Vec::new(),
         );
         run(
             &mut shift,
-            vec![schedule(at(8, 0), 1, 7)],
+            vec![schedule(at(8, 0), JobId::from_u128(1), ShiftCategoryId::from_u128(7))],
             RuleParams::new(),
         );
         assert_eq!(shift.shift_category_id(), None);

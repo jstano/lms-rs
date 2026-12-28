@@ -57,6 +57,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use ids::{RuleItemId, RuleSetId};
     use super::*;
     use crate::rule_params;
     use crate::rules::params::RuleParams;
@@ -95,10 +96,10 @@ mod tests {
         }
     }
 
-    fn item(id: i32, params: RuleParams) -> RuleItem {
+    fn item(id: RuleItemId, params: RuleParams) -> RuleItem {
         RuleItem::new(
             id,
-            1,
+            RuleSetId::from_u128(1),
             format!("item {id}"),
             RuleClass::ShortBreakPpr,
             params,
@@ -107,20 +108,20 @@ mod tests {
 
     #[test]
     fn a_rule_without_a_priority_config_ranks_at_the_default() {
-        let item = item(1, RuleParams::new());
+        let item = item(RuleItemId::from_u128(1), RuleParams::new());
         assert_eq!(priority_of(&item, &PlainConfig), DEFAULT_PRIORITY);
     }
 
     #[test]
     fn a_priority_config_with_no_parameter_also_ranks_at_the_default() {
         // Its own default_values supplies "5", so both paths agree.
-        let item = item(1, RuleParams::new());
+        let item = item(RuleItemId::from_u128(1), RuleParams::new());
         assert_eq!(priority_of(&item, &PriorityConfig), 5);
     }
 
     #[test]
     fn a_configured_priority_is_read_from_the_parameters() {
-        let item = item(1, rule_params! { PRIORITY => "2" });
+        let item = item(RuleItemId::from_u128(1), rule_params! { PRIORITY => "2" });
         assert_eq!(priority_of(&item, &PriorityConfig), 2);
     }
 
@@ -128,42 +129,42 @@ mod tests {
     fn a_priority_parameter_is_ignored_when_the_config_is_not_priority_based() {
         // Java would not look at it either: the comparator checks the config
         // type, not the parameters.
-        let item = item(1, rule_params! { PRIORITY => "1" });
+        let item = item(RuleItemId::from_u128(1), rule_params! { PRIORITY => "1" });
         assert_eq!(priority_of(&item, &PlainConfig), DEFAULT_PRIORITY);
     }
 
     #[test]
     fn sorting_puts_the_lowest_priority_first() {
-        let third = item(3, rule_params! { PRIORITY => "9" });
-        let first = item(1, rule_params! { PRIORITY => "1" });
-        let second = item(2, rule_params! { PRIORITY => "5" });
+        let third = item(RuleItemId::from_u128(3), rule_params! { PRIORITY => "9" });
+        let first = item(RuleItemId::from_u128(1), rule_params! { PRIORITY => "1" });
+        let second = item(RuleItemId::from_u128(2), rule_params! { PRIORITY => "5" });
         let mut items = vec![&third, &first, &second];
 
         sort_by_priority(&mut items, |_| &PriorityConfig);
 
         let ids: Vec<_> = items.iter().map(|i| i.id()).collect();
-        assert_eq!(ids, vec![1, 2, 3]);
+        assert_eq!(ids, vec![RuleItemId::from_u128(1), RuleItemId::from_u128(2), RuleItemId::from_u128(3)]);
     }
 
     #[test]
     fn ties_keep_their_original_order() {
         // Every item ranks at 5, so the sort must not disturb them.
-        let a = item(1, RuleParams::new());
-        let b = item(2, RuleParams::new());
-        let c = item(3, RuleParams::new());
+        let a = item(RuleItemId::from_u128(1), RuleParams::new());
+        let b = item(RuleItemId::from_u128(2), RuleParams::new());
+        let c = item(RuleItemId::from_u128(3), RuleParams::new());
         let mut items = vec![&c, &a, &b];
 
         sort_by_priority(&mut items, |_| &PlainConfig);
 
         let ids: Vec<_> = items.iter().map(|i| i.id()).collect();
-        assert_eq!(ids, vec![3, 1, 2], "a stable sort must preserve tie order");
+        assert_eq!(ids, vec![RuleItemId::from_u128(3), RuleItemId::from_u128(1), RuleItemId::from_u128(2)], "a stable sort must preserve tie order");
     }
 
     #[test]
     fn priority_and_non_priority_rules_interleave_around_the_default() {
-        let urgent = item(1, rule_params! { PRIORITY => "1" });
-        let plain = item(2, RuleParams::new());
-        let late = item(3, rule_params! { PRIORITY => "9" });
+        let urgent = item(RuleItemId::from_u128(1), rule_params! { PRIORITY => "1" });
+        let plain = item(RuleItemId::from_u128(2), RuleParams::new());
+        let late = item(RuleItemId::from_u128(3), rule_params! { PRIORITY => "9" });
         let mut items = vec![&late, &plain, &urgent];
 
         sort_by_priority(&mut items, |rule_item| {
@@ -175,7 +176,7 @@ mod tests {
         });
 
         let ids: Vec<_> = items.iter().map(|i| i.id()).collect();
-        assert_eq!(ids, vec![1, 2, 3]);
+        assert_eq!(ids, vec![RuleItemId::from_u128(1), RuleItemId::from_u128(2), RuleItemId::from_u128(3)]);
     }
 
     #[test]
@@ -184,9 +185,9 @@ mod tests {
         sort_by_priority(&mut empty, |_| &PlainConfig);
         assert!(empty.is_empty());
 
-        let only = item(1, RuleParams::new());
+        let only = item(RuleItemId::from_u128(1), RuleParams::new());
         let mut one = vec![&only];
         sort_by_priority(&mut one, |_| &PlainConfig);
-        assert_eq!(one[0].id(), 1);
+        assert_eq!(one[0].id(), RuleItemId::from_u128(1));
     }
 }

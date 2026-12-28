@@ -3,6 +3,7 @@
 //! Ground truth: `taps/taps/src/main/java/com/unifocus/watson/common/labor/rules/algorithm/postpunch/`.
 //! Names are the English `res_*` bundle strings.
 
+use ids::EarningTypeId;
 use crate::common::json_resource_map::is_valid_resource_map;
 use crate::rules::algorithm::dailyearning::config::EARNING;
 use crate::rules::algorithm::shiftearning::config::{
@@ -256,7 +257,7 @@ impl RuleConfig for MissingBreakPostPunchRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = priority_default_values();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(EARNING_HOURS_PROP, "0");
         p.set(MIN_SHIFT_LENGTH_PROP, "3.0");
         p.set(MAX_HOURS_WORKED_PROP, "24.0");
@@ -280,7 +281,7 @@ impl RuleConfig for MissingBreakPostPunchRuleConfig {
         let p = &params.fixed(&self.default_values());
         let name = MISSING_BREAK_NAME;
         let mut r = ValidationResults::new();
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: Earning must be greater than 0."));
         }
         for (key, label) in [
@@ -407,7 +408,7 @@ impl RuleConfig for PromptForFixedHoursEarningRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = priority_default_values();
-        p.set(EARNING_TO_BE_ASSIGNED, "0");
+        p.set(EARNING_TO_BE_ASSIGNED, "");
         p.set(HOURS_TO_ASSIGN_TO_EARNING, "1");
         p.set(DEFAULT_MESSAGE, "");
         p.set(RESOURCE_MESSAGE_MAP, "{}");
@@ -428,7 +429,7 @@ impl RuleConfig for PromptForFixedHoursEarningRuleConfig {
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let p = &params.fixed(&self.default_values());
         let mut r = ValidationResults::new();
-        if p.int_at(EARNING_TO_BE_ASSIGNED) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING_TO_BE_ASSIGNED).is_none() {
             r.push("Earning Type must be selected.".to_string());
         }
         if p.double_at(HOURS_TO_ASSIGN_TO_EARNING) <= 0.0 {
@@ -514,7 +515,7 @@ impl RuleConfig for ShortBreakPostPunchRuleConfig {
         p.set(MIN_BREAK_TIME_PROP, "0.5");
         p.set(MESSAGE_PROP, "");
         p.set(ACTUAL_PUNCH_PROP, "true");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(EARNING_HOURS_PROP, "0");
         p.set(CHECK_FOR_ONLY_ONE_EARNING, "false");
         p
@@ -531,7 +532,7 @@ impl RuleConfig for ShortBreakPostPunchRuleConfig {
         if p.get(MESSAGE_PROP).unwrap_or("").is_empty() {
             r.push(format!("{name}: Text to Display must not be empty."));
         }
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push(format!("{name}: Earning must be greater than 0."));
         }
         if p.double_at(EARNING_HOURS_PROP) < SMALLEST_VALID_DOUBLE {
@@ -600,7 +601,7 @@ mod tests {
                 d.get(ACTUAL_PUNCH_PROP),
                 d.get(EARNING)
             ),
-            (Some("0.5"), Some(""), Some("true"), Some("0"))
+            (Some("0.5"), Some(""), Some("true"), Some(""))
         );
         assert_eq!(
             (d.get(EARNING_HOURS_PROP), d.get(CHECK_FOR_ONLY_ONE_EARNING)),
@@ -613,21 +614,21 @@ mod tests {
     fn validate_properties_checks_min_break_time_message_earning_and_earning_hours() {
         let c = ShortBreakPostPunchRuleConfig;
         for (has_errors, p, scenario) in [
-            (false, props("0.5", "message", "1", "1.0", "1"), "no errors"),
+            (false, props("0.5", "message", "00000000-0000-0000-0000-000000000001", "1.0", "1"), "no errors"),
             (
                 true,
-                props("0", "message", "1", "1.0", "1"),
+                props("0", "message", "00000000-0000-0000-0000-000000000001", "1.0", "1"),
                 "invalid minBreakTime",
             ),
-            (true, props("0.5", "", "1", "1.0", "1"), "invalid message"),
+            (true, props("0.5", "", "00000000-0000-0000-0000-000000000001", "1.0", "1"), "invalid message"),
             (
                 true,
-                props("0.5", "message", "0", "1.0", "1"),
+                props("0.5", "message", "", "1.0", "1"),
                 "invalid earning type",
             ),
             (
                 true,
-                props("0.5", "message", "1", "0.0", "1"),
+                props("0.5", "message", "00000000-0000-0000-0000-000000000001", "0.0", "1"),
                 "invalid earning hours",
             ),
         ] {
@@ -714,7 +715,7 @@ mod tests {
         let d = c.default_values();
         for (key, value) in [
             (MIN_HOURS, "3.5"),
-            (EARNING_TO_BE_ASSIGNED, "0"),
+            (EARNING_TO_BE_ASSIGNED, ""),
             (HOURS_TO_ASSIGN_TO_EARNING, "1"),
             (DEFAULT_MESSAGE, ""),
             (RESOURCE_MESSAGE_MAP, "{}"),
@@ -745,14 +746,14 @@ mod tests {
         };
         let en = r#"{"en":"Message"}"#;
         for (has_errors, p) in [
-            (false, props("1", "2", "Default", en, "3.5")),
-            (true, props("0", "2", "Default", en, "3.5")),
-            (true, props("1", "0", "Default", en, "3.5")),
-            (true, props("1", "-1", "Default", en, "3.5")),
-            (true, props("1", "1", "", en, "3.5")),
-            (true, props("1", "1", "Default", r#"{"":"Message"}"#, "3.5")),
-            (false, props("1", "2", "Default", en, "0")),
-            (true, props("1", "2", "Default", en, "-1")),
+            (false, props("00000000-0000-0000-0000-000000000001", "2", "Default", en, "3.5")),
+            (true, props("", "2", "Default", en, "3.5")),
+            (true, props("00000000-0000-0000-0000-000000000001", "0", "Default", en, "3.5")),
+            (true, props("00000000-0000-0000-0000-000000000001", "-1", "Default", en, "3.5")),
+            (true, props("00000000-0000-0000-0000-000000000001", "1", "", en, "3.5")),
+            (true, props("00000000-0000-0000-0000-000000000001", "1", "Default", r#"{"":"Message"}"#, "3.5")),
+            (false, props("00000000-0000-0000-0000-000000000001", "2", "Default", en, "0")),
+            (true, props("00000000-0000-0000-0000-000000000001", "2", "Default", en, "-1")),
         ] {
             assert_eq!(!c.validate(&p).is_empty(), has_errors, "{p:?}");
         }
@@ -807,7 +808,7 @@ mod tests {
         assert_eq!(c.rule_class(), RuleClass::MissingBreakPpr);
         let d = c.default_values();
         for (key, value) in [
-            (EARNING, "0"),
+            (EARNING, ""),
             (EARNING_HOURS_PROP, "0"),
             (MIN_SHIFT_LENGTH_PROP, "3.0"),
             (MAX_HOURS_WORKED_PROP, "24.0"),
@@ -851,7 +852,7 @@ mod tests {
             (
                 false,
                 p(
-                    "10",
+                    "00000000-0000-0000-0000-00000000000a",
                     "8.5",
                     "5.0",
                     "first",
@@ -864,7 +865,7 @@ mod tests {
             (
                 true,
                 p(
-                    "0",
+                    "",
                     "8.5",
                     "5.0",
                     "first",
@@ -877,7 +878,7 @@ mod tests {
             (
                 true,
                 p(
-                    "10",
+                    "00000000-0000-0000-0000-00000000000a",
                     "0",
                     "5.0",
                     "first",
@@ -890,7 +891,7 @@ mod tests {
             (
                 true,
                 p(
-                    "10",
+                    "00000000-0000-0000-0000-00000000000a",
                     "8.5",
                     "0",
                     "first",
@@ -915,17 +916,17 @@ mod tests {
             ),
             (
                 true,
-                p("10", "8.5", "5.0", "first", "", "first late", "second late"),
+                p("00000000-0000-0000-0000-00000000000a", "8.5", "5.0", "first", "", "first late", "second late"),
                 "invalid second missing break message",
             ),
             (
                 true,
-                p("10", "8.5", "5.0", "first", "second", "", "second late"),
+                p("00000000-0000-0000-0000-00000000000a", "8.5", "5.0", "first", "second", "", "second late"),
                 "invalid first late break message",
             ),
             (
                 true,
-                p("10", "8.5", "5.0", "first", "second", "first late", ""),
+                p("00000000-0000-0000-0000-00000000000a", "8.5", "5.0", "first", "second", "first late", ""),
                 "invalid second late break message",
             ),
         ] {

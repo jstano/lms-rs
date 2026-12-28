@@ -59,9 +59,13 @@ impl<L: EmployeeScheduleLabelPort, A: AccrualBalancePort> ScheduleLabelAddendumR
             .fixed(&AccrualBalanceLabelAddendumRuleConfig.default_values());
         let text = params.get(SCHEDULE_LABEL).unwrap_or("");
 
+        let Some(accrual_id) = params.id_at(ACCRUAL_PROP) else {
+            return Vec::new();
+        };
+
         let Some(balance) = self.accruals.earliest_accrual_balance_on_or_after(
             employee.id(),
-            params.int_at(ACCRUAL_PROP),
+            accrual_id,
             period.end_date(),
         ) else {
             return Vec::new();
@@ -93,6 +97,7 @@ impl<L: EmployeeScheduleLabelPort, A: AccrualBalancePort> ScheduleLabelAddendumR
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::label_source::LabelSource;
     use crate::rule_params;
@@ -105,13 +110,13 @@ mod tests {
         LocalDate::of(2017, 4, 1)
     }
     fn label(text: &str, day: i64) -> EmployeeScheduleLabel {
-        EmployeeScheduleLabel::new(0, today().plus_days(day), text, LabelSource::Rule)
+        EmployeeScheduleLabel::new(EmployeeId::from_u128(0), today().plus_days(day), text, LabelSource::Rule)
     }
     fn item(params: crate::rules::params::RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, "x", RuleClass::AccrualBalanceSchAddnm, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "x", RuleClass::AccrualBalanceSchAddnm, params.or_nil_id(super::ACCRUAL_PROP))
     }
     fn employee() -> Employee {
-        Employee::new(0, 1, "x", Vec::new())
+        Employee::new(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new())
     }
     fn period() -> DateRange {
         DateRange::new(today(), today().plus_days(7))
@@ -143,7 +148,7 @@ mod tests {
         let rule =
             AccrualBalanceLabelAddendumRule::new(CountingLabels::default(), FixedBalance(None));
         let labels = vec![EmployeeScheduleLabel::new(
-            0,
+            EmployeeId::from_u128(0),
             today(),
             "",
             LabelSource::Rule,

@@ -77,6 +77,7 @@
 //! The class `@Resource`-injects an `EmployeeShiftDAO` and never calls it. Not
 //! ported; there is nothing to port.
 
+use ids::{HoursDistributionTypeId, RuleItemId};
 use crate::common::numbers::round_hours;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
@@ -158,8 +159,8 @@ fn sorted_shifts_for_pay_period(time_card: &dyn TimeCard, pay_period: &DateRange
 fn convert_hours_distribution_to_ot(
     time_card: &mut dyn TimeCard,
     shift_index: usize,
-    ot_type_id: i32,
-    rule_item_id: i32,
+    ot_type_id: HoursDistributionTypeId,
+    rule_item_id: RuleItemId,
     ot_hours_to_add: f64,
 ) {
     let regular_type_ids = time_card.regular_hours_distribution_type_ids();
@@ -216,6 +217,7 @@ fn convert_hours_distribution_to_ot(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::punch_source::PunchSource;
@@ -232,11 +234,11 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 1;
-    const EXEMPT_JOB: i32 = 9;
-    const REGULAR: i32 = 1;
-    const OVERTIME: i32 = 2;
-    const DOUBLE_TIME: i32 = 3;
+    const JOB: JobId = JobId::from_u128(1);
+    const EXEMPT_JOB: JobId = JobId::from_u128(9);
+    const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
+    const DOUBLE_TIME: HoursDistributionTypeId = HoursDistributionType::DT_ID;
 
     fn day(offset: i64) -> LocalDate {
         LocalDate::of(2024, 1, 1).plus_days(offset)
@@ -252,23 +254,23 @@ mod tests {
     }
 
     fn employee() -> Employee {
-        let status = |id: i32, job: i32, pay_type: EmployeePayType| {
-            EmployeeJobStatus::new(id, 1, job, day(-30), day(30), pay_type, 0.0, true)
+        let status = |id: EmployeeJobStatusId, job: JobId, pay_type: EmployeePayType| {
+            EmployeeJobStatus::new(id, EmployeeId::from_u128(1), job, day(-30), day(30), pay_type, 0.0, true)
         };
 
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
             vec![
-                status(1, JOB, EmployeePayType::Hourly),
-                status(2, EXEMPT_JOB, EmployeePayType::SalariedExempt),
+                status(EmployeeJobStatusId::from_u128(1), JOB, EmployeePayType::Hourly),
+                status(EmployeeJobStatusId::from_u128(2), EXEMPT_JOB, EmployeePayType::SalariedExempt),
             ],
         )
     }
 
-    fn distribution(date: LocalDate, type_id: i32, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, date, Some(type_id), hours, 0.0)
+    fn distribution(date: LocalDate, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
+        HoursDistribution::new(PropertyId::from_u128(1), date, Some(type_id), hours, 0.0)
     }
 
     /// A shift whose punches give it `worked_hours`, carrying `distributions`.
@@ -276,8 +278,8 @@ mod tests {
     /// The punches matter: `getWorkedHours()` is computed from them, and this
     /// rule accumulates that rather than the distributions' hours.
     fn shift(
-        id: i32,
-        job_id: i32,
+        id: EmployeeShiftId,
+        job_id: JobId,
         date: LocalDate,
         worked_hours: f64,
         distributions: Vec<HoursDistribution>,
@@ -285,9 +287,9 @@ mod tests {
         let punches = if worked_hours > 0.0 {
             let start = date.at_start_of_day();
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, start),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, start),
                 EmployeeShiftPunch::new(
-                    2,
+                    EmployeeShiftPunchId::from_u128(2),
                     PunchType::Out,
                     PunchSource::Clock,
                     start.plus_minutes((worked_hours * 60.0) as i64),
@@ -297,7 +299,7 @@ mod tests {
             Vec::new()
         };
 
-        let mut shift = EmployeeShift::new(id, 1, job_id, date, ShiftType::Actual, punches)
+        let mut shift = EmployeeShift::new(id, EmployeeId::from_u128(1), job_id, date, ShiftType::Actual, punches)
             .with_hours_distributions(distributions);
         shift.calc_worked_hours();
         shift
@@ -314,15 +316,15 @@ mod tests {
 
     fn rule_item(limit: &str) -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "",
             RuleClass::PayPeriodOtHdr,
             rule_params! { PERIOD_OT_LIMIT_PROP => limit },
         )
     }
 
-    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(Option<i32>, f64)> {
+    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(Option<HoursDistributionTypeId>, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -331,7 +333,7 @@ mod tests {
     }
 
     /// A shift with punches, so its worked hours are non-zero.
-    fn worked(id: i32, date: LocalDate, hours: f64) -> EmployeeShift {
+    fn worked(id: EmployeeShiftId, date: LocalDate, hours: f64) -> EmployeeShift {
         shift(
             id,
             JOB,
@@ -346,7 +348,7 @@ mod tests {
         // The distributions claim fifty hours; the shift has no punches, so the
         // period total stays at zero and nothing crosses the limit.
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             JOB,
             day(0),
             0.0,
@@ -360,7 +362,7 @@ mod tests {
 
     #[test]
     fn nothing_happens_under_the_limit() {
-        let mut card = card(vec![worked(1, day(0), 8.0), worked(2, day(1), 8.0)]);
+        let mut card = card(vec![worked(EmployeeShiftId::from_u128(1), day(0), 8.0), worked(EmployeeShiftId::from_u128(2), day(1), 8.0)]);
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
@@ -370,7 +372,7 @@ mod tests {
 
     #[test]
     fn the_shift_that_crosses_the_limit_pays_only_the_excess() {
-        let mut card = card(vec![worked(1, day(0), 30.0), worked(2, day(1), 20.0)]);
+        let mut card = card(vec![worked(EmployeeShiftId::from_u128(1), day(0), 30.0), worked(EmployeeShiftId::from_u128(2), day(1), 20.0)]);
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
@@ -385,9 +387,9 @@ mod tests {
     #[test]
     fn every_shift_after_the_limit_is_wholly_overtime() {
         let mut card = card(vec![
-            worked(1, day(0), 45.0),
-            worked(2, day(1), 8.0),
-            worked(3, day(2), 6.0),
+            worked(EmployeeShiftId::from_u128(1), day(0), 45.0),
+            worked(EmployeeShiftId::from_u128(2), day(1), 8.0),
+            worked(EmployeeShiftId::from_u128(3), day(2), 6.0),
         ]);
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
@@ -406,7 +408,7 @@ mod tests {
     fn running_it_twice_changes_nothing() {
         // Alone in the family so far: the regular rows are recomputed from
         // originalHours and the overtime row is assigned, not accumulated.
-        let mut card = card(vec![worked(1, day(0), 30.0), worked(2, day(1), 20.0)]);
+        let mut card = card(vec![worked(EmployeeShiftId::from_u128(1), day(0), 30.0), worked(EmployeeShiftId::from_u128(2), day(1), 20.0)]);
         let item = rule_item("40.0");
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &item);
@@ -418,12 +420,12 @@ mod tests {
 
     #[test]
     fn the_overtime_row_records_the_rule_item_each_time() {
-        let mut card = card(vec![worked(1, day(0), 50.0)]);
+        let mut card = card(vec![worked(EmployeeShiftId::from_u128(1), day(0), 50.0)]);
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
         let overtime = &card.shifts()[0].hours_distributions()[1];
-        assert_eq!(overtime.hours_rule_item_id(), Some(1));
+        assert_eq!(overtime.hours_rule_item_id(), Some(RuleItemId::from_u128(1)));
         assert_eq!(overtime.original_hours(), 0.0);
     }
 
@@ -431,13 +433,13 @@ mod tests {
     fn a_salaried_exempt_shift_is_skipped_without_advancing_the_total() {
         let mut card = card(vec![
             shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 EXEMPT_JOB,
                 day(0),
                 100.0,
                 vec![distribution(day(0), REGULAR, 100.0)],
             ),
-            worked(2, day(1), 8.0),
+            worked(EmployeeShiftId::from_u128(2), day(1), 8.0),
         ]);
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
@@ -452,7 +454,7 @@ mod tests {
 
     #[test]
     fn a_shift_outside_the_pay_period_is_not_considered() {
-        let mut card = card(vec![worked(1, day(20), 50.0), worked(2, day(1), 8.0)]);
+        let mut card = card(vec![worked(EmployeeShiftId::from_u128(1), day(20), 50.0), worked(EmployeeShiftId::from_u128(2), day(1), 8.0)]);
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
@@ -463,7 +465,7 @@ mod tests {
     #[test]
     fn the_period_spans_more_than_the_work_week() {
         // The rule is handed the first week and still reaches the second.
-        let mut card = card(vec![worked(1, day(1), 30.0), worked(2, day(9), 20.0)]);
+        let mut card = card(vec![worked(EmployeeShiftId::from_u128(1), day(1), 30.0), worked(EmployeeShiftId::from_u128(2), day(9), 20.0)]);
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
@@ -478,7 +480,7 @@ mod tests {
         // Two regular rows; the first is bigger than the overtime being taken,
         // so the second is left where it was rather than restored.
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             JOB,
             day(0),
             50.0,
@@ -509,7 +511,7 @@ mod tests {
         double_time.set_original_hours(0.0);
 
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             JOB,
             day(0),
             50.0,
@@ -537,7 +539,7 @@ mod tests {
         double_time.set_original_hours(0.0);
 
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             JOB,
             day(0),
             50.0,
@@ -560,7 +562,7 @@ mod tests {
     fn a_shift_with_no_regular_row_gets_no_overtime_row() {
         // `updateOTHoursDistribution` has nothing to derive a premium from.
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             JOB,
             day(0),
             50.0,
@@ -574,8 +576,8 @@ mod tests {
 
     #[test]
     fn a_property_with_no_overtime_bucket_pays_nothing() {
-        let mut card = card(vec![worked(1, day(0), 50.0)])
-            .with_hours_distribution_types(vec![HoursDistributionType::new(1, "Regular", false)]);
+        let mut card = card(vec![worked(EmployeeShiftId::from_u128(1), day(0), 50.0)])
+            .with_hours_distribution_types(vec![HoursDistributionType::new(HoursDistributionType::REGULAR_ID, "Regular", false)]);
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
@@ -605,6 +607,7 @@ mod tests {
 /// 2024-01-14)` becomes the card's current pay period directly (divergence 24).
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
@@ -618,8 +621,8 @@ mod java_parity_tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 1;
-    const REGULAR: i32 = 1;
+    const JOB: JobId = JobId::from_u128(1);
+    const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
 
     /// `new LegacyDatePeriod(new LocalDate(2024, 1, 1), new LocalDate(2024, 1, 7))`.
     fn work_week() -> DateRange {
@@ -633,12 +636,12 @@ mod java_parity_tests {
 
     fn employee(pay_type: EmployeePayType) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 work_week().start_date(),
                 work_week().end_date(),
@@ -652,9 +655,9 @@ mod java_parity_tests {
     /// `new EmployeeShift(shiftDate: …, job: job, hoursDistributions: […])` —
     /// no punches, so no worked hours.
     fn shift(date: LocalDate, original_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
             vec![HoursDistribution::new(
-                1,
+                PropertyId::from_u128(1),
                 date,
                 Some(REGULAR),
                 original_hours,
@@ -674,8 +677,8 @@ mod java_parity_tests {
 
     fn rule_item(limit: &str) -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "",
             RuleClass::PayPeriodOtHdr,
             rule_params! { PERIOD_OT_LIMIT_PROP => limit },

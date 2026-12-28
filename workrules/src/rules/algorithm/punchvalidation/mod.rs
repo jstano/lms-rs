@@ -17,6 +17,7 @@ pub mod sched_lock_allow_unsched;
 pub mod sched_lockout_in;
 pub mod sched_lockout_out;
 
+use ids::JobId;
 use crate::common::dates::is_between_exclusive;
 use crate::entity::employee::Employee;
 use crate::entity::punch_log::PunchLog;
@@ -32,14 +33,14 @@ use joda_rs::LocalDateTime;
 /// before any shift exists to match against.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduleShiftForPunchValidation {
-    job_id: i32,
+    job_id: JobId,
     start_date_time: LocalDateTime,
     end_date_time: LocalDateTime,
 }
 
 impl ScheduleShiftForPunchValidation {
     /// Build a scheduled shift.
-    pub fn new(job_id: i32, start_date_time: LocalDateTime, end_date_time: LocalDateTime) -> Self {
+    pub fn new(job_id: JobId, start_date_time: LocalDateTime, end_date_time: LocalDateTime) -> Self {
         Self {
             job_id,
             start_date_time,
@@ -48,7 +49,7 @@ impl ScheduleShiftForPunchValidation {
     }
 
     /// `getJobID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
@@ -75,7 +76,7 @@ pub trait PunchValidationRule {
         &self,
         employee: Option<&Employee>,
         punch_log: Option<&PunchLog>,
-        job_id: i32,
+        job_id: JobId,
         scheduled_shifts: &[ScheduleShiftForPunchValidation],
         params: &RuleParams,
     ) -> TimeClockServerResult;
@@ -136,7 +137,7 @@ pub fn outside_pre_and_post_times(
 pub fn employee_has_invalid_job_code(
     employee: Option<&Employee>,
     punch_log: &PunchLog,
-    job_id: i32,
+    job_id: JobId,
 ) -> bool {
     employee.is_none_or(|employee| {
         employee
@@ -266,6 +267,7 @@ pub fn not_scheduled_manager_overridable_failure(params: &RuleParams) -> TimeClo
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::uftc_punch_type::UFTCPunchType;
@@ -277,18 +279,18 @@ mod tests {
         LocalDateTime::of(2010, 1, 2, hour, minute, 0)
     }
 
-    fn schedule(job_id: i32, start: LocalDateTime) -> ScheduleShiftForPunchValidation {
+    fn schedule(job_id: JobId, start: LocalDateTime) -> ScheduleShiftForPunchValidation {
         ScheduleShiftForPunchValidation::new(job_id, start, start.plus_hours(8))
     }
 
-    fn employee_in_job(job_id: i32) -> Employee {
+    fn employee_in_job(job_id: JobId) -> Employee {
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Alex Kim",
             vec![EmployeeJobStatus::new(
-                1,
-                100,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(100),
                 job_id,
                 LocalDate::of(2010, 1, 1),
                 LocalDate::of(2010, 12, 31),
@@ -301,35 +303,35 @@ mod tests {
 
     #[test]
     fn the_closest_schedule_is_measured_from_its_start() {
-        let schedules = [schedule(1, at(12, 0)), schedule(2, at(21, 0))];
+        let schedules = [schedule(JobId::from_u128(1), at(12, 0)), schedule(JobId::from_u128(2), at(21, 0))];
 
         let closest = find_closest_schedule_to_punch(&schedules, at(13, 0)).unwrap();
 
-        assert_eq!(closest.job_id(), 1);
+        assert_eq!(closest.job_id(), JobId::from_u128(1));
     }
 
     #[test]
     fn the_first_of_two_equidistant_schedules_wins() {
         // Java's test is strictly `<`, so a tie leaves the incumbent.
-        let schedules = [schedule(1, at(11, 0)), schedule(2, at(13, 0))];
+        let schedules = [schedule(JobId::from_u128(1), at(11, 0)), schedule(JobId::from_u128(2), at(13, 0))];
 
         assert_eq!(
             find_closest_schedule_to_punch(&schedules, at(12, 0))
                 .unwrap()
                 .job_id(),
-            1
+            JobId::from_u128(1)
         );
     }
 
     #[test]
     fn a_schedule_before_the_punch_can_still_be_closest() {
-        let schedules = [schedule(1, at(11, 30)), schedule(2, at(18, 0))];
+        let schedules = [schedule(JobId::from_u128(1), at(11, 30)), schedule(JobId::from_u128(2), at(18, 0))];
 
         assert_eq!(
             find_closest_schedule_to_punch(&schedules, at(12, 0))
                 .unwrap()
                 .job_id(),
-            1
+            JobId::from_u128(1)
         );
     }
 
@@ -343,30 +345,30 @@ mod tests {
         let punch = PunchLog::new(at(12, 0), UFTCPunchType::In);
 
         assert!(!employee_has_invalid_job_code(
-            Some(&employee_in_job(1)),
+            Some(&employee_in_job(JobId::from_u128(1))),
             &punch,
-            1
+            JobId::from_u128(1)
         ));
         assert!(employee_has_invalid_job_code(
-            Some(&employee_in_job(1)),
+            Some(&employee_in_job(JobId::from_u128(1))),
             &punch,
-            99
+            JobId::from_u128(99)
         ));
     }
 
     #[test]
     fn a_missing_employee_has_an_invalid_job_code() {
         let punch = PunchLog::new(at(12, 0), UFTCPunchType::In);
-        assert!(employee_has_invalid_job_code(None, &punch, 1));
+        assert!(employee_has_invalid_job_code(None, &punch, JobId::from_u128(1)));
     }
 
     #[test]
     fn an_employee_outside_their_job_dates_has_an_invalid_job_code() {
         let punch = PunchLog::new(LocalDateTime::of(2011, 6, 1, 12, 0, 0), UFTCPunchType::In);
         assert!(employee_has_invalid_job_code(
-            Some(&employee_in_job(1)),
+            Some(&employee_in_job(JobId::from_u128(1))),
             &punch,
-            1
+            JobId::from_u128(1)
         ));
     }
 

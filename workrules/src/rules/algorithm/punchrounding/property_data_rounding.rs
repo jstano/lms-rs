@@ -13,6 +13,7 @@
 //! that is not exactly four long — leaves the built-in default of 15 minutes in
 //! place, silently.
 
+use ids::PropertyId;
 use crate::common::dates::round_date_time_to_threshold_minutes;
 use crate::common::enums::punch_type::PunchType;
 use crate::common::rounding::RoundingOption;
@@ -50,7 +51,7 @@ impl<P: PropertyDataPort> PropertyDataRoundingRule<P> {
     /// `PropertyDataRoundingRuleImpl.execute`'s parsing block, which starts
     /// from the field defaults of 15 and overwrites them only when the setting
     /// is present and well formed.
-    fn thresholds(&self, property_id: i32) -> [i32; 4] {
+    fn thresholds(&self, property_id: PropertyId) -> [i32; 4] {
         let mut thresholds = [DEFAULT_THRESHOLD_MINUTES; 4];
 
         let Some(setting) = self
@@ -87,7 +88,7 @@ impl<P: PropertyDataPort> PunchRoundingRule for PropertyDataRoundingRule<P> {
         // Java walks punch.getEmployeeShift().getJob().getProperty(); the port
         // needs only the id, which the shift already carries.
         let property_id = punch.shift().property_id();
-        let thresholds = self.thresholds(property_id);
+        let thresholds = property_id.map_or([DEFAULT_THRESHOLD_MINUTES; 4], |id| self.thresholds(id));
 
         let threshold = match punch.punch_type() {
             PunchType::In => thresholds[0],
@@ -107,6 +108,7 @@ impl<P: PropertyDataPort> PunchRoundingRule for PropertyDataRoundingRule<P> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -121,16 +123,16 @@ mod tests {
     struct Settings(Option<&'static str>);
 
     impl PropertyDataPort for Settings {
-        fn value(&self, _property_id: i32, key: PropertyDataKey) -> Option<String> {
+        fn value(&self, _property_id: PropertyId, key: PropertyDataKey) -> Option<String> {
             match key {
                 PropertyDataKey::PunchRoundingThreshold => self.0.map(str::to_string),
                 _ => None,
             }
         }
-        fn value_as_double(&self, property_id: i32, key: PropertyDataKey) -> Option<f64> {
+        fn value_as_double(&self, property_id: PropertyId, key: PropertyDataKey) -> Option<f64> {
             self.value(property_id, key)?.parse().ok()
         }
-        fn value_as_boolean(&self, property_id: i32, key: PropertyDataKey) -> Option<bool> {
+        fn value_as_boolean(&self, property_id: PropertyId, key: PropertyDataKey) -> Option<bool> {
             Some(self.value(property_id, key)?.eq_ignore_ascii_case("true"))
         }
     }
@@ -141,18 +143,19 @@ mod tests {
 
     fn shift(punch_type: PunchType, time: LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![EmployeeShiftPunch::new(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 punch_type,
                 PunchSource::Clock,
                 time,
             )],
         )
+        .with_property_id(PropertyId::from_u128(1))
     }
 
     fn round(
@@ -169,6 +172,28 @@ mod tests {
     #[test]
     fn an_unset_threshold_falls_back_to_fifteen_minutes() {
         assert_eq!(round(None, PunchType::In, at(7, 40)), at(7, 45));
+    }
+
+    #[test]
+    fn a_shift_without_a_property_uses_the_default_threshold() {
+        let mut shift = EmployeeShift::new(
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
+            LocalDate::of(2010, 1, 2),
+            ShiftType::Actual,
+            vec![EmployeeShiftPunch::new(
+                EmployeeShiftPunchId::from_u128(1),
+                PunchType::In,
+                PunchSource::Clock,
+                at(7, 40),
+            )],
+        );
+
+        PropertyDataRoundingRule::new(Settings(Some("30")))
+            .execute(&mut shift.punch_cursor(0), &RuleParams::new());
+
+        assert_eq!(shift.punch(0).rounded_time(), Some(at(7, 45)));
     }
 
     #[test]
@@ -253,7 +278,7 @@ mod tests {
     #[test]
     fn the_thresholds_are_read_in_declaration_order() {
         let rule = PropertyDataRoundingRule::new(Settings(Some("1,2,3,4")));
-        assert_eq!(rule.thresholds(11), [1, 2, 3, 4]);
+        assert_eq!(rule.thresholds(PropertyId::from_u128(11)), [1, 2, 3, 4]);
     }
 
     #[test]
@@ -262,6 +287,6 @@ mod tests {
         // the offending field keeps the rule running on the rest, which is the
         // conservative reading. Recorded in PARITY_AUDIT.md.
         let rule = PropertyDataRoundingRule::new(Settings(Some("1,oops,3,4")));
-        assert_eq!(rule.thresholds(11), [1, 15, 3, 4]);
+        assert_eq!(rule.thresholds(PropertyId::from_u128(11)), [1, 15, 3, 4]);
     }
 }

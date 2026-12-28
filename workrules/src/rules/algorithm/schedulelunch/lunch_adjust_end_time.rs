@@ -57,6 +57,7 @@ impl ScheduleLunchRule for LunchAdjustEndTimeRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::punch_type::PunchType;
@@ -68,14 +69,14 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    fn punch(id: i32, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, punch_type, PunchSource::Manual, time)
     }
 
     fn rule_item(params: RuleParams) -> RuleItem {
         RuleItem::new(
-            2,
-            1,
+            RuleItemId::from_u128(2),
+            RuleSetId::from_u128(1),
             "Lunch adjust end time",
             RuleClass::LunchAdjustEndTime,
             params,
@@ -84,8 +85,8 @@ mod tests {
 
     fn both_punches(start: LocalDateTime, end: LocalDateTime) -> Vec<EmployeeShiftPunch> {
         vec![
-            punch(1, PunchType::In, start),
-            punch(2, PunchType::Out, end),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, start),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, end),
         ]
     }
 
@@ -99,9 +100,9 @@ mod tests {
         let planned = (has_planned_shift && end.is_some())
             .then(|| crate::entity::planned_shift::PlannedShift::new(end.unwrap(), net_hours));
         EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Schedule,
             punches,
@@ -145,7 +146,7 @@ mod tests {
             let mut shift = shift_with(
                 Some(start),
                 Some(end),
-                vec![punch(1, PunchType::In, start)],
+                vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, start)],
                 true,
                 8.0,
             );

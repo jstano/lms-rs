@@ -86,6 +86,7 @@ pub fn has_valid_shift(shift: &EmployeeShift) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -93,7 +94,7 @@ mod tests {
     use crate::entity::planned_shift::PlannedShift;
     use joda_rs::{LocalDate, LocalTime};
 
-    fn punch(id: i32, punch_type: PunchType, hour: i32) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, punch_type: PunchType, hour: i32) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(
             id,
             punch_type,
@@ -104,12 +105,12 @@ mod tests {
 
     fn valid_shift() -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Schedule,
-            vec![punch(1, PunchType::In, 0), punch(2, PunchType::Out, 8)],
+            vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 0), punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, 8)],
         )
         .with_times(
             Some(LocalDate::of(2014, 5, 6).at_time(LocalTime::of(0, 0, 0))),
@@ -135,12 +136,12 @@ mod tests {
     #[test]
     fn a_shift_with_only_one_punch_is_not_valid() {
         let shift = EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Schedule,
-            vec![punch(1, PunchType::In, 0)],
+            vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 0)],
         )
         .with_times(
             Some(LocalDate::of(2014, 5, 6).at_time(LocalTime::of(0, 0, 0))),

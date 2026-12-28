@@ -6,6 +6,7 @@
 //! post-punch rules read **rejected** ones to find the IN of a shift whose OUT was
 //! accepted: only the time and the job come across.
 
+use ids::LaborStructureId;
 use crate::common::enums::punch_type::PunchType;
 use joda_rs::LocalDateTime;
 
@@ -14,7 +15,7 @@ use joda_rs::LocalDateTime;
 pub struct RawPunchLog {
     punch_date_time: LocalDateTime,
     punch_type: PunchType,
-    labor_structure_id: Option<i32>,
+    labor_structure_id: Option<LaborStructureId>,
 }
 
 impl RawPunchLog {
@@ -22,7 +23,7 @@ impl RawPunchLog {
     pub fn new(
         punch_date_time: LocalDateTime,
         punch_type: PunchType,
-        labor_structure_id: Option<i32>,
+        labor_structure_id: Option<LaborStructureId>,
     ) -> Self {
         Self {
             punch_date_time,
@@ -42,7 +43,7 @@ impl RawPunchLog {
     }
 
     /// `getAssignment().getID()`, if the clock named a job.
-    pub fn labor_structure_id(&self) -> Option<i32> {
+    pub fn labor_structure_id(&self) -> Option<LaborStructureId> {
         self.labor_structure_id
     }
 }

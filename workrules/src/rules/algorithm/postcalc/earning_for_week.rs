@@ -1,5 +1,6 @@
 //! The weekly "dollars-only RULE earning" both FLSA make-up rules write.
 
+use ids::{EarningTypeId, EmployeeEarningId};
 use crate::common::enums::earning_source::EarningSource;
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::rule_item::RuleItem;
@@ -17,14 +18,14 @@ pub fn add_week_dollars_earning(
     time_card: &mut dyn TimeCard,
     work_week: &DateRange,
     rule_item: &RuleItem,
-    earning_type_id: i32,
+    earning_type_id: Option<EarningTypeId>,
     earning_types: &dyn EarningTypePort,
     earnings: &mut dyn EmployeeEarningPort,
     dollars: f64,
     note: String,
 ) {
     let end = work_week.end_date();
-    let Some(earning_type) = earning_types.find_by_id(earning_type_id) else {
+    let Some(earning_type) = earning_type_id.and_then(|id| earning_types.find_by_id(id)) else {
         return;
     };
     let Some(employee) = time_card.employee() else {
@@ -34,7 +35,7 @@ pub fn add_week_dollars_earning(
         return;
     };
     let mut earning = EmployeeEarning::new(
-        0,
+        EmployeeEarningId::new(),
         employee.id(),
         home.job_id(),
         earning_type.id(),

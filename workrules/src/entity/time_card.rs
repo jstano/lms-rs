@@ -81,6 +81,7 @@
 //! `startDate.isOnOrBefore(date) && endDate.isOnOrAfter(date)`, matching
 //! `DateRange::contains_date` exactly.
 
+use ids::{EmployeeId, HoursDistributionTypeId};
 use crate::common::enums::employee_calculation_mode::EmployeeCalculationMode;
 use crate::common::enums::pay_period_type::PayPeriodType;
 use crate::common::enums::schedule_mode::ScheduleMode;
@@ -292,9 +293,9 @@ pub trait TimeCard {
 
     // ---- identity ----------------------------------------------------------
 
-    /// `getEmployeeID()`, which answers `0` when no employee is set.
-    fn employee_id(&self) -> i32 {
-        self.employee().map_or(0, Employee::id)
+    /// `getEmployeeID()`, or `None` when no employee is set.
+    fn employee_id(&self) -> Option<EmployeeId> {
+        self.employee().map(Employee::id)
     }
 
     // ---- period filters ----------------------------------------------------
@@ -471,7 +472,7 @@ pub trait TimeCard {
 
     /// Every configured bucket's id, in configuration order.
     /// `getHoursDistributionTypeIds()`.
-    fn hours_distribution_type_ids(&self) -> Vec<i32> {
+    fn hours_distribution_type_ids(&self) -> Vec<HoursDistributionTypeId> {
         self.hours_distribution_types()
             .iter()
             .map(HoursDistributionType::id)
@@ -480,7 +481,7 @@ pub trait TimeCard {
 
     /// The ids of the buckets that are **not** premium — the ones regular hours
     /// land in. `getRegularHoursDistributionTypeIds()`.
-    fn regular_hours_distribution_type_ids(&self) -> Vec<i32> {
+    fn regular_hours_distribution_type_ids(&self) -> Vec<HoursDistributionTypeId> {
         self.hours_distribution_types()
             .iter()
             .filter(|distribution_type| !distribution_type.premium())
@@ -491,20 +492,20 @@ pub trait TimeCard {
     /// The overtime bucket, found by the name `"Overtime"`.
     /// `getOTHoursDistributionTypeId()` — see the module note on why this is an
     /// `Option` where Java declares an `int`.
-    fn ot_hours_distribution_type_id(&self) -> Option<i32> {
+    fn ot_hours_distribution_type_id(&self) -> Option<HoursDistributionTypeId> {
         self.hours_distribution_type_named(HoursDistributionType::OVERTIME_NAME)
     }
 
     /// The double-time bucket, found by the name `"Double Time"`.
     /// `getDTHoursDistributionTypeId()`.
-    fn dt_hours_distribution_type_id(&self) -> Option<i32> {
+    fn dt_hours_distribution_type_id(&self) -> Option<HoursDistributionTypeId> {
         self.hours_distribution_type_named(HoursDistributionType::DOUBLE_TIME_NAME)
     }
 
     /// The first bucket with this name. `filterHoursDistributionTypes()`,
     /// whose `Predicate` argument only ever arrives as one of the two
     /// name comparisons above.
-    fn hours_distribution_type_named(&self, name: &str) -> Option<i32> {
+    fn hours_distribution_type_named(&self, name: &str) -> Option<HoursDistributionTypeId> {
         self.hours_distribution_types()
             .iter()
             .find(|distribution_type| distribution_type.name() == name)
@@ -610,7 +611,7 @@ pub trait TimeCard {
     fn distribution_indices_during_period_matching_type(
         &self,
         period: &DateRange,
-        hours_distribution_type_id: i32,
+        hours_distribution_type_id: HoursDistributionTypeId,
     ) -> Vec<(usize, usize)> {
         self.shifts()
             .iter()
@@ -634,7 +635,7 @@ pub trait TimeCard {
     fn distributions_with_shift_during_period_matching_type(
         &self,
         period: &DateRange,
-        hours_distribution_type_id: i32,
+        hours_distribution_type_id: HoursDistributionTypeId,
     ) -> Vec<ShiftToDistribution<'_>> {
         self.shifts()
             .iter()
@@ -955,24 +956,25 @@ impl TimeCard for TimeCardData {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeShiftId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
 
-    const REGULAR: i32 = HoursDistributionType::REGULAR_ID;
-    const OVERTIME: i32 = HoursDistributionType::OVERTIME_ID;
-    const DOUBLE_TIME: i32 = HoursDistributionType::DT_ID;
+    const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
+    const DOUBLE_TIME: HoursDistributionTypeId = HoursDistributionType::DT_ID;
 
     fn week() -> DateRange {
         DateRange::new(LocalDate::of(2010, 1, 3), LocalDate::of(2010, 1, 9))
     }
 
-    fn shift(id: i32, date: LocalDate, distributions: Vec<HoursDistribution>) -> EmployeeShift {
-        EmployeeShift::new(id, 100, 200, date, ShiftType::Actual, Vec::new())
+    fn shift(id: EmployeeShiftId, date: LocalDate, distributions: Vec<HoursDistribution>) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(100), JobId::from_u128(200), date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(distributions)
     }
 
-    fn distribution(date: LocalDate, type_id: i32, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(11, date, Some(type_id), hours, 10.0)
+    fn distribution(date: LocalDate, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
+        HoursDistribution::new(PropertyId::from_u128(11), date, Some(type_id), hours, 10.0)
     }
 
     /// One shift a day, Monday to Wednesday, eight regular hours each, plus a
@@ -981,11 +983,11 @@ mod tests {
         let shifts = (4..=6)
             .map(|day| {
                 let date = LocalDate::of(2010, 1, day);
-                shift(day, date, vec![distribution(date, REGULAR, 8.0)])
+                shift(EmployeeShiftId::from_u128((day) as u128), date, vec![distribution(date, REGULAR, 8.0)])
             })
             .chain(std::iter::once({
                 let date = LocalDate::of(2010, 1, 11);
-                shift(11, date, vec![distribution(date, REGULAR, 8.0)])
+                shift(EmployeeShiftId::from_u128(11), date, vec![distribution(date, REGULAR, 8.0)])
             }))
             .collect();
 
@@ -997,16 +999,16 @@ mod tests {
     #[test]
     fn a_card_with_no_employee_reports_employee_zero() {
         // Java's ActualsTimeCard.getEmployeeID() answers 0 rather than throwing.
-        assert_eq!(TimeCardData::new().employee_id(), 0);
+        assert_eq!(TimeCardData::new().employee_id(), None);
         assert!(TimeCardData::new().employee().is_none());
     }
 
     #[test]
     fn a_card_carries_its_schedules() {
         let card = TimeCardData::new().with_schedules(vec![EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Schedule,
             Vec::new(),
@@ -1029,20 +1031,20 @@ mod tests {
     #[test]
     fn shifts_for_period_filters_on_the_shift_date() {
         let card = card();
-        let ids: Vec<i32> = card
+        let ids: Vec<EmployeeShiftId> = card
             .shifts_for_period(&week())
             .iter()
             .map(|shift| shift.id())
             .collect();
 
-        assert_eq!(ids, vec![4, 5, 6], "the 11th is the following week");
+        assert_eq!(ids, vec![EmployeeShiftId::from_u128(4), EmployeeShiftId::from_u128(5), EmployeeShiftId::from_u128(6)], "the 11th is the following week");
     }
 
     #[test]
     fn shifts_with_distributions_for_period_filters_on_the_distribution_date() {
         let overnight = LocalDate::of(2010, 1, 2);
         let card = TimeCardData::new().with_shifts(vec![shift(
-            99,
+            EmployeeShiftId::from_u128(99),
             overnight,
             // Dated the Saturday, distributing into the Sunday the week starts.
             vec![distribution(LocalDate::of(2010, 1, 3), REGULAR, 4.0)],
@@ -1092,16 +1094,16 @@ mod tests {
     fn schedules_with_distributions_reads_the_schedules_not_the_shifts() {
         let date = LocalDate::of(2010, 1, 4);
         let card = TimeCardData::new()
-            .with_shifts(vec![shift(1, date, vec![distribution(date, REGULAR, 8.0)])])
+            .with_shifts(vec![shift(EmployeeShiftId::from_u128(1), date, vec![distribution(date, REGULAR, 8.0)])])
             .with_schedules(vec![
-                shift(2, date, vec![distribution(date, REGULAR, 7.5)]),
-                shift(3, LocalDate::of(2010, 1, 20), Vec::new()),
+                shift(EmployeeShiftId::from_u128(2), date, vec![distribution(date, REGULAR, 7.5)]),
+                shift(EmployeeShiftId::from_u128(3), LocalDate::of(2010, 1, 20), Vec::new()),
             ]);
 
         let scheduled = card.schedules_with_distributions_for_period(&week());
 
         assert_eq!(scheduled.len(), 1);
-        assert_eq!(scheduled[0].id(), 2);
+        assert_eq!(scheduled[0].id(), EmployeeShiftId::from_u128(2));
     }
 
     #[test]
@@ -1144,11 +1146,11 @@ mod tests {
         assert!(card.distribution_is_regular(&distribution(date, REGULAR, 8.0)));
         assert!(card.distribution_is_premium(&distribution(date, OVERTIME, 2.0)));
         assert!(
-            card.distribution_is_premium(&HoursDistribution::new(11, date, None, 1.0, 10.0)),
+            card.distribution_is_premium(&HoursDistribution::new(PropertyId::from_u128(11), date, None, 1.0, 10.0)),
             "an untyped distribution is in no regular bucket, so it counts as premium"
         );
         assert!(
-            card.distribution_is_premium(&distribution(date, 99, 1.0)),
+            card.distribution_is_premium(&distribution(date, HoursDistributionTypeId::from_u128(99), 1.0)),
             "so does one naming a bucket this property has not configured"
         );
     }
@@ -1158,7 +1160,7 @@ mod tests {
         let date = LocalDate::of(2010, 1, 4);
         let card = card();
         let shift = shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             date,
             vec![
                 distribution(date, REGULAR, 8.0),
@@ -1175,7 +1177,7 @@ mod tests {
     #[test]
     fn a_shift_with_only_regular_hours_has_no_premium_hours() {
         let date = LocalDate::of(2010, 1, 4);
-        let shift = shift(1, date, vec![distribution(date, REGULAR, 8.0)]);
+        let shift = shift(EmployeeShiftId::from_u128(1), date, vec![distribution(date, REGULAR, 8.0)]);
 
         assert!(!card().shift_has_premium_hours(&shift));
     }
@@ -1207,7 +1209,7 @@ mod tests {
         let pairs = card.distributions_with_shift_during_period_matching_type(&week(), overtime);
 
         assert_eq!(pairs.len(), 1);
-        assert_eq!(pairs[0].shift().id(), 5);
+        assert_eq!(pairs[0].shift().id(), EmployeeShiftId::from_u128(5));
         assert_eq!(pairs[0].distribution().hours(), 2.0);
     }
 
@@ -1236,13 +1238,13 @@ mod tests {
         use crate::common::enums::earning_source::EarningSource;
 
         let card = TimeCardData::new().with_calculation_start_date(LocalDate::of(2010, 1, 3));
-        let closed = shift(1, LocalDate::of(2010, 1, 2), Vec::new());
-        let open = shift(2, LocalDate::of(2010, 1, 3), Vec::new());
+        let closed = shift(EmployeeShiftId::from_u128(1), LocalDate::of(2010, 1, 2), Vec::new());
+        let open = shift(EmployeeShiftId::from_u128(2), LocalDate::of(2010, 1, 3), Vec::new());
         let earning = EmployeeEarning::new(
-            1,
-            100,
-            200,
-            7,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
+            EarningTypeId::from_u128(7),
             LocalDate::of(2010, 1, 2),
             4.0,
             10.0,
@@ -1259,20 +1261,20 @@ mod tests {
         use crate::common::enums::earning_source::EarningSource;
 
         let earning = |id: i32, date: LocalDate| {
-            EmployeeEarning::new(id, 100, 200, 7, date, 4.0, 10.0, EarningSource::Manual)
+            EmployeeEarning::new(EmployeeEarningId::from_u128((id) as u128), EmployeeId::from_u128(100), JobId::from_u128(200), EarningTypeId::from_u128(7), date, 4.0, 10.0, EarningSource::Manual)
         };
         let card = TimeCardData::new().with_earnings(vec![
             earning(1, LocalDate::of(2010, 1, 4)),
             earning(2, LocalDate::of(2010, 1, 20)),
         ]);
 
-        let inside: Vec<i32> = card
+        let inside: Vec<EmployeeEarningId> = card
             .earnings_for_period(&week())
             .iter()
             .map(|earning| earning.id())
             .collect();
 
-        assert_eq!(inside, vec![1]);
+        assert_eq!(inside, vec![EmployeeEarningId::from_u128(1)]);
     }
 
     #[test]

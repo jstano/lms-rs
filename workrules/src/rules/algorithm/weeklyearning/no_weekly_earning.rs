@@ -18,6 +18,7 @@ impl WeeklyEarningRule for NoWeeklyEarningRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{RuleItemId, RuleSetId};
     use super::*;
     use crate::entity::time_card::TimeCardData;
     use crate::rules::params::RuleParams;
@@ -28,7 +29,7 @@ mod tests {
     fn it_never_adds_an_earning() {
         let mut card = TimeCardData::new();
         let week = DateRange::new(LocalDate::of(2014, 5, 5), LocalDate::of(2014, 5, 11));
-        let item = RuleItem::new(1, 1, "none", RuleClass::NoWdf, RuleParams::new());
+        let item = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "none", RuleClass::NoWdf, RuleParams::new());
         NoWeeklyEarningRule.execute(&mut card, &week, &item, "d");
         assert!(card.earnings().is_empty());
     }

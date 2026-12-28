@@ -74,6 +74,7 @@ impl<T: EarningTypePort, C: CurrentDateTimePort> ScheduleChangeValidationRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::common::enums::uom::UOM;
@@ -85,8 +86,8 @@ mod tests {
 
     fn blank() -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "x",
             RuleClass::ShiftModificationSchedValidation,
             Default::default(),
@@ -99,7 +100,7 @@ mod tests {
         ShiftModificationPenaltyRule::new(Types(UOM::Hours), Now(dec_30()))
     }
     fn params() -> RuleParams {
-        rule_params! { EARNING_TYPE => "21" }
+        rule_params! { EARNING_TYPE => "00000000-0000-0000-0000-000000000015" }
     }
     fn at(d: i32, h: i32) -> LocalDateTime {
         LocalDateTime::of(2021, 1, d, h, 0, 0)
@@ -110,11 +111,11 @@ mod tests {
         date: i32,
         from: LocalDateTime,
         to: LocalDateTime,
-        job: i32,
+        job: JobId,
     ) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            11,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(11),
             job,
             LocalDate::of(2021, 1, date),
             ShiftType::Schedule,
@@ -141,8 +142,8 @@ mod tests {
         for (i, (original_net, updated_net, date, from, to, job, want)) in
             rows.into_iter().enumerate()
         {
-            let original = build(original_net, 1, at(1, 9), at(1, 17), 34);
-            let updated = build(updated_net, date, from, to, job);
+            let original = build(original_net, 1, at(1, 9), at(1, 17), JobId::from_u128(34));
+            let updated = build(updated_net, date, from, to, JobId::from_u128((job) as u128));
             let got = rule().execute(
                 Some(&original),
                 Some(&updated),
@@ -156,7 +157,7 @@ mod tests {
 
     #[test]
     fn returns_null_if_the_original_or_the_updated_shift_is_absent() {
-        let shift = build(8.0, 1, at(1, 9), at(1, 12), 34);
+        let shift = build(8.0, 1, at(1, 9), at(1, 12), JobId::from_u128(34));
         assert!(
             rule()
                 .execute(Some(&shift), None, &blank(), &params(), Some("temp"))

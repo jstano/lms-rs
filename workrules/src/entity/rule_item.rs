@@ -13,14 +13,15 @@
 //! Not ported: the `Auditable` implementation (`findMasterAuditID`,
 //! `findAuditResourceKey` and friends) — audit trails are outside the engine.
 
+use ids::{RuleItemId, RuleSetId};
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
 
 /// A configured rule within a rule set. `RuleItem`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuleItem {
-    id: i32,
-    rule_set_id: i32,
+    id: RuleItemId,
+    rule_set_id: RuleSetId,
     name: String,
     rule_class: RuleClass,
     params: RuleParams,
@@ -33,8 +34,8 @@ impl RuleItem {
     /// needs them. Nothing in the engine mutates a rule item — rules only read
     /// them — so this takes everything up front.
     pub fn new(
-        id: i32,
-        rule_set_id: i32,
+        id: RuleItemId,
+        rule_set_id: RuleSetId,
         name: impl Into<String>,
         rule_class: RuleClass,
         params: RuleParams,
@@ -49,7 +50,7 @@ impl RuleItem {
     }
 
     /// `getID()`. A legacy integer database key, not a UUID.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> RuleItemId {
         self.id
     }
 
@@ -58,7 +59,7 @@ impl RuleItem {
     /// Java navigates to the whole `RuleSet` via `getRuleSet()`. Holding the id
     /// instead keeps the ownership one-way — a rule set owns its items — since
     /// there is no lazy-loading session here to resolve a cycle.
-    pub fn rule_set_id(&self) -> i32 {
+    pub fn rule_set_id(&self) -> RuleSetId {
         self.rule_set_id
     }
 
@@ -86,8 +87,8 @@ mod tests {
 
     fn rule_item() -> RuleItem {
         RuleItem::new(
-            10,
-            1,
+            RuleItemId::from_u128(10),
+            RuleSetId::from_u128(1),
             "Round to 15",
             RuleClass::MinutePrr,
             rule_params! { "inPunchRoundTo" => "15" },
@@ -98,8 +99,8 @@ mod tests {
     fn a_rule_item_carries_its_class_and_parameters() {
         let item = rule_item();
 
-        assert_eq!(item.id(), 10);
-        assert_eq!(item.rule_set_id(), 1);
+        assert_eq!(item.id(), RuleItemId::from_u128(10));
+        assert_eq!(item.rule_set_id(), RuleSetId::from_u128(1));
         assert_eq!(item.name(), "Round to 15");
         assert_eq!(item.rule_class(), RuleClass::MinutePrr);
         assert_eq!(item.params().int_at("inPunchRoundTo"), 15);
@@ -116,7 +117,7 @@ mod tests {
     #[test]
     fn a_rule_item_may_carry_no_parameters_at_all() {
         // Then the algorithm runs entirely on its config's defaults.
-        let item = RuleItem::new(1, 1, "Defaults", RuleClass::MinutePrr, RuleParams::new());
+        let item = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "Defaults", RuleClass::MinutePrr, RuleParams::new());
         assert!(item.params().is_empty());
     }
 }

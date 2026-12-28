@@ -47,7 +47,7 @@ impl HolidayEligibilityRule for MinMonthlyHrsRule {
             dates_worked.insert(h.hrs_date);
         }
 
-        eligibility.earning_type_id = Some(params.int_at(util::EARNING));
+        eligibility.earning_type_id = params.id_at(util::EARNING);
         eligibility.eligible_not_worked = params.bool_at(util::ELIGIBLE_NOT_WORKED);
         eligibility.eligible_worked = params.bool_at(util::ELIGIBLE_WORKED);
         eligibility.avg_day = average_day(&params, &monthly, dates_worked.len());
@@ -100,6 +100,7 @@ fn average_day(params: &RuleParams, monthly: &[f64], dates_worked: usize) -> f64
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, HolidayId, HolidayTypeId, JobId, PropertyId};
     use super::super::hours::HolidayEligibilityHours;
     use super::super::no_holiday::test_support::{Fakes, worker};
     use super::*;
@@ -109,7 +110,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn holiday() -> Holiday {
-        Holiday::new(1, 1, LocalDate::of(2024, 3, 20), "h", 1)
+        Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), LocalDate::of(2024, 3, 20), "h", HolidayTypeId::from_u128(1))
     }
     fn params(pairs: &[(&str, &str)]) -> RuleParams {
         let mut p = RuleParams::new();
@@ -121,9 +122,9 @@ mod tests {
     /// A worker (hourly rate 20) who put in `hours` on the holiday.
     fn card(hours: f64) -> TimeCardData {
         let shift = EmployeeShift::new(
-            1,
-            7,
-            3,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 20),
             ShiftType::Actual,
             Vec::new(),
@@ -137,7 +138,7 @@ mod tests {
 
     fn base() -> Vec<(&'static str, &'static str)> {
         vec![
-            ("earning", "5"),
+            ("earning", "00000000-0000-0000-0000-000000000005"),
             ("eligibleWorked", "true"),
             ("lastXMonths", "3"),
             ("minMonthlyHrs", "10"),

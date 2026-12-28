@@ -16,6 +16,7 @@
 //! Java returns a `HashSet<Holiday>`; the port returns a `Vec` ordered by date
 //! then id, with a holiday listed once.
 
+use ids::{HolidayTypeId, JobId, PropertyId};
 use crate::common::enums::punch_type::PunchType;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::holiday::Holiday;
@@ -30,7 +31,7 @@ pub struct HolidayMatcher<H: HolidayPort, A: LaborStructurePort> {
     holidays: H,
     labor_structures: A,
     /// `holidayMap`: a property's holidays, filled on first use.
-    cache: RefCell<HashMap<i32, Vec<Holiday>>>,
+    cache: RefCell<HashMap<PropertyId, Vec<Holiday>>>,
 }
 
 impl<H: HolidayPort, A: LaborStructurePort> HolidayMatcher<H, A> {
@@ -51,8 +52,8 @@ impl<H: HolidayPort, A: LaborStructurePort> HolidayMatcher<H, A> {
 
     /// Every holiday configured for the property of `job_id`, cached.
     /// `findOrCreateHolidayList`; empty if the job cannot be resolved.
-    pub fn holidays_for_job(&self, job_id: i32) -> Vec<Holiday> {
-        let Some(job) = self.labor_structures.find_by_id(job_id) else {
+    pub fn holidays_for_job(&self, job_id: JobId) -> Vec<Holiday> {
+        let Some(job) = self.labor_structures.find_by_id(job_id.into()) else {
             return Vec::new();
         };
         let property_id = job.property_id();
@@ -68,7 +69,7 @@ impl<H: HolidayPort, A: LaborStructurePort> HolidayMatcher<H, A> {
     pub fn find_overlapping_holidays(
         &self,
         shift: &EmployeeShift,
-        holiday_type_ids: &[i32],
+        holiday_type_ids: &[HolidayTypeId],
         use_actual: bool,
     ) -> Vec<Holiday> {
         let midnight = LocalTime::of(0, 0, 0);
@@ -85,7 +86,7 @@ impl<H: HolidayPort, A: LaborStructurePort> HolidayMatcher<H, A> {
     pub fn find_overlapping_holidays_between(
         &self,
         shift: &EmployeeShift,
-        holiday_type_ids: &[i32],
+        holiday_type_ids: &[HolidayTypeId],
         use_actual: bool,
         holiday_start: LocalTime,
         holiday_end: LocalTime,
@@ -134,6 +135,7 @@ pub fn holiday_period(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, HolidayId, LaborStructureId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -145,13 +147,13 @@ mod tests {
 
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
-            (id != 99).then(|| LaborStructure::new(id, 7, "job", "J", None))
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
+            (id != LaborStructureId::from_u128(99)).then(|| LaborStructure::new(id, PropertyId::from_u128(7), "job", "J", None))
         }
     }
     struct Calendar(Vec<Holiday>, Rc<Cell<u32>>);
     impl HolidayPort for Calendar {
-        fn find_all_for_property(&self, _p: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, _p: PropertyId) -> Vec<Holiday> {
             self.1.set(self.1.get() + 1);
             self.0.clone()
         }
@@ -160,16 +162,16 @@ mod tests {
     fn at(day: i32, h: i32) -> LocalDateTime {
         LocalDateTime::of(2012, 11, day, h, 0, 0)
     }
-    fn shift(job: i32, from: LocalDateTime, to: LocalDateTime) -> EmployeeShift {
+    fn shift(job: JobId, from: LocalDateTime, to: LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             job,
             from.to_local_date(),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, from),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, to),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, from),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, to),
             ],
         )
         .with_times(Some(from), Some(to))
@@ -181,35 +183,35 @@ mod tests {
             reads,
         )
     }
-    fn thanksgiving(type_id: i32) -> Holiday {
-        Holiday::new(1, 7, LocalDate::of(2012, 11, 22), "Thanksgiving", type_id)
+    fn thanksgiving(type_id: HolidayTypeId) -> Holiday {
+        Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(7), LocalDate::of(2012, 11, 22), "Thanksgiving", type_id)
     }
 
     #[test]
     fn a_shift_overlapping_the_holiday_day_with_a_requested_type_matches() {
-        let (m, _) = matcher(vec![thanksgiving(5)]);
-        let found = m.find_overlapping_holidays(&shift(1, at(21, 23), at(22, 7)), &[5, 6], true);
+        let (m, _) = matcher(vec![thanksgiving(HolidayTypeId::from_u128(5))]);
+        let found = m.find_overlapping_holidays(&shift(JobId::from_u128(1), at(21, 23), at(22, 7)), &[HolidayTypeId::from_u128(5), HolidayTypeId::from_u128(6)], true);
         assert_eq!(found.len(), 1);
     }
 
     #[test]
     fn another_type_or_a_shift_on_another_day_does_not_match() {
-        let (m, _) = matcher(vec![thanksgiving(5)]);
+        let (m, _) = matcher(vec![thanksgiving(HolidayTypeId::from_u128(5))]);
         assert!(
-            m.find_overlapping_holidays(&shift(1, at(21, 23), at(22, 7)), &[6], true)
+            m.find_overlapping_holidays(&shift(JobId::from_u128(1), at(21, 23), at(22, 7)), &[HolidayTypeId::from_u128(6)], true)
                 .is_empty()
         );
         assert!(
-            m.find_overlapping_holidays(&shift(1, at(24, 8), at(24, 16)), &[5], true)
+            m.find_overlapping_holidays(&shift(JobId::from_u128(1), at(24, 8), at(24, 16)), &[HolidayTypeId::from_u128(5)], true)
                 .is_empty()
         );
     }
 
     #[test]
     fn touching_the_period_counts_as_overlapping() {
-        let (m, _) = matcher(vec![thanksgiving(5)]);
+        let (m, _) = matcher(vec![thanksgiving(HolidayTypeId::from_u128(5))]);
         // Ends exactly at midnight when the holiday begins.
-        let found = m.find_overlapping_holidays(&shift(1, at(21, 16), at(22, 0)), &[5], true);
+        let found = m.find_overlapping_holidays(&shift(JobId::from_u128(1), at(21, 16), at(22, 0)), &[HolidayTypeId::from_u128(5)], true);
         assert_eq!(found.len(), 1);
     }
 
@@ -235,9 +237,9 @@ mod tests {
 
     #[test]
     fn the_calendar_is_read_once_per_property() {
-        let (m, reads) = matcher(vec![thanksgiving(5)]);
+        let (m, reads) = matcher(vec![thanksgiving(HolidayTypeId::from_u128(5))]);
         for _ in 0..3 {
-            m.find_overlapping_holidays(&shift(1, at(22, 8), at(22, 16)), &[5], true);
+            m.find_overlapping_holidays(&shift(JobId::from_u128(1), at(22, 8), at(22, 16)), &[HolidayTypeId::from_u128(5)], true);
         }
         assert_eq!(reads.get(), 1);
     }
@@ -245,22 +247,22 @@ mod tests {
     #[test]
     fn errored_unfinished_or_unresolvable_shifts_match_nothing() {
         use crate::common::enums::shift_error_type::ShiftErrorType;
-        let (m, _) = matcher(vec![thanksgiving(5)]);
-        let s = shift(1, at(22, 8), at(22, 16));
+        let (m, _) = matcher(vec![thanksgiving(HolidayTypeId::from_u128(5))]);
+        let s = shift(JobId::from_u128(1), at(22, 8), at(22, 16));
         assert!(
             m.find_overlapping_holidays(
                 &s.clone().with_errors(vec![ShiftErrorType::MissingIn]),
-                &[5],
+                &[HolidayTypeId::from_u128(5)],
                 true
             )
             .is_empty()
         );
         assert!(
-            m.find_overlapping_holidays(&s.with_times(Some(at(22, 8)), None), &[5], true)
+            m.find_overlapping_holidays(&s.with_times(Some(at(22, 8)), None), &[HolidayTypeId::from_u128(5)], true)
                 .is_empty()
         );
         assert!(
-            m.find_overlapping_holidays(&shift(99, at(22, 8), at(22, 16)), &[5], true)
+            m.find_overlapping_holidays(&shift(JobId::from_u128(99), at(22, 8), at(22, 16)), &[HolidayTypeId::from_u128(5)], true)
                 .is_empty()
         );
     }

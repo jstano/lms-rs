@@ -22,6 +22,7 @@
 //! second half from the localized `RuleConfig.getName()`; the port has no such
 //! name and uses the rule item's own name (divergence 98).
 
+use ids::{JobId, RuleItemId};
 use crate::entity::rule_set::RuleSet;
 use crate::entity::time_card::TimeCard;
 use crate::rules::algorithm::weeklyearning::WeeklyEarningRule;
@@ -59,8 +60,8 @@ impl<'r, E: EmployeeEarningPort, P: PropertyPort> WeeklyDifferentialRunner<'r, E
     pub fn run_rules<'a>(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
-        rule_type_of_item: &dyn Fn(i32) -> Option<RuleType>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
+        rule_type_of_item: &dyn Fn(RuleItemId) -> Option<RuleType>,
     ) {
         clear_time_card_earnings(
             time_card,
@@ -114,6 +115,7 @@ impl<'r, E: EmployeeEarningPort, P: PropertyPort> WeeklyDifferentialRunner<'r, E
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -133,14 +135,14 @@ mod tests {
 
     struct WeekEndsOn(LocalDate);
     impl PropertyPort for WeekEndsOn {
-        fn period_end_date(&self, _p: i32) -> LocalDate {
+        fn period_end_date(&self, _p: PropertyId) -> LocalDate {
             self.0
         }
     }
 
     #[derive(Default)]
     struct Recorder {
-        calls: RefCell<Vec<(DateRange, i32, String)>>,
+        calls: RefCell<Vec<(DateRange, RuleItemId, String)>>,
     }
     impl WeeklyEarningRule for Recorder {
         fn execute(
@@ -167,13 +169,13 @@ mod tests {
 
     fn employee(job_start: LocalDate, job_end: LocalDate) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                10,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(10),
                 job_start,
                 job_end,
                 EmployeePayType::Hourly,
@@ -185,14 +187,14 @@ mod tests {
 
     fn rule_set() -> RuleSet {
         RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "weekly set",
             RuleType::WeeklyDifferential,
             0,
             vec![RuleItem::new(
-                5,
-                1,
+                RuleItemId::from_u128(5),
+                RuleSetId::from_u128(1),
                 "Dow rate",
                 RuleClass::DowWeeklyHrsFactorWdf,
                 Default::default(),
@@ -206,10 +208,10 @@ mod tests {
             .with_calculation_start_date(today())
             .with_current_pay_period(DateRange::new(today(), today().plus_days(6)))
             .with_earnings(vec![EmployeeEarning::new(
-                0,
-                1,
-                10,
-                1,
+                EmployeeEarningId::from_u128(0),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(10),
+                EarningTypeId::from_u128(1),
                 today().plus_days(1),
                 0.0,
                 0.0,
@@ -248,23 +250,23 @@ mod tests {
         let runner =
             WeeklyDifferentialRunner::new(&registry, SavedEarnings::default(), WeekEndsOn(today()));
         let mut c = TimeCardData::new()
-            .with_employee(Employee::new(1, 1, "Pat", Vec::new()))
+            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_calculation_start_date(today())
             .with_earnings(vec![
                 EmployeeEarning::new(
-                    0,
-                    1,
-                    10,
-                    1,
+                    EmployeeEarningId::from_u128(0),
+                    EmployeeId::from_u128(1),
+                    JobId::from_u128(10),
+                    EarningTypeId::from_u128(1),
                     today().plus_days(1),
                     0.0,
                     0.0,
                     EarningSource::Rule,
                 )
-                .from_rule(9, None),
+                .from_rule(RuleItemId::from_u128(9), None),
             ]);
         runner.run_rules(&mut c, |_, _| None, &|item| {
-            (item == 9).then_some(RuleType::WeeklyDifferential)
+            (item == RuleItemId::from_u128(9)).then_some(RuleType::WeeklyDifferential)
         });
         assert!(c.earnings().is_empty());
         assert!(registry.0.calls.borrow().is_empty());
@@ -286,7 +288,7 @@ mod tests {
         let calls = registry.0.calls.borrow();
         assert_eq!(calls[0].0, DateRange::new(today(), today().plus_days(6)));
         assert_eq!(calls[0].2, "Rule: weekly set - Dow rate");
-        assert_eq!(calls[0].1, 5);
+        assert_eq!(calls[0].1, RuleItemId::from_u128(5));
     }
 
     #[test]
@@ -308,20 +310,20 @@ mod tests {
             },
             &|_| None,
         );
-        assert_eq!(asked.borrow()[0], (10, today().plus_days(2)));
+        assert_eq!(asked.borrow()[0], (JobId::from_u128(10), today().plus_days(2)));
     }
 
     #[test]
     fn rule_items_run_in_rule_set_order_without_a_priority_sort() {
         let set = RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "s",
             RuleType::WeeklyDifferential,
             0,
             vec![
-                RuleItem::new(2, 1, "b", RuleClass::NoWdf, Default::default()),
-                RuleItem::new(1, 1, "a", RuleClass::NoWdf, Default::default()),
+                RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "b", RuleClass::NoWdf, Default::default()),
+                RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "a", RuleClass::NoWdf, Default::default()),
             ],
         );
         let registry = Registry(Recorder::default());
@@ -332,8 +334,8 @@ mod tests {
         );
         let mut c = card(employee(today().minus_days(30), today().plus_days(30)));
         runner.run_rules(&mut c, |_, _| Some(&set), &|_| None);
-        let ids: Vec<i32> = registry.0.calls.borrow().iter().map(|c| c.1).collect();
-        assert_eq!(&ids[..2], &[2, 1]);
+        let ids: Vec<RuleItemId> = registry.0.calls.borrow().iter().map(|c| c.1).collect();
+        assert_eq!(&ids[..2], &[RuleItemId::from_u128(2), RuleItemId::from_u128(1)]);
     }
 
     #[test]

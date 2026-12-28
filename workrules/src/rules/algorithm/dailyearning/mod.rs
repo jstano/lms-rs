@@ -33,6 +33,7 @@ pub mod minimum_hours_worked;
 pub mod no_daily_earning;
 pub mod no_daily_hours_with_label;
 
+use ids::JobId;
 use crate::entity::earning_type::EarningType;
 use crate::entity::employee::Employee;
 use crate::entity::employee_shift::EmployeeShift;
@@ -128,7 +129,7 @@ pub fn earning_rate_for_shift(
 /// pricing for an arbitrary job and date rather than a shift's own.
 pub fn earning_rate_for_job(
     employee: &Employee,
-    job_id: i32,
+    job_id: JobId,
     date: LocalDate,
     earning_type: &EarningType,
     min_wage: &dyn MinWagePort,
@@ -275,6 +276,7 @@ where
 
 #[cfg(test)]
 mod registry_tests {
+    use ids::{EarningTypeId, LaborStructureId, PropertyId};
     use super::*;
     use crate::common::enums::uom::UOM;
     use crate::entity::labor_structure::LaborStructure;
@@ -285,25 +287,25 @@ mod registry_tests {
     #[derive(Clone)]
     struct Types;
     impl EarningTypes for Types {
-        fn find_by_id(&self, _id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, _id: EarningTypeId) -> Option<EarningType> {
             Some(earning_type(UOM::Hours))
         }
     }
     struct Calendar;
     impl HolidayPort for Calendar {
-        fn find_all_for_property(&self, _p: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, _p: PropertyId) -> Vec<Holiday> {
             Vec::new()
         }
     }
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
     struct Week;
     impl PropertyPort for Week {
-        fn period_end_date(&self, _p: i32) -> LocalDate {
+        fn period_end_date(&self, _p: PropertyId) -> LocalDate {
             LocalDate::of(2014, 5, 6)
         }
     }
@@ -327,6 +329,7 @@ mod registry_tests {
 /// Fixtures shared by the slice's rule tests.
 #[cfg(test)]
 pub(crate) mod fixtures {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -344,7 +347,7 @@ pub(crate) mod fixtures {
     use std::rc::Rc;
 
     pub const TODAY: fn() -> LocalDate = || LocalDate::of(2014, 5, 6);
-    pub const JOB: i32 = 10;
+    pub const JOB: JobId = JobId::from_u128(10);
 
     pub fn today() -> LocalDate {
         TODAY()
@@ -356,21 +359,21 @@ pub(crate) mod fixtures {
     pub struct FixedEarningType(pub EarningType);
 
     impl EarningTypePort for FixedEarningType {
-        fn find_by_id(&self, _id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, _id: EarningTypeId) -> Option<EarningType> {
             Some(self.0.clone())
         }
     }
 
     /// An earning type of the given unit, flags cleared.
     pub fn earning_type(uom: UOM) -> EarningType {
-        EarningType::new(0, 1, "Lieu", EarnType::Regular, uom)
+        EarningType::new(EarningTypeId::from_u128(0), PropertyId::from_u128(1), "Lieu", EarnType::Regular, uom)
     }
 
     #[derive(Clone)]
     pub struct FixedMinWage(pub f64);
 
     impl MinWagePort for FixedMinWage {
-        fn min_wage(&self, _p: i32, _j: Option<i32>, _d: LocalDate) -> f64 {
+        fn min_wage(&self, _p: PropertyId, _j: Option<JobId>, _d: LocalDate) -> f64 {
             self.0
         }
     }
@@ -383,16 +386,16 @@ pub(crate) mod fixtures {
         fn save(&mut self, earning: EmployeeEarning) {
             self.0.borrow_mut().push(earning);
         }
-        fn remove(&mut self, _earning_id: i32) {}
+        fn remove(&mut self, _earning_id: EmployeeEarningId) {}
         fn earning_hours_for_period_and_types(
             &self,
-            _e: i32,
+            _e: EmployeeId,
             _p: &date_range_rs::DateRange,
-            _t: &[i32],
+            _t: &[EarningTypeId],
         ) -> Option<f64> {
             None
         }
-        fn banked_rate_for_rule(&self, _e: i32, _h: i32, _c: i32) -> Option<f64> {
+        fn banked_rate_for_rule(&self, _e: EmployeeId, _h: EarningTypeId, _c: EarningTypeId) -> Option<f64> {
             None
         }
     }
@@ -401,12 +404,12 @@ pub(crate) mod fixtures {
     pub fn employee(rate: f64, status: EmployeeStatusType) -> Employee {
         let day = today();
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2013, 5, 6),
                 LocalDate::of(2015, 5, 6),
@@ -420,8 +423,8 @@ pub(crate) mod fixtures {
 
     /// A shift carrying one distribution of `original_hours` dated `date`.
     pub fn shift_with_hours(date: LocalDate, original_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
-            vec![HoursDistribution::new(1, date, None, original_hours, 0.0)],
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
+            vec![HoursDistribution::new(PropertyId::from_u128(1), date, None, original_hours, 0.0)],
         )
     }
 

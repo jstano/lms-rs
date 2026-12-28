@@ -11,6 +11,7 @@
 //! thing, because an unconfigured rule type falls through to whatever the
 //! property default is.
 
+use ids::JobId;
 use crate::entity::employee::Employee;
 use crate::entity::punch_log::PunchLog;
 use crate::entity::time_clock_result::TimeClockServerResult;
@@ -27,7 +28,7 @@ impl PunchValidationRule for NoInPunchValidationRule {
         &self,
         _employee: Option<&Employee>,
         _punch_log: Option<&PunchLog>,
-        _job_id: i32,
+        _job_id: JobId,
         _scheduled_shifts: &[ScheduleShiftForPunchValidation],
         _params: &RuleParams,
     ) -> TimeClockServerResult {
@@ -46,7 +47,7 @@ mod tests {
         let punch = PunchLog::new(LocalDateTime::of(2010, 1, 2, 12, 0, 0), UFTCPunchType::In);
 
         let result =
-            NoInPunchValidationRule.execute(None, Some(&punch), 99, &[], &RuleParams::new());
+            NoInPunchValidationRule.execute(None, Some(&punch), JobId::from_u128(99), &[], &RuleParams::new());
 
         assert!(result.is_success());
         assert!(result.messages().is_empty());
@@ -57,7 +58,7 @@ mod tests {
     fn even_a_punch_with_no_context_at_all_is_accepted() {
         assert!(
             NoInPunchValidationRule
-                .execute(None, None, 0, &[], &RuleParams::new())
+                .execute(None, None, JobId::from_u128(0), &[], &RuleParams::new())
                 .is_success()
         );
     }

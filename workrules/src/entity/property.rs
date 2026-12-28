@@ -7,6 +7,7 @@
 //! sets that resolution falls back to when neither the employee nor any
 //! employee set has one.
 
+use ids::PropertyId;
 use crate::entity::rule_set::RuleSet;
 use crate::rules::rule_type::RuleType;
 use joda_rs::LocalDate;
@@ -14,7 +15,7 @@ use joda_rs::LocalDate;
 /// A site. `Property`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Property {
-    id: i32,
+    id: PropertyId,
     name: String,
     period_end_date: LocalDate,
     week_end_day: i32,
@@ -24,7 +25,7 @@ pub struct Property {
 impl Property {
     /// Build a property with its default rule sets.
     pub fn new(
-        id: i32,
+        id: PropertyId,
         name: impl Into<String>,
         period_end_date: LocalDate,
         week_end_day: i32,
@@ -40,7 +41,7 @@ impl Property {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> PropertyId {
         self.id
     }
 
@@ -78,16 +79,17 @@ impl Property {
 
 #[cfg(test)]
 mod tests {
+    use ids::RuleSetId;
     use super::*;
 
     fn property(rule_sets: Vec<RuleSet>) -> Property {
-        Property::new(11, "Downtown", LocalDate::of(2010, 1, 15), 1, rule_sets)
+        Property::new(PropertyId::from_u128(11), "Downtown", LocalDate::of(2010, 1, 15), 1, rule_sets)
     }
 
     #[test]
     fn a_property_carries_its_period_end_date() {
         let p = property(Vec::new());
-        assert_eq!(p.id(), 11);
+        assert_eq!(p.id(), PropertyId::from_u128(11));
         assert_eq!(p.name(), "Downtown");
         assert_eq!(p.period_end_date(), LocalDate::of(2010, 1, 15));
         assert_eq!(p.week_end_day(), 1);
@@ -96,8 +98,8 @@ mod tests {
     #[test]
     fn a_rule_set_is_found_by_its_type() {
         let p = property(vec![RuleSet::new(
-            1,
-            11,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(11),
             "Rounding",
             RuleType::PunchRounding,
             0,
@@ -112,8 +114,8 @@ mod tests {
     fn the_first_rule_set_of_a_type_wins() {
         // Java returns on the first match; salience is not consulted here.
         let p = property(vec![
-            RuleSet::new(1, 11, "First", RuleType::PunchRounding, 0, Vec::new()),
-            RuleSet::new(2, 11, "Second", RuleType::PunchRounding, 999, Vec::new()),
+            RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(11), "First", RuleType::PunchRounding, 0, Vec::new()),
+            RuleSet::new(RuleSetId::from_u128(2), PropertyId::from_u128(11), "Second", RuleType::PunchRounding, 999, Vec::new()),
         ]);
 
         assert_eq!(

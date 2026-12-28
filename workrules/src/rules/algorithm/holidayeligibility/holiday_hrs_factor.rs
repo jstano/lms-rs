@@ -48,6 +48,7 @@ impl HolidayEligibilityRule for HolidayHrsFactorHolidayRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, HolidayId, HolidayTypeId, JobId, PropertyId};
     use super::super::no_holiday::test_support::{Fakes, worker};
     use super::util::EARNING;
     use super::*;
@@ -57,7 +58,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn holiday() -> Holiday {
-        Holiday::new(1, 1, LocalDate::of(2024, 3, 20), "h", 1)
+        Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), LocalDate::of(2024, 3, 20), "h", HolidayTypeId::from_u128(1))
     }
     fn params(pairs: &[(&str, &str)]) -> RuleParams {
         let mut p = RuleParams::new();
@@ -69,9 +70,9 @@ mod tests {
     /// A worker who put in `hours` on the holiday.
     fn card(hours: f64) -> TimeCardData {
         let shift = EmployeeShift::new(
-            1,
-            7,
-            3,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 20),
             ShiftType::Actual,
             Vec::new(),
@@ -84,7 +85,7 @@ mod tests {
     }
 
     const BASE: &[(&str, &str)] = &[
-        (EARNING, "5"),
+        (EARNING, "00000000-0000-0000-0000-000000000005"),
         ("eligibleWorked", "true"),
         ("minHrsPaid", "4"),
         ("maxHrsPaid", "8"),
@@ -116,9 +117,9 @@ mod tests {
         let fakes = Fakes::new();
         // A schedule before the holiday that was never worked.
         let missed = EmployeeShift::new(
-            2,
-            7,
-            3,
+            EmployeeShiftId::from_u128(2),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 19),
             ShiftType::Schedule,
             Vec::new(),

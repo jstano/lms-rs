@@ -89,7 +89,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> ShiftEarningRule for TimeBetwee
             return;
         }
 
-        let earning_type_id = params.int_at(TIME_BETWEEN_EARNING_PROP);
+        let Some(earning_type_id) = params.id_at(TIME_BETWEEN_EARNING_PROP) else {
+            return;
+        };
         // Only existence matters: Java stores the found type, whose id is the one
         // it was found by.
         if self.earning_types.find_by_id(earning_type_id).is_none() {
@@ -109,6 +111,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> ShiftEarningRule for TimeBetwee
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::common::enums::uom::UOM;
@@ -122,11 +125,11 @@ mod tests {
     fn at(day: i32, h: i32, m: i32) -> LocalDateTime {
         LocalDateTime::of(2014, 5, day, h, m, 0)
     }
-    fn shift(id: i32, employee: i32, start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
+    fn shift(id: EmployeeShiftId, employee: EmployeeId, start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
             id,
             employee,
-            9,
+            JobId::from_u128(9),
             start.to_local_date(),
             ShiftType::Actual,
             Vec::new(),
@@ -134,11 +137,11 @@ mod tests {
         .with_times(Some(start), Some(end))
     }
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(2, 1, "TBS", RuleClass::TimeBetweenShiftsDif, params)
+        RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "TBS", RuleClass::TimeBetweenShiftsDif, params)
     }
     fn params(hours: &str) -> RuleParams {
         rule_params! {
-            HOURS_BETWEEN_SHIFTS_PROP => hours, TIME_BETWEEN_DOLLARS_PROP => "4.5", TIME_BETWEEN_EARNING_PROP => "6"
+            HOURS_BETWEEN_SHIFTS_PROP => hours, TIME_BETWEEN_DOLLARS_PROP => "4.5", TIME_BETWEEN_EARNING_PROP => "00000000-0000-0000-0000-000000000006"
         }
     }
     fn run(
@@ -157,60 +160,60 @@ mod tests {
 
     #[test]
     fn a_short_gap_after_the_previous_shift_pays() {
-        let previous = shift(1, 1, at(5, 8, 0), at(5, 16, 0));
-        let current = shift(2, 1, at(6, 0, 0), at(6, 8, 0)); // 8h gap -> not short
+        let previous = shift(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), at(5, 8, 0), at(5, 16, 0));
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(6, 0, 0), at(6, 8, 0)); // 8h gap -> not short
         let (c, _) = run(&current, vec![previous.clone()], params("8"));
         assert!(c.earnings().is_empty(), "exactly the minimum is not short");
 
-        let current = shift(2, 1, at(5, 23, 0), at(6, 7, 0)); // 7h gap
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(5, 23, 0), at(6, 7, 0)); // 7h gap
         let (c, saved) = run(&current, vec![previous], params("8"));
         let e = &c.earnings()[0];
         assert_eq!(
             (e.dollars(), e.hours(), e.rate(), e.total_dollars()),
             (4.5, 0.0, 0.0, 4.5)
         );
-        assert_eq!(e.shift_id(), Some(2));
-        assert_eq!(e.earning_type_id(), 6);
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(2)));
+        assert_eq!(e.earning_type_id(), EarningTypeId::from_u128(6));
         assert_eq!(e.earning_date(), LocalDate::of(2014, 5, 5));
         assert_eq!(saved.0.borrow().len(), 1);
     }
 
     #[test]
     fn a_previous_shift_ending_exactly_at_the_start_counts_as_a_zero_gap() {
-        let previous = shift(1, 1, at(5, 8, 0), at(5, 16, 0));
-        let current = shift(2, 1, at(5, 16, 0), at(5, 22, 0));
+        let previous = shift(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), at(5, 8, 0), at(5, 16, 0));
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(5, 16, 0), at(5, 22, 0));
         let (c, _) = run(&current, vec![previous], params("8"));
         assert_eq!(c.earnings().len(), 1);
     }
 
     #[test]
     fn the_latest_ending_previous_shift_is_the_one_measured() {
-        let early = shift(1, 1, at(5, 1, 0), at(5, 5, 0));
-        let late = shift(3, 1, at(5, 9, 0), at(5, 15, 0));
-        let current = shift(2, 1, at(5, 22, 0), at(6, 4, 0)); // 7h after `late`, 17h after `early`
+        let early = shift(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), at(5, 1, 0), at(5, 5, 0));
+        let late = shift(EmployeeShiftId::from_u128(3), EmployeeId::from_u128(1), at(5, 9, 0), at(5, 15, 0));
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(5, 22, 0), at(6, 4, 0)); // 7h after `late`, 17h after `early`
         let (c, _) = run(&current, vec![early, late], params("8"));
         assert_eq!(c.earnings().len(), 1);
     }
 
     #[test]
     fn other_employees_shifts_and_later_shifts_are_ignored() {
-        let someone_else = shift(1, 2, at(5, 8, 0), at(5, 22, 0));
-        let later = shift(3, 1, at(7, 8, 0), at(7, 16, 0));
-        let current = shift(2, 1, at(6, 0, 0), at(6, 8, 0));
+        let someone_else = shift(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(2), at(5, 8, 0), at(5, 22, 0));
+        let later = shift(EmployeeShiftId::from_u128(3), EmployeeId::from_u128(1), at(7, 8, 0), at(7, 16, 0));
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(6, 0, 0), at(6, 8, 0));
         let (c, _) = run(&current, vec![someone_else, later], params("8"));
         assert!(c.earnings().is_empty());
     }
 
     #[test]
     fn no_previous_shift_or_an_unfinished_shift_pays_nothing() {
-        let current = shift(2, 1, at(6, 0, 0), at(6, 8, 0));
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(6, 0, 0), at(6, 8, 0));
         let (c, _) = run(&current, vec![], params("8"));
         assert!(c.earnings().is_empty());
 
         let open = EmployeeShift::new(
-            5,
-            1,
-            9,
+            EmployeeShiftId::from_u128(5),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(9),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             Vec::new(),
@@ -218,7 +221,7 @@ mod tests {
         .with_times(Some(at(6, 0, 0)), None);
         let (c, _) = run(
             &open,
-            vec![shift(1, 1, at(5, 20, 0), at(5, 23, 0))],
+            vec![shift(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), at(5, 20, 0), at(5, 23, 0))],
             params("8"),
         );
         assert!(c.earnings().is_empty());
@@ -227,8 +230,8 @@ mod tests {
     #[test]
     fn the_gap_is_rounded_to_two_places_before_comparing() {
         // 7h59m59s is 7.9997h -> rounds to 8.00, which is not under 8.
-        let previous = shift(1, 1, at(5, 8, 0), LocalDateTime::of(2014, 5, 5, 16, 0, 1));
-        let current = shift(2, 1, at(6, 0, 0), at(6, 8, 0));
+        let previous = shift(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), at(5, 8, 0), LocalDateTime::of(2014, 5, 5, 16, 0, 1));
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(6, 0, 0), at(6, 8, 0));
         let (c, _) = run(&current, vec![previous], params("8"));
         assert!(c.earnings().is_empty());
     }
@@ -237,12 +240,12 @@ mod tests {
     fn an_unknown_earning_type_writes_nothing() {
         struct None_;
         impl EarningTypePort for None_ {
-            fn find_by_id(&self, _id: i32) -> Option<crate::entity::earning_type::EarningType> {
+            fn find_by_id(&self, _id: EarningTypeId) -> Option<crate::entity::earning_type::EarningType> {
                 None
             }
         }
-        let previous = shift(1, 1, at(5, 8, 0), at(5, 16, 0));
-        let current = shift(2, 1, at(5, 20, 0), at(6, 4, 0));
+        let previous = shift(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), at(5, 8, 0), at(5, 16, 0));
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(5, 20, 0), at(6, 4, 0));
         let mut c = TimeCardData::new().with_shifts(vec![previous, current.clone()]);
         TimeBetweenShiftsRule::new(None_, SavedEarnings::default()).execute(
             &current,
@@ -254,9 +257,9 @@ mod tests {
 
     #[test]
     fn dollars_are_rounded_to_four_places_and_the_total_to_cents() {
-        let previous = shift(1, 1, at(5, 8, 0), at(5, 16, 0));
-        let current = shift(2, 1, at(5, 20, 0), at(6, 4, 0));
-        let p = rule_params! { HOURS_BETWEEN_SHIFTS_PROP => "8", TIME_BETWEEN_DOLLARS_PROP => "1.006", TIME_BETWEEN_EARNING_PROP => "6" };
+        let previous = shift(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), at(5, 8, 0), at(5, 16, 0));
+        let current = shift(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), at(5, 20, 0), at(6, 4, 0));
+        let p = rule_params! { HOURS_BETWEEN_SHIFTS_PROP => "8", TIME_BETWEEN_DOLLARS_PROP => "1.006", TIME_BETWEEN_EARNING_PROP => "00000000-0000-0000-0000-000000000006" };
         let (c, _) = run(&current, vec![previous], p);
         assert_eq!(
             c.earnings()[0].dollars(),

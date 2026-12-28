@@ -28,6 +28,7 @@
 //! The earning is dated and paid on the day, attributed to the home job,
 //! appended to the card, then saved.
 
+use ids::EmployeeEarningId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::numbers::round_hours;
 use crate::entity::employee_earning::EmployeeEarning;
@@ -164,12 +165,12 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, P: PropertyPort> DailyEarningRu
         if dollars <= 0.0 {
             return;
         }
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
 
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee_id,
             home_job_id,
             earning_type.id(),
@@ -193,6 +194,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, P: PropertyPort> DailyEarningRu
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -215,10 +217,10 @@ mod tests {
     const SECOND_COST: f64 = 3.0;
     /// Resolves the earning type the rule is configured with (id 1) and a
     /// fixed type per earning id the fixtures use.
-    struct Types(HashMap<i32, EarningType>);
+    struct Types(HashMap<EarningTypeId, EarningType>);
 
     impl EarningTypePort for Types {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).cloned()
         }
     }
@@ -226,7 +228,7 @@ mod tests {
     struct WeekEndsOn(LocalDate);
 
     impl PropertyPort for WeekEndsOn {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             self.0
         }
     }
@@ -240,19 +242,19 @@ mod tests {
     }
 
     fn types() -> Types {
-        let t = |id, earn_type| EarningType::new(id, 1, "t", earn_type, UOM::Hours);
+        let t = |id, earn_type| EarningType::new(id, PropertyId::from_u128(1), "t", earn_type, UOM::Hours);
         Types(HashMap::from([
-            (1, t(1, EarnType::Earning)),
-            (100, t(100, EarnType::Earning)),
-            (101, t(101, EarnType::Regular)),
-            (102, t(102, EarnType::Premium)),
+            (EarningTypeId::from_u128(1), t(EarningTypeId::from_u128(1), EarnType::Earning)),
+            (EarningTypeId::from_u128(100), t(EarningTypeId::from_u128(100), EarnType::Earning)),
+            (EarningTypeId::from_u128(101), t(EarningTypeId::from_u128(101), EarnType::Regular)),
+            (EarningTypeId::from_u128(102), t(EarningTypeId::from_u128(102), EarnType::Premium)),
         ]))
     }
 
     fn employee() -> Employee {
         let job = EmployeeJobStatus::new(
-            1,
-            1,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB,
             week_start(),
             week_end(),
@@ -260,7 +262,7 @@ mod tests {
             17.5,
             true,
         );
-        Employee::new(1, 1, "Pat", vec![job]).with_statuses(vec![
+        Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![job]).with_statuses(vec![
             EmployeeStatus::new(week_start(), week_end(), EmployeeStatusType::Active),
             EmployeeStatus::new(
                 week_end().plus_days(1),
@@ -272,12 +274,12 @@ mod tests {
 
     fn item() -> RuleItem {
         RuleItem::new(
-            9,
-            1,
+            RuleItemId::from_u128(9),
+            RuleSetId::from_u128(1),
             "Days",
             RuleClass::DaysWorkedDdf,
             rule_params! {
-                WEEKLY_DAYS_WORKED_THRESHOLD => "5", EARNING => "1",
+                WEEKLY_DAYS_WORKED_THRESHOLD => "5", EARNING => "00000000-0000-0000-0000-000000000001",
                 DAILY_HOURS_THRESHOLD => "6.0",
                 FIRST_DAILY_HOURS_FIXED_COST => "1.5", SECOND_DAILY_HOURS_FIXED_COST => "3.0"
             },
@@ -285,16 +287,16 @@ mod tests {
     }
 
     fn shift(date: LocalDate, net_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(net_hours)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(net_hours)
     }
 
     fn schedule(date: LocalDate, net_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(2, 1, JOB, date, ShiftType::Schedule, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, date, ShiftType::Schedule, Vec::new())
             .with_net_hours(net_hours)
     }
 
-    fn earning(date: LocalDate, type_id: i32, hours: f64) -> EmployeeEarning {
-        EmployeeEarning::new(0, 1, JOB, type_id, date, hours, 0.0, EarningSource::Auto)
+    fn earning(date: LocalDate, type_id: EarningTypeId, hours: f64) -> EmployeeEarning {
+        EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(1), JOB, type_id, date, hours, 0.0, EarningSource::Auto)
     }
 
     fn run(card: &mut TimeCardData) -> SavedEarnings {
@@ -379,8 +381,8 @@ mod tests {
     #[test]
     fn no_earning_without_a_home_job_on_the_date() {
         let job = EmployeeJobStatus::new(
-            1,
-            1,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB,
             week_start().plus_days(1),
             week_end(),
@@ -388,7 +390,7 @@ mod tests {
             17.5,
             true,
         );
-        let e = Employee::new(1, 1, "Pat", vec![job]).with_statuses(vec![EmployeeStatus::new(
+        let e = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![job]).with_statuses(vec![EmployeeStatus::new(
             week_start(),
             week_end(),
             EmployeeStatusType::Active,
@@ -417,7 +419,7 @@ mod tests {
                 .with_shifts(vec![shift(week_start(), 8.0)])
                 .with_earnings(
                     (1..=4)
-                        .map(|d| earning(week_start().plus_days(d), type_id, 8.0))
+                        .map(|d| earning(week_start().plus_days(d), EarningTypeId::from_u128((type_id) as u128), 8.0))
                         .collect(),
                 );
             run(&mut c);
@@ -433,7 +435,7 @@ mod tests {
     fn unscheduled_work_sums_shift_hours_and_regular_earning_hours() {
         let mut c = base()
             .with_shifts(vec![shift(week_start(), 4.0)])
-            .with_earnings(vec![earning(week_start(), 101, 4.0)]);
+            .with_earnings(vec![earning(week_start(), EarningTypeId::from_u128(101), 4.0)]);
         run(&mut c);
         assert_eq!(c.earnings().len(), 2);
         assert_eq!(rule_earnings(&c)[0].total_dollars(), SECOND_COST);
@@ -449,7 +451,7 @@ mod tests {
             .map(|d| shift(week_start().plus_days(d), 8.0))
             .collect();
         let earnings: Vec<_> = (0..4)
-            .map(|d| earning(week_start().plus_days(d), 101, 8.0))
+            .map(|d| earning(week_start().plus_days(d), EarningTypeId::from_u128(101), 8.0))
             .collect();
         let mut c = base().with_shifts(shifts).with_earnings(earnings);
         run(&mut c);
@@ -487,7 +489,7 @@ mod tests {
         assert_eq!(e.pay_date(), Some(week_start()));
         assert_eq!(e.job_id(), JOB);
         assert_eq!(e.dollars(), SECOND_COST);
-        assert_eq!(e.rule_item_id(), Some(9));
+        assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(9)));
         assert_eq!(e.note(), "Rule: RuleItem: Days");
     }
 }

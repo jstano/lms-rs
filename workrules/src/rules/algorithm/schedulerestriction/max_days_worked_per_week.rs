@@ -127,6 +127,7 @@ impl ScheduleRestrictionRule for MaxDaysWorkedPerWeekRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -134,14 +135,14 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
 
     fn shift(net_hours: f64, shift_date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Schedule, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new())
             .with_net_hours(net_hours)
     }
 
     fn rule_item(params: RuleParams) -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "Max days worked per week",
             RuleClass::MaxDaysWorkedPerWeek,
             params,

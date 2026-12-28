@@ -11,6 +11,7 @@
 //! resource string this crate does not carry. The names below ("Daily Spread",
 //! …) stand in for them; the *conditions* are exact, the message text is not.
 
+use ids::EarningTypeId;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
 use crate::rules::rule_config::{RuleConfig, ValidationResults};
@@ -45,7 +46,7 @@ pub const DOLLARS_EARNINGS: &str = "dollarsEarnings";
 const SMALLEST_VALID_DOUBLE: f64 = 0.01;
 
 fn earning_selected(p: &RuleParams, key: &str, r: &mut ValidationResults, name: &str) {
-    if p.int_at(key) <= 0 {
+    if p.try_id_at::<EarningTypeId>(key).is_none() {
         r.push(format!("{name}: Earning must be selected."));
     }
 }
@@ -105,7 +106,7 @@ impl RuleConfig for WeeklyHrsFixedRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DOLLARS_PROP, "10.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_HRS_PROP, "20");
         p.set(MAX_HRS_PROP, "40");
         p.set(ACTUAL_PUNCH_PROP, "true");
@@ -127,7 +128,7 @@ impl RuleConfig for DOWHrsFixedRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DOLLARS_PROP, "10.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_HRS_PROP, "4");
         p.set(MAX_HRS_PROP, "24");
         p.set(ACTUAL_PUNCH_PROP, "true");
@@ -150,7 +151,7 @@ impl RuleConfig for DOWWeeklyHrsRateFactorRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(FACTOR_PROP, "0.5");
-        p.set(DOW_EARNING_PROP, "0");
+        p.set(DOW_EARNING_PROP, "");
         p.set(DOW_PROP, "1");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p
@@ -181,7 +182,7 @@ impl RuleConfig for DailySpreadRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(HOURS, "1.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_HRS_SPREAD, "10");
         p.set(USE_MIN_WAGE, "true");
         p.set(ACTUAL_PUNCH_PROP, "true");
@@ -208,7 +209,7 @@ impl RuleConfig for SalariedMinWageRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(MIN_WAGE_PROP, "6.08");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(HOURLY_EARNINGS, "[]");
         p.set(DOLLARS_EARNINGS, "[]");
         p
@@ -235,7 +236,7 @@ impl RuleConfig for HoursThresholdFixedWeeklyRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DOLLARS_PROP, "10.0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_HRS_PROP, "6.0");
         p.set(ACTUAL_PUNCH_PROP, "true");
         p.set(MAX_OCCURRENCES, "5");
@@ -264,7 +265,7 @@ impl RuleConfig for DailyWeeklyGuaranteedHoursRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(MIN_DAILY_HRS, "8");
         p.set(MAX_DAILY_HRS, "8");
         p.set(MIN_WEEKLY_HRS, "40");
@@ -376,22 +377,22 @@ mod tests {
 
     #[test]
     fn fixed_hours_configs_need_max_above_min() {
-        let p = rule_params! { DOLLARS_PROP => "5", EARNING => "1", MIN_HRS_PROP => "10", MAX_HRS_PROP => "10" };
+        let p = rule_params! { DOLLARS_PROP => "5", EARNING => "00000000-0000-0000-0000-000000000001", MIN_HRS_PROP => "10", MAX_HRS_PROP => "10" };
         assert_eq!(WeeklyHrsFixedRuleConfig.validate(&p).len(), 1);
     }
 
     #[test]
     fn dow_must_be_a_weekday_number() {
-        let p = rule_params! { FACTOR_PROP => "1", DOW_EARNING_PROP => "2", DOW_PROP => "8" };
+        let p = rule_params! { FACTOR_PROP => "1", DOW_EARNING_PROP => "00000000-0000-0000-0000-000000000002", DOW_PROP => "8" };
         assert_eq!(DOWWeeklyHrsRateFactorRuleConfig.validate(&p).len(), 1);
-        let p = rule_params! { FACTOR_PROP => "1", DOW_EARNING_PROP => "2", DOW_PROP => "7" };
+        let p = rule_params! { FACTOR_PROP => "1", DOW_EARNING_PROP => "00000000-0000-0000-0000-000000000002", DOW_PROP => "7" };
         assert!(DOWWeeklyHrsRateFactorRuleConfig.validate(&p).is_empty());
     }
 
     #[test]
     fn guaranteed_hours_ranges_and_ordering() {
         let mut p = DailyWeeklyGuaranteedHoursRuleConfig.default_values();
-        p.set(EARNING, "1");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000001");
         assert!(DailyWeeklyGuaranteedHoursRuleConfig.validate(&p).is_empty());
         p.set(MAX_DAILY_HRS, "1000");
         assert_eq!(DailyWeeklyGuaranteedHoursRuleConfig.validate(&p).len(), 1);
@@ -406,7 +407,7 @@ mod tests {
     #[test]
     fn threshold_needs_positive_occurrences() {
         let mut p = HoursThresholdFixedWeeklyRuleConfig.default_values();
-        p.set(EARNING, "1");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000001");
         assert!(HoursThresholdFixedWeeklyRuleConfig.validate(&p).is_empty());
         p.set(MAX_OCCURRENCES, "0");
         assert_eq!(HoursThresholdFixedWeeklyRuleConfig.validate(&p).len(), 1);

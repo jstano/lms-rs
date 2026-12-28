@@ -18,6 +18,7 @@
 //! No Groovy spec exists for this rule; the behaviour tests below are written
 //! from the Java.
 
+use ids::{EarningTypeId, JobId};
 use crate::common::numbers::{round_currency, round_to};
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::employee_shift::EmployeeShift;
@@ -45,7 +46,7 @@ impl<M: MinWagePort> CommissionBasedOTRateRule<M> {
         Self { min_wage }
     }
 
-    fn total_hours(&self, date: LocalDate, job_id: i32, dataset: &dyn TimeCard) -> f64 {
+    fn total_hours(&self, date: LocalDate, job_id: JobId, dataset: &dyn TimeCard) -> f64 {
         dataset
             .shifts()
             .iter()
@@ -56,9 +57,9 @@ impl<M: MinWagePort> CommissionBasedOTRateRule<M> {
     fn total_earnings(
         &self,
         date: LocalDate,
-        job_id: i32,
+        job_id: JobId,
         dataset: &dyn TimeCard,
-        earning_type_ids: &[i32],
+        earning_type_ids: &[EarningTypeId],
     ) -> f64 {
         dataset
             .earnings()
@@ -76,9 +77,9 @@ impl<M: MinWagePort> CommissionBasedOTRateRule<M> {
     fn commission_rate(
         &self,
         date: LocalDate,
-        job_id: i32,
+        job_id: JobId,
         dataset: &dyn TimeCard,
-        earning_type_ids: &[i32],
+        earning_type_ids: &[EarningTypeId],
         min_comm: f64,
     ) -> f64 {
         let total_hours = self.total_hours(date, job_id, dataset);
@@ -91,10 +92,12 @@ impl<M: MinWagePort> CommissionBasedOTRateRule<M> {
         };
         let commission_rate = commission_rate.max(min_comm);
 
-        let property_id = dataset
-            .employee()
-            .map_or(0, |employee| employee.property_id());
-        let min_wage = self.min_wage.min_wage(property_id, Some(job_id), date);
+        let Some(employee) = dataset.employee() else {
+            return commission_rate;
+        };
+        let min_wage = self
+            .min_wage
+            .min_wage(employee.property_id(), Some(job_id), date);
         commission_rate.max(min_wage)
     }
 }
@@ -158,6 +161,7 @@ impl<M: MinWagePort> OvertimeRateRule for CommissionBasedOTRateRule<M> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -172,18 +176,18 @@ mod tests {
     impl MinWagePort for FixedMinWage {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.0
         }
     }
 
-    fn rule_item(id: i32, params: RuleParams) -> RuleItem {
+    fn rule_item(id: RuleItemId, params: RuleParams) -> RuleItem {
         RuleItem::new(
             id,
-            1,
+            RuleSetId::from_u128(1),
             "Commission based OT rate",
             RuleClass::ComBasedOrr,
             params,
@@ -193,20 +197,20 @@ mod tests {
     #[test]
     fn the_commission_rate_is_earnings_over_hours_times_the_factor() {
         let date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let shift =
-            EmployeeShift::new(1, 100, 1, date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
         let mut commission =
-            EmployeeEarning::new(2, 100, 1, 22, date, 0.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(2), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(22), date, 0.0, 0.0, EarningSource::Rule);
         commission.set_total_dollars(80.0);
         let dataset = TimeCardData::new()
             .with_employee(employee)
             .with_shifts(vec![shift.clone()])
             .with_earnings(vec![commission]);
-        let mut distribution = HoursDistribution::new(1, date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), date, None, 0.0, 0.0);
         let item = rule_item(
-            1,
-            rule_params! { OVERTIME_FACTOR_PROP => "0.5", PREMIUM_TYPES => "[22]" },
+            RuleItemId::from_u128(1),
+            rule_params! { OVERTIME_FACTOR_PROP => "0.5", PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000016\"]" },
         );
         let rule = CommissionBasedOTRateRule::new(FixedMinWage(0.0));
 
@@ -219,23 +223,23 @@ mod tests {
     #[test]
     fn the_minimum_commission_rate_floors_a_low_commission() {
         let date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let shift =
-            EmployeeShift::new(1, 100, 1, date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(8.0);
         let mut commission =
-            EmployeeEarning::new(2, 100, 1, 22, date, 0.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(2), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(22), date, 0.0, 0.0, EarningSource::Rule);
         commission.set_total_dollars(8.0);
         let dataset = TimeCardData::new()
             .with_employee(employee)
             .with_shifts(vec![shift.clone()])
             .with_earnings(vec![commission]);
-        let mut distribution = HoursDistribution::new(1, date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), date, None, 0.0, 0.0);
         let item = rule_item(
-            1,
+            RuleItemId::from_u128(1),
             rule_params! {
                 OVERTIME_FACTOR_PROP => "1.0",
                 MIN_COMM_RATE => "5.0",
-                PREMIUM_TYPES => "[22]"
+                PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000016\"]"
             },
         );
         let rule = CommissionBasedOTRateRule::new(FixedMinWage(0.0));
@@ -249,10 +253,10 @@ mod tests {
     #[test]
     fn a_non_premium_earning_type_is_left_alone() {
         let date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let dataset = TimeCardData::new().with_employee(employee);
-        let mut earning = EmployeeEarning::new(1, 100, 1, 5, date, 4.0, 3.0, EarningSource::Rule);
-        let item = rule_item(1, rule_params! { PREMIUM_TYPES => "[99]" });
+        let mut earning = EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(5), date, 4.0, 3.0, EarningSource::Rule);
+        let item = rule_item(RuleItemId::from_u128(1), rule_params! { PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000063\"]" });
         let rule = CommissionBasedOTRateRule::new(FixedMinWage(0.0));
 
         rule.execute_for_earning(&mut earning, &dataset, &item);

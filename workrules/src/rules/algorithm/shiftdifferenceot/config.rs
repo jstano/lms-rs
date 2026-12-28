@@ -28,7 +28,7 @@ impl RuleConfig for ShiftDifferenceOTRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(OT_FACTOR_PROP, "1.5");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(HOURS_BETWEEN_SHIFTS_PROP, "10.0");
         p.set(CONVERT_HOURS_TO_OT_PROP, "false");
         p.set(CONVERT_FULL_SECOND_SHIFT_PROP, "false");

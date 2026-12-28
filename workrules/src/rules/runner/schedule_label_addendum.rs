@@ -15,6 +15,7 @@
 //! port keeps the **later** one (divergence 120). An employee with no home job in
 //! the period (Java: `NullPointerException`) yields nothing.
 
+use ids::{EmployeeId, JobId};
 use crate::entity::employee::Employee;
 use crate::entity::employee_schedule_label::EmployeeScheduleLabel;
 use crate::entity::rule_set::RuleSet;
@@ -42,7 +43,7 @@ impl<'r> ScheduleLabelAddendumRunner<'r> {
         employee: &Employee,
         period: &DateRange,
         labels: &[EmployeeScheduleLabel],
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) -> Vec<(usize, String)> {
         let Some(job_status) = employee.last_home_employee_job_status_for_period(period) else {
             return Vec::new();
@@ -77,10 +78,10 @@ impl<'r> ScheduleLabelAddendumRunner<'r> {
     pub fn run_rules_for_employees<'a>(
         &self,
         period: &DateRange,
-        employee_labels: &[(i32, Vec<EmployeeScheduleLabel>)],
-        employee_for: impl Fn(i32) -> Option<Employee>,
-        rule_set_for: impl Fn(&Employee, i32, LocalDate) -> Option<&'a RuleSet>,
-    ) -> Vec<(i32, usize, String)> {
+        employee_labels: &[(EmployeeId, Vec<EmployeeScheduleLabel>)],
+        employee_for: impl Fn(EmployeeId) -> Option<Employee>,
+        rule_set_for: impl Fn(&Employee, JobId, LocalDate) -> Option<&'a RuleSet>,
+    ) -> Vec<(EmployeeId, usize, String)> {
         let mut all = Vec::new();
         for (employee_id, labels) in employee_labels {
             let Some(employee) = employee_for(*employee_id) else {
@@ -113,7 +114,7 @@ impl<L: EmployeeScheduleLabelPort> ScheduleLabelAddendumExtraDataRunner<L> {
         employee: &Employee,
         period: &DateRange,
         labels: &mut [EmployeeScheduleLabel],
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         let results = addendum_runner.run_rules(employee, period, labels, rule_set_for);
         for (index, text) in &results {
@@ -129,6 +130,7 @@ impl<L: EmployeeScheduleLabelPort> ScheduleLabelAddendumExtraDataRunner<L> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeJobStatusId, PropertyId, RuleItemId, RuleSetId, ScheduleLabelId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::label_source::LabelSource;
@@ -142,15 +144,15 @@ mod tests {
     fn today() -> LocalDate {
         LocalDate::of(2017, 4, 1)
     }
-    fn employee(id: i32) -> Employee {
+    fn employee(id: EmployeeId) -> Employee {
         Employee::new(
             id,
-            1,
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
+                EmployeeJobStatusId::from_u128(1),
                 id,
-                10,
+                JobId::from_u128(10),
                 today().minus_years(1),
                 today().plus_years(1),
                 EmployeePayType::Hourly,
@@ -159,8 +161,8 @@ mod tests {
             )],
         )
     }
-    fn label(id: i32, text: &str) -> EmployeeScheduleLabel {
-        EmployeeScheduleLabel::new(1, today(), text, LabelSource::Rule).with_id(id)
+    fn label(id: ScheduleLabelId, text: &str) -> EmployeeScheduleLabel {
+        EmployeeScheduleLabel::new(EmployeeId::from_u128(1), today(), text, LabelSource::Rule).with_id(id)
     }
 
     /// Answers a fixed list of `(index, text)` and records the dates asked.
@@ -187,14 +189,14 @@ mod tests {
     }
     fn set() -> RuleSet {
         RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "s",
             RuleType::ScheduleLabelAddendum,
             0,
             vec![RuleItem::new(
-                1,
-                1,
+                RuleItemId::from_u128(1),
+                RuleSetId::from_u128(1),
                 "a",
                 RuleClass::BtwnDtsLblCntSchAddnm,
                 Default::default(),
@@ -209,7 +211,7 @@ mod tests {
         let registry = Registry(Fixed(vec![(0, "1".into())]));
         let period = DateRange::new(today(), today().plus_days(6));
         let out = ScheduleLabelAddendumRunner::new(&registry).run_rules(
-            &employee(1),
+            &employee(EmployeeId::from_u128(1)),
             &period,
             &[],
             |_, _| None,
@@ -224,9 +226,9 @@ mod tests {
         let rule_set = set();
         let asked = RefCell::new(Vec::new());
         let out = ScheduleLabelAddendumRunner::new(&registry).run_rules(
-            &employee(103),
+            &employee(EmployeeId::from_u128(103)),
             &period,
-            &[label(1, "x")],
+            &[label(ScheduleLabelId::from_u128(1), "x")],
             |job, date| {
                 asked.borrow_mut().push((job, date));
                 Some(&rule_set)
@@ -234,7 +236,7 @@ mod tests {
         );
         assert!(!out.is_empty());
         // The rule set is resolved for the home job, as of the period's end.
-        assert_eq!(*asked.borrow(), vec![(10, period.end_date())]);
+        assert_eq!(*asked.borrow(), vec![(JobId::from_u128(10), period.end_date())]);
     }
 
     // ---- java_parity_tests: ScheduleLabelAddendumExtraDataRunnerTest.groovy ----
@@ -244,12 +246,12 @@ mod tests {
         let registry = Registry(Fixed(vec![(0, "1".into()), (2, "33".into())]));
         let addendum = ScheduleLabelAddendumRunner::new(&registry);
         let rule_set = set();
-        let mut labels = vec![label(1, "One"), label(2, "Two"), label(3, "Three")];
+        let mut labels = vec![label(ScheduleLabelId::from_u128(1), "One"), label(ScheduleLabelId::from_u128(2), "Two"), label(ScheduleLabelId::from_u128(3), "Three")];
         let saved = SavedLabels::default();
         let period = DateRange::new(today(), today());
         ScheduleLabelAddendumExtraDataRunner::new(saved.clone()).run_rules(
             &addendum,
-            &employee(1),
+            &employee(EmployeeId::from_u128(1)),
             &period,
             &mut labels,
             |_, _| Some(&rule_set),
@@ -257,8 +259,8 @@ mod tests {
         assert_eq!(labels[0].extra_data(), Some("1"));
         assert_eq!(labels[1].extra_data(), None);
         assert_eq!(labels[2].extra_data(), Some("33"));
-        let ids: Vec<i32> = saved.saved.borrow().iter().map(|l| l.id()).collect();
-        assert_eq!(ids, vec![1, 3]);
+        let ids: Vec<ScheduleLabelId> = saved.saved.borrow().iter().map(|l| l.id()).collect();
+        assert_eq!(ids, vec![ScheduleLabelId::from_u128(1), ScheduleLabelId::from_u128(3)]);
     }
 
     // ---- behaviour tests from the Java ----
@@ -267,13 +269,13 @@ mod tests {
     fn the_rule_set_date_is_the_job_end_when_it_ends_before_the_period() {
         let registry = Registry(Fixed(Vec::new()));
         let ended = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                10,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(10),
                 today().minus_years(1),
                 today().plus_days(2),
                 EmployeePayType::Hourly,
@@ -295,22 +297,22 @@ mod tests {
     fn a_label_returned_by_two_rules_keeps_the_later_text() {
         let registry = Registry(Fixed(vec![(0, "first".into())]));
         let two_items = RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "s",
             RuleType::ScheduleLabelAddendum,
             0,
             vec![
                 RuleItem::new(
-                    1,
-                    1,
+                    RuleItemId::from_u128(1),
+                    RuleSetId::from_u128(1),
                     "a",
                     RuleClass::BtwnDtsLblCntSchAddnm,
                     Default::default(),
                 ),
                 RuleItem::new(
-                    2,
-                    1,
+                    RuleItemId::from_u128(2),
+                    RuleSetId::from_u128(1),
                     "b",
                     RuleClass::BtwnDtsLblCntSchAddnm,
                     Default::default(),
@@ -319,9 +321,9 @@ mod tests {
         );
         let period = DateRange::new(today(), today());
         let out = ScheduleLabelAddendumRunner::new(&registry).run_rules(
-            &employee(1),
+            &employee(EmployeeId::from_u128(1)),
             &period,
-            &[label(1, "x")],
+            &[label(ScheduleLabelId::from_u128(1), "x")],
             |_, _| Some(&two_items),
         );
         assert_eq!(out.len(), 1);
@@ -332,13 +334,13 @@ mod tests {
         let registry = Registry(Fixed(vec![(0, "1".into())]));
         let rule_set = set();
         let period = DateRange::new(today(), today());
-        let input = vec![(1, vec![label(1, "x")]), (2, vec![label(2, "y")])];
+        let input = vec![(EmployeeId::from_u128(1), vec![label(ScheduleLabelId::from_u128(1), "x")]), (EmployeeId::from_u128(2), vec![label(ScheduleLabelId::from_u128(2), "y")])];
         let out = ScheduleLabelAddendumRunner::new(&registry).run_rules_for_employees(
             &period,
             &input,
             |id| Some(employee(id)),
             |_, _, _| Some(&rule_set),
         );
-        assert_eq!(out, vec![(1, 0, "1".to_string()), (2, 0, "1".to_string())]);
+        assert_eq!(out, vec![(EmployeeId::from_u128(1), 0, "1".to_string()), (EmployeeId::from_u128(2), 0, "1".to_string())]);
     }
 }

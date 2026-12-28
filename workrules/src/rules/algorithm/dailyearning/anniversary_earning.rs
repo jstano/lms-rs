@@ -31,6 +31,7 @@
 //! The earnings are **not** saved through a DAO — this rule only appends to the
 //! card, so it takes no `EmployeeEarningPort`.
 
+use ids::{EmployeeEarningId, JobId};
 use crate::common::enums::anniversary_date_types::{AnniversaryDateTypes, parse_anniversary_types};
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::numbers::round_currency;
@@ -93,12 +94,12 @@ fn create_earning(
     factor: f64,
     hours: f64,
     home_rate: f64,
-    home_job_id: i32,
+    home_job_id: JobId,
     rule_item: &RuleItem,
     kind: AnniversaryDateTypes,
 ) -> EmployeeEarning {
     let mut earning = EmployeeEarning::new(
-        0,
+        EmployeeEarningId::new(),
         employee.id(),
         home_job_id,
         earning_type.id(),
@@ -147,7 +148,7 @@ impl<T: EarningTypePort> DailyEarningRule for AnniversaryEarningRule<T> {
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let factor = params.double_at(EARNING_FACTOR);
@@ -175,6 +176,7 @@ impl<T: EarningTypePort> DailyEarningRule for AnniversaryEarningRule<T> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -202,12 +204,12 @@ mod tests {
     ) -> Employee {
         let d = earning_date();
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 job_start,
                 d.plus_years(1),
@@ -239,12 +241,12 @@ mod tests {
     }
 
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, NOTE, RuleClass::AnniDdf, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), NOTE, RuleClass::AnniDdf, params)
     }
 
     fn rule(uom: UOM, earn_type: EarnType) -> AnniversaryEarningRule<FixedEarningType> {
         AnniversaryEarningRule::new(FixedEarningType(EarningType::new(
-            1, 1, "Anniv", earn_type, uom,
+            EarningTypeId::from_u128(1), PropertyId::from_u128(1), "Anniv", earn_type, uom,
         )))
     }
 
@@ -261,7 +263,7 @@ mod tests {
     }
 
     fn birthday_params() -> RuleParams {
-        rule_params! { EARNING => "1", ANNIVERSARY_DATE_TYPE => "[BIRTHDAY]", EARNING_FACTOR => "1.5" }
+        rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", ANNIVERSARY_DATE_TYPE => "[BIRTHDAY]", EARNING_FACTOR => "1.5" }
     }
 
     // ---- java_parity_tests: AnniversaryEarningRuleImplTest.groovy ----
@@ -314,12 +316,12 @@ mod tests {
         let r = &c.earnings()[0];
         assert_eq!(r.earning_date(), earning_date());
         assert_eq!(r.pay_date(), Some(earning_date()));
-        assert_eq!(r.employee_id(), 1);
+        assert_eq!(r.employee_id(), EmployeeId::from_u128(1));
         assert_eq!(r.hours(), 8.0);
         assert_eq!(r.rate(), RATE * 1.5);
-        assert_eq!(r.earning_type_id(), 1);
+        assert_eq!(r.earning_type_id(), EarningTypeId::from_u128(1));
         assert_eq!(r.job_id(), JOB);
-        assert_eq!(r.rule_item_id(), Some(1));
+        assert_eq!(r.rule_item_id(), Some(RuleItemId::from_u128(1)));
         assert_eq!(r.source(), EarningSource::Rule);
         assert_eq!(
             r.note(),
@@ -353,7 +355,7 @@ mod tests {
         let d = earning_date();
         let e = active((Some(d), Some(d), Some(d)));
         let params = rule_params! {
-            EARNING => "1",
+            EARNING => "00000000-0000-0000-0000-000000000001",
             ANNIVERSARY_DATE_TYPE => "[BIRTHDAY,SENIORITY_DATE,HIRE_DATE]"
         };
         let c = run_on(e, d, UOM::Hours, EarnType::Regular, params);
@@ -405,7 +407,7 @@ mod tests {
     #[test]
     fn a_type_listed_twice_earns_once() {
         let params =
-            rule_params! { EARNING => "1", ANNIVERSARY_DATE_TYPE => "[BIRTHDAY,BIRTHDAY]" };
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", ANNIVERSARY_DATE_TYPE => "[BIRTHDAY,BIRTHDAY]" };
         let c = run_on(
             active(birthday(Some(earning_date()))),
             earning_date(),
@@ -436,7 +438,7 @@ mod tests {
             earning_date(),
             UOM::Hours,
             EarnType::Regular,
-            rule_params! { EARNING => "1", ANNIVERSARY_DATE_TYPE => "[BIRTHDAY]" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000001", ANNIVERSARY_DATE_TYPE => "[BIRTHDAY]" },
         );
         assert_eq!(c.earnings()[0].rate(), RATE);
     }

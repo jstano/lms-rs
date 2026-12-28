@@ -64,7 +64,9 @@ impl<E: EmployeeEarningPort, S: PeriodSalaryPort> WeeklyEarningRule for Salaried
         let params = rule_item
             .params()
             .fixed(&SalariedMinWageRuleConfig.default_values());
-        let earning_type_id = params.int_at(EARNING);
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let min_wage = params.double_at(MIN_WAGE_PROP);
         let hourly_ids = ids_for_key(HOURLY_EARNINGS, &params);
         let dollars_ids = ids_for_key(DOLLARS_EARNINGS, &params);
@@ -137,6 +139,7 @@ impl<E: EmployeeEarningPort, S: PeriodSalaryPort> WeeklyEarningRule for Salaried
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -152,11 +155,11 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 3;
+    const JOB: JobId = JobId::from_u128(3);
 
     struct Salary(f64);
     impl PeriodSalaryPort for Salary {
-        fn period_salary(&self, _e: i32, _end: LocalDate) -> f64 {
+        fn period_salary(&self, _e: EmployeeId, _end: LocalDate) -> f64 {
             self.0
         }
     }
@@ -171,12 +174,12 @@ mod tests {
 
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 d(1),
                 LocalDate::of(2015, 1, 1),
@@ -190,7 +193,7 @@ mod tests {
     fn card(hours_per_day: f64, days: i32) -> TimeCardData {
         let shifts = (0..days)
             .map(|n| {
-                EmployeeShift::new(n + 1, 1, JOB, d(5 + n), ShiftType::Actual, Vec::new())
+                EmployeeShift::new(EmployeeShiftId::from_u128((n + 1) as u128), EmployeeId::from_u128(1), JOB, d(5 + n), ShiftType::Actual, Vec::new())
                     .with_net_hours(hours_per_day)
             })
             .collect();
@@ -202,8 +205,8 @@ mod tests {
 
     fn params() -> RuleParams {
         rule_params! {
-            MIN_WAGE_PROP => "7.25", EARNING => "9",
-            HOURLY_EARNINGS => "[40]", DOLLARS_EARNINGS => "[41]"
+            MIN_WAGE_PROP => "7.25", EARNING => "00000000-0000-0000-0000-000000000009",
+            HOURLY_EARNINGS => "[\"00000000-0000-0000-0000-000000000028\"]", DOLLARS_EARNINGS => "[\"00000000-0000-0000-0000-000000000029\"]"
         }
     }
 
@@ -212,7 +215,7 @@ mod tests {
         SalariedMinWageRule::new(saved.clone(), Salary(salary)).execute(
             c,
             &period(),
-            &RuleItem::new(2, 1, "SMW", RuleClass::SalaryMinWageWdf, params()),
+            &RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "SMW", RuleClass::SalaryMinWageWdf, params()),
             "Rule: x - SMW",
         );
         saved
@@ -229,7 +232,7 @@ mod tests {
         assert_eq!((e.hours(), e.rate()), (0.0, 0.0));
         assert_eq!(e.earning_date(), d(11));
         assert_eq!(e.pay_date(), Some(d(11)));
-        assert_eq!(e.earning_type_id(), 9);
+        assert_eq!(e.earning_type_id(), EarningTypeId::from_u128(9));
         assert_eq!(e.job_id(), JOB);
         assert_eq!(e.note(), "Rule: x - SMW");
         assert_eq!(saved.0.borrow().len(), 1);
@@ -254,10 +257,10 @@ mod tests {
     #[test]
     fn dollar_earnings_in_the_configured_types_count_toward_the_salary() {
         let mut c = card(10.0, 5).with_earnings(vec![EmployeeEarning::new(
-            0,
-            1,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
             JOB,
-            41,
+            EarningTypeId::from_u128(41),
             d(7),
             0.0,
             0.0,
@@ -276,10 +279,10 @@ mod tests {
     fn hourly_earnings_in_the_configured_types_add_hours() {
         // 50h of shifts + 10 earning hours = 60h -> 435 owed against 300.
         let mut c = card(10.0, 5).with_earnings(vec![EmployeeEarning::new(
-            0,
-            1,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
             JOB,
-            40,
+            EarningTypeId::from_u128(40),
             d(7),
             10.0,
             0.0,
@@ -296,7 +299,7 @@ mod tests {
         SalariedMinWageRule::new(saved.clone(), Salary(300.0)).execute(
             &mut mid_week,
             &DateRange::new(d(5), d(10)),
-            &RuleItem::new(2, 1, "SMW", RuleClass::SalaryMinWageWdf, params()),
+            &RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "SMW", RuleClass::SalaryMinWageWdf, params()),
             "d",
         );
         assert!(saved.0.borrow().is_empty(), "the 11th is outside this week");

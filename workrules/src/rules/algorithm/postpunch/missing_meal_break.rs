@@ -165,6 +165,7 @@ impl PostPunchRule for MissingMealBreakRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, LaborStructureId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -176,7 +177,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 1;
+    const JOB: LaborStructureId = LaborStructureId::from_u128(1);
 
     fn punch_in_time() -> LocalDateTime {
         LocalDate::of(2015, 2, 14).at_start_of_day()
@@ -194,7 +195,7 @@ mod tests {
         p
     }
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(2, 1, "mmb", RuleClass::MissingMealBreakPpr, params)
+        RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "mmb", RuleClass::MissingMealBreakPpr, params)
     }
     /// Groovy's `createEmployeeShift(hours, firstBreakTime, secondBreakTime)`: IN at the
     /// punch-in time; a break from it lasting `first` minutes, then a second starting a
@@ -213,21 +214,21 @@ mod tests {
         let b2_start = t0.plus_minutes(first + 1);
         let b2_end = b2_start.plus_minutes(second);
         EmployeeShift::new(
-            1,
-            1,
-            JOB,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JOB.as_job_id(),
             t0.to_local_date(),
             // The Groovy leaves `shiftType` unset (null), which is not ACTUAL: that is what lets
             // `ShiftUtil.getNetHours` compute from these punches, none of which has a rounded
             // time, instead of returning zero for the missing-in/out errors it would derive.
             ShiftType::Schedule,
             vec![
-                punch(1, PunchType::In, None, t0, None),
-                punch(2, PunchType::Break, None, t0, Some(t0)),
-                punch(3, PunchType::Back, None, b1_end, Some(b1_end)),
-                punch(4, PunchType::Break, None, b2_start, Some(b2_start)),
-                punch(5, PunchType::Back, None, b2_end, Some(b2_end)),
-                punch(6, PunchType::Out, Some(t0.plus_hours(hours)), t0, None),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, None, t0, None),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, None, t0, Some(t0)),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, None, b1_end, Some(b1_end)),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Break, None, b2_start, Some(b2_start)),
+                punch(EmployeeShiftPunchId::from_u128(5), PunchType::Back, None, b2_end, Some(b2_end)),
+                punch(EmployeeShiftPunchId::from_u128(6), PunchType::Out, Some(t0.plus_hours(hours)), t0, None),
             ],
         )
         .with_adj_hours(hours as f64)
@@ -310,7 +311,7 @@ mod tests {
                 PostPunchResponse::DidNotTakeBreak.code(),
                 "{scenario}"
             );
-            assert_eq!(r.rule_item_id(), 2, "{scenario}");
+            assert_eq!(r.rule_item_id(), RuleItemId::from_u128(2), "{scenario}");
             assert_eq!(r.punch_log(), &punch, "{scenario}");
             assert_eq!(r.message(), params.get(expected_key).unwrap(), "{scenario}");
         }
@@ -323,7 +324,7 @@ mod tests {
         assert_eq!(results.len(), 2);
         for r in &results {
             assert_eq!(r.responses().len(), 2);
-            assert_eq!(r.rule_item_id(), 2);
+            assert_eq!(r.rule_item_id(), RuleItemId::from_u128(2));
             assert_eq!(r.punch_log(), &punch);
             assert_eq!(r.message(), "some message");
         }
@@ -332,7 +333,7 @@ mod tests {
     #[test]
     fn handle_response_returns_nothing() {
         let card = TimeCardData::new();
-        let request = RequestForPostPunchResponse::new(log(UFTCPunchType::Out, 11), 2, vec![], "");
+        let request = RequestForPostPunchResponse::new(log(UFTCPunchType::Out, 11), RuleItemId::from_u128(2), vec![], "");
         assert_eq!(
             MissingMealBreakRule.handle_response(&card, &request, &item(msgs()), "RS"),
             Ok(None)

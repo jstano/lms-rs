@@ -12,6 +12,7 @@
 //!
 //! No Groovy spec; behaviour tests are written from the Java.
 
+use ids::JobId;
 use crate::common::enums::uom::UOM;
 use crate::common::numbers::round_currency;
 use crate::entity::employee_earning::EmployeeEarning;
@@ -45,16 +46,16 @@ impl<A: LaborStructurePort, E: EarningTypePort, M: MinWagePort> HomeDeptRateRule
     fn rate(
         &self,
         effective_date: LocalDate,
-        job_id: i32,
+        job_id: JobId,
         employee: &crate::entity::employee::Employee,
     ) -> f64 {
-        let Some(job) = self.labor_structures.find_by_id(job_id) else {
+        let Some(job) = self.labor_structures.find_by_id(job_id.into()) else {
             return 0.0;
         };
         let home_status = employee.home_employee_job_status(effective_date);
         let home_shares_department = home_status.is_some_and(|status| {
             self.labor_structures
-                .find_by_id(status.job_id())
+                .find_by_id(status.job_id().into())
                 .is_some_and(|home_job| {
                     home_job.parent_labor_structure_id() == job.parent_labor_structure_id()
                 })
@@ -113,6 +114,7 @@ impl<A: LaborStructurePort, E: EarningTypePort, M: MinWagePort> EarningRateRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, LaborStructureId, PropertyId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -126,16 +128,16 @@ mod tests {
     use crate::rule_params;
     use std::collections::HashMap;
 
-    struct LaborStructures(HashMap<i32, LaborStructure>);
+    struct LaborStructures(HashMap<LaborStructureId, LaborStructure>);
     impl LaborStructurePort for LaborStructures {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             self.0.get(&id).cloned()
         }
     }
 
-    struct EarningTypes(HashMap<i32, EarningType>);
+    struct EarningTypes(HashMap<EarningTypeId, EarningType>);
     impl EarningTypePort for EarningTypes {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).cloned()
         }
     }
@@ -144,18 +146,18 @@ mod tests {
     impl MinWagePort for FixedMinWage {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.0
         }
     }
 
-    fn job_status(job_id: i32, hourly_rate: f64, home: bool) -> EmployeeJobStatus {
+    fn job_status(job_id: JobId, hourly_rate: f64, home: bool) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(1999, 10, 10),
             LocalDate::of(3000, 10, 10),
@@ -168,19 +170,19 @@ mod tests {
     #[test]
     fn the_home_job_rate_wins_when_it_shares_the_department() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let parent = LaborStructure::new(2, 1, "Department", "DEPT", None);
-        let job = LaborStructure::new(1, 1, "Front Desk", "FD", Some(2))
+        let parent = LaborStructure::new(LaborStructureId::from_u128(2), PropertyId::from_u128(1), "Department", "DEPT", None);
+        let job = LaborStructure::new(LaborStructureId::from_u128(1), PropertyId::from_u128(1), "Front Desk", "FD", Some(LaborStructureId::from_u128(2)))
             .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-        let labor_structures = LaborStructures(HashMap::from([(1, job), (2, parent)]));
+        let labor_structures = LaborStructures(HashMap::from([(LaborStructureId::from_u128(1), job), (LaborStructureId::from_u128(2), parent)]));
         let earning_types = EarningTypes(HashMap::from([(
-            7,
-            EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours),
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
         )]));
 
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(1, 7.5, true)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 7.5, true)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
         let mut rule = HomeDeptRateRule::new(labor_structures, earning_types, FixedMinWage(0.0));
 
         rule.execute(
@@ -197,19 +199,19 @@ mod tests {
         let earning_date = LocalDate::of(2016, 6, 1);
         let labor_structures = LaborStructures(HashMap::new());
         let earning_types = EarningTypes(HashMap::from([(
-            7,
-            EarningType::new(7, 1, "Piece", EarnType::Regular, UOM::Units),
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Piece", EarnType::Regular, UOM::Units),
         )]));
 
         let employee = Employee::new(
-            100,
-            1,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(1),
             "Alex Kim",
-            vec![job_status(1, 7.5, true).with_salaried_fields(0.0, 3.25, None, None)],
+            vec![job_status(JobId::from_u128(1), 7.5, true).with_salaried_fields(0.0, 3.25, None, None)],
         );
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
         let mut rule = HomeDeptRateRule::new(labor_structures, earning_types, FixedMinWage(0.0));
 
         rule.execute(

@@ -18,6 +18,7 @@
 //!
 //! Ported cases: `HomeDeptRegRateRuleImplTest.groovy` (two cases).
 
+use ids::JobId;
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::hours_distribution::HoursDistribution;
@@ -44,21 +45,21 @@ impl<A: LaborStructurePort> HomeDeptRegRateRule<A> {
     fn rate(
         &self,
         effective_date: LocalDate,
-        job_id: i32,
+        job_id: JobId,
         dataset: &dyn TimeCard,
         pay_greater: bool,
     ) -> f64 {
         let Some(employee) = dataset.employee() else {
             return 0.0;
         };
-        let Some(job) = self.labor_structures.find_by_id(job_id) else {
+        let Some(job) = self.labor_structures.find_by_id(job_id.into()) else {
             return 0.0;
         };
 
         let home_status = employee.home_employee_job_status(effective_date);
         let home_shares_department = home_status.is_some_and(|status| {
             self.labor_structures
-                .find_by_id(status.job_id())
+                .find_by_id(status.job_id().into())
                 .is_some_and(|home_job| {
                     home_job.parent_labor_structure_id() == job.parent_labor_structure_id()
                 })
@@ -120,6 +121,7 @@ impl<A: LaborStructurePort> RegularRateRule for HomeDeptRegRateRule<A> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
@@ -133,22 +135,22 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use std::collections::HashMap;
 
-    struct LaborStructures(HashMap<i32, LaborStructure>);
+    struct LaborStructures(HashMap<LaborStructureId, LaborStructure>);
 
     impl LaborStructurePort for LaborStructures {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             self.0.get(&id).cloned()
         }
     }
 
-    fn rule_item(id: i32, params: RuleParams) -> RuleItem {
-        RuleItem::new(id, 1, "Home dept rate", RuleClass::HomeDeptRrr, params)
+    fn rule_item(id: RuleItemId, params: RuleParams) -> RuleItem {
+        RuleItem::new(id, RuleSetId::from_u128(1), "Home dept rate", RuleClass::HomeDeptRrr, params)
     }
 
-    fn job_status(job_id: i32, hourly_rate: f64, home: bool) -> EmployeeJobStatus {
+    fn job_status(job_id: JobId, hourly_rate: f64, home: bool) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(1999, 10, 10),
             LocalDate::of(3000, 10, 10),
@@ -161,27 +163,27 @@ mod tests {
     #[test]
     fn the_home_job_rate_wins_when_it_shares_the_department() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let parent = LaborStructure::new(2, 1, "Department", "DEPT", None);
-        let job = LaborStructure::new(1, 1, "Front Desk", "FD", Some(2))
+        let parent = LaborStructure::new(LaborStructureId::from_u128(2), PropertyId::from_u128(1), "Department", "DEPT", None);
+        let job = LaborStructure::new(LaborStructureId::from_u128(1), PropertyId::from_u128(1), "Front Desk", "FD", Some(LaborStructureId::from_u128(2)))
             .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-        let labor_structures = LaborStructures(HashMap::from([(1, job), (2, parent)]));
+        let labor_structures = LaborStructures(HashMap::from([(LaborStructureId::from_u128(1), job), (LaborStructureId::from_u128(2), parent)]));
 
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(1, 7.5, true)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 7.5, true)]);
         let dataset = TimeCardData::new().with_employee(employee);
-        let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_net_hours(8.0);
-        let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
         let rule = HomeDeptRegRateRule::new(labor_structures);
 
         rule.execute_for_shift(
             &shift,
             &mut distribution,
             &dataset,
-            &rule_item(1, RuleParams::new()),
+            &rule_item(RuleItemId::from_u128(1), RuleParams::new()),
         );
 
         assert_eq!(distribution.base_rate(), 7.5);
-        assert_eq!(distribution.rate_rule_item_id(), Some(1));
+        assert_eq!(distribution.rate_rule_item_id(), Some(RuleItemId::from_u128(1)));
     }
 
     mod java_parity_tests {
@@ -192,27 +194,27 @@ mod tests {
         #[test]
         fn rates_should_be_set_to_home_job_rate() {
             let shift_date = LocalDate::of(2016, 6, 1);
-            let parent = LaborStructure::new(2, 1, "Department", "DEPT", None);
-            let job = LaborStructure::new(1, 1, "Front Desk", "FD", Some(2))
+            let parent = LaborStructure::new(LaborStructureId::from_u128(2), PropertyId::from_u128(1), "Department", "DEPT", None);
+            let job = LaborStructure::new(LaborStructureId::from_u128(1), PropertyId::from_u128(1), "Front Desk", "FD", Some(LaborStructureId::from_u128(2)))
                 .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-            let labor_structures = LaborStructures(HashMap::from([(1, job), (2, parent)]));
+            let labor_structures = LaborStructures(HashMap::from([(LaborStructureId::from_u128(1), job), (LaborStructureId::from_u128(2), parent)]));
 
-            let employee = Employee::new(100, 1, "", vec![job_status(1, 7.5, true)]);
+            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(1), 7.5, true)]);
             let dataset = TimeCardData::new().with_employee(employee);
-            let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
+            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                 .with_net_hours(8.0);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
             let rule = HomeDeptRegRateRule::new(labor_structures);
 
             rule.execute_for_shift(
                 &shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, RuleParams::new()),
+                &rule_item(RuleItemId::from_u128(1), RuleParams::new()),
             );
 
             assert_eq!(distribution.base_rate(), 7.5);
-            assert_eq!(distribution.rate_rule_item_id(), Some(1));
+            assert_eq!(distribution.rate_rule_item_id(), Some(RuleItemId::from_u128(1)));
         }
 
         /// `HomeDeptRegRateRuleImplTest`: "rates should default to the
@@ -222,18 +224,18 @@ mod tests {
             let shift_date = LocalDate::of(2016, 6, 1);
 
             for (pay_greater_rate, expected_rate) in [("true", 7.5), ("false", 6.5)] {
-                let job = LaborStructure::new(1, 1, "Front Desk", "FD", None)
+                let job = LaborStructure::new(LaborStructureId::from_u128(1), PropertyId::from_u128(1), "Front Desk", "FD", None)
                     .with_pay_rates(vec![LaborStructurePayRate::new(LocalDate::of(1999, 1, 1), 6.5)]);
-                let labor_structures = LaborStructures(HashMap::from([(1, job)]));
+                let labor_structures = LaborStructures(HashMap::from([(LaborStructureId::from_u128(1), job)]));
 
-                let employee = Employee::new(100, 1, "", vec![job_status(1, 7.5, false)]);
+                let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "", vec![job_status(JobId::from_u128(1), 7.5, false)]);
                 let dataset = TimeCardData::new().with_employee(employee);
                 let shift =
-                    EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
+                    EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                         .with_net_hours(8.0);
-                let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
                 let rule = HomeDeptRegRateRule::new(labor_structures);
-                let item = rule_item(1, rule_params! { PAY_GREATER_RATE => pay_greater_rate });
+                let item = rule_item(RuleItemId::from_u128(1), rule_params! { PAY_GREATER_RATE => pay_greater_rate });
 
                 rule.execute_for_shift(&shift, &mut distribution, &dataset, &item);
 

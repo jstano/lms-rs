@@ -49,6 +49,7 @@
 //! property's holidays for the life of the rule instance, so a run asks the
 //! calendar port once per property, not once per day.
 
+use ids::{EmployeeEarningId, PropertyId};
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::enums::uom::UOM;
 use crate::common::json_ids::ids_for_key;
@@ -91,7 +92,7 @@ pub struct HolidayDifferentialRule<
     holidays: H,
     labor_structures: A,
     /// `holidayMap`: holidays by property id, filled on first use.
-    holiday_cache: RefCell<HashMap<i32, Vec<Holiday>>>,
+    holiday_cache: RefCell<HashMap<PropertyId, Vec<Holiday>>>,
 }
 
 impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort, A: LaborStructurePort>
@@ -112,7 +113,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
     /// The home job's property's holiday on `date`, if any (`getHoliday`).
     fn holiday_on(&self, employee: &Employee, date: LocalDate) -> Option<Holiday> {
         let home = employee.home_employee_job_status(date)?;
-        let property_id = self.labor_structures.find_by_id(home.job_id())?.property_id();
+        let property_id = self.labor_structures.find_by_id(home.job_id().into())?.property_id();
         let mut cache = self.holiday_cache.borrow_mut();
         let holidays = cache
             .entry(property_id)
@@ -192,9 +193,8 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
         if hours <= 0.0 {
             return;
         }
-        let Some(earning_type) = self
-            .earning_types
-            .find_by_id(params.int_at(HOLIDAY_EARNING_PROP))
+        let Some(earning_type) = params.id_at(HOLIDAY_EARNING_PROP).and_then(|id| self
+            .earning_types.find_by_id(id))
         else {
             return;
         };
@@ -214,7 +214,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
         let job_id = shift.map_or(home.job_id(), |s| s.job_id());
 
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             job_id,
             earning_type.id(),
@@ -356,6 +356,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, HolidayId, HolidayTypeId, JobId, LaborStructureId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -380,32 +381,32 @@ mod tests {
     const NOTE: &str = "Rule: ruleSet - Holiday Differential";
     // Jobs: A is the employee's home job at property 1 (which has a holiday
     // today); the others are jobs at properties without a matching holiday.
-    const JOB_A: i32 = 10;
-    const JOB_NO_HOLIDAYS: i32 = 11;
-    const JOB_WRONG_DATE: i32 = 12;
-    const JOB_INACTIVE: i32 = 13;
-    const OTHER_JOB: i32 = 14;
+    const JOB_A: JobId = JobId::from_u128(10);
+    const JOB_NO_HOLIDAYS: LaborStructureId = LaborStructureId::from_u128(11);
+    const JOB_WRONG_DATE: LaborStructureId = LaborStructureId::from_u128(12);
+    const JOB_INACTIVE: JobId = JobId::from_u128(13);
+    const OTHER_JOB: JobId = JobId::from_u128(14);
 
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             let property = match id {
                 JOB_NO_HOLIDAYS => 2,
                 JOB_WRONG_DATE => 3,
                 _ => 1,
             };
-            Some(LaborStructure::new(id, property, "job", "J", None))
+            Some(LaborStructure::new(id, PropertyId::from_u128((property) as u128), "job", "J", None))
         }
     }
 
     /// Counts how often a property's calendar is read.
     struct Calendar(Rc<Cell<u32>>);
     impl HolidayPort for Calendar {
-        fn find_all_for_property(&self, property_id: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, property_id: PropertyId) -> Vec<Holiday> {
             self.0.set(self.0.get() + 1);
             match property_id {
-                1 => vec![Holiday::new(1, 1, today(), "Today", 2)],
-                3 => vec![Holiday::new(2, 3, today().plus_days(1), "Tomorrow", 3)],
+                id if id == PropertyId::from_u128(1) => vec![Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), today(), "Today", HolidayTypeId::from_u128(2))],
+                id if id == PropertyId::from_u128(3) => vec![Holiday::new(HolidayId::from_u128(2), PropertyId::from_u128(3), today().plus_days(1), "Tomorrow", HolidayTypeId::from_u128(3))],
                 _ => Vec::new(),
             }
         }
@@ -415,8 +416,8 @@ mod tests {
         date.at_time(LocalTime::of(hour, 0, 0))
     }
 
-    fn shift(id: i32, date: LocalDate, job: i32, start_hour: i32, net_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, 1, job, date, ShiftType::Actual, Vec::new())
+    fn shift(id: EmployeeShiftId, date: LocalDate, job: JobId, start_hour: i32, net_hours: f64) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), job, date, ShiftType::Actual, Vec::new())
             .with_times(Some(at(date, start_hour)), None)
             .with_net_hours(net_hours)
     }
@@ -427,12 +428,12 @@ mod tests {
         job_end: LocalDate,
     ) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB_A,
                 job_start,
                 job_end,
@@ -446,14 +447,14 @@ mod tests {
 
     fn params(max: &str) -> RuleParams {
         rule_params! {
-            HOLIDAY_EARNING_PROP => "3", PRIMARY_FACTOR => "0.5", SECONDARY_FACTOR => "1.0",
+            HOLIDAY_EARNING_PROP => "00000000-0000-0000-0000-000000000003", PRIMARY_FACTOR => "0.5", SECONDARY_FACTOR => "1.0",
             SECONDARY_FACTOR_THRESHOLD => "8.0", MIN_HRS_PAID => "6.0",
-            HOLIDAY_TYPES_PROP => "[2,4]", ACTUAL_PUNCH_PROP => "false", MAX_HRS_PAID => max
+            HOLIDAY_TYPES_PROP => "[\"00000000-0000-0000-0000-000000000002\",\"00000000-0000-0000-0000-000000000004\"]", ACTUAL_PUNCH_PROP => "false", MAX_HRS_PAID => max
         }
     }
 
     fn item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, NOTE, RuleClass::HolidayDifDdf, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), NOTE, RuleClass::HolidayDifDdf, params)
     }
 
     fn rule(
@@ -486,18 +487,18 @@ mod tests {
 
     fn assert_earning(
         e: &EmployeeEarning,
-        shift: Option<i32>,
+        shift: Option<EmployeeShiftId>,
         hours: f64,
         factor: f64,
         date: LocalDate,
     ) {
         assert_eq!(e.earning_date(), date);
         assert_eq!(e.pay_date(), Some(date));
-        assert_eq!(e.employee_id(), 1);
+        assert_eq!(e.employee_id(), EmployeeId::from_u128(1));
         assert_eq!(e.job_id(), JOB_A);
         assert_eq!(e.source(), EarningSource::Rule);
         assert_eq!(e.note(), NOTE);
-        assert_eq!(e.rule_item_id(), Some(1));
+        assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(1)));
         assert_eq!(e.shift_id(), shift);
         assert_eq!(e.dollars(), 0.0);
         assert_eq!(e.hours(), hours);
@@ -507,30 +508,30 @@ mod tests {
     // The Groovy's static shift fixtures. Ids 1/2 as in the spec.
     fn shifts1() -> Vec<EmployeeShift> {
         vec![
-            shift(1, today(), JOB_A, 8, 3.0),
-            shift(2, today(), JOB_A, 20, 5.0),
+            shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 8, 3.0),
+            shift(EmployeeShiftId::from_u128(2), today(), JOB_A, 20, 5.0),
         ]
     }
     fn shifts2() -> Vec<EmployeeShift> {
         vec![
-            shift(2, today(), JOB_A, 20, 5.0),
-            shift(1, today(), JOB_A, 8, 3.0),
+            shift(EmployeeShiftId::from_u128(2), today(), JOB_A, 20, 5.0),
+            shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 8, 3.0),
         ]
     }
     fn shifts3() -> Vec<EmployeeShift> {
         vec![
-            shift(1, today(), JOB_A, 8, 8.0),
-            shift(2, today(), JOB_A, 20, 4.0),
+            shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 8, 8.0),
+            shift(EmployeeShiftId::from_u128(2), today(), JOB_A, 20, 4.0),
         ]
     }
     fn shifts4() -> Vec<EmployeeShift> {
-        vec![shift(1, today(), JOB_A, 8, 10.0)]
+        vec![shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 8, 10.0)]
     }
     fn shifts5() -> Vec<EmployeeShift> {
-        vec![shift(1, today(), JOB_A, 8, 4.0)]
+        vec![shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 8, 4.0)]
     }
     fn shifts6() -> Vec<EmployeeShift> {
-        vec![shift(1, today(), JOB_A, 14, 9.5)]
+        vec![shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 14, 9.5)]
     }
 
     // ---- java_parity_tests: HolidayDifferentialRuleImplTest.groovy ----
@@ -550,35 +551,35 @@ mod tests {
             (
                 "shifts not on date",
                 EmployeeStatusType::Active,
-                vec![shift(1, tomorrow, JOB_A, 8, 3.0)],
+                vec![shift(EmployeeShiftId::from_u128(1), tomorrow, JOB_A, 8, 3.0)],
             ),
             (
                 "shifts have errors",
                 EmployeeStatusType::Active,
                 vec![
-                    shift(1, today(), JOB_A, 8, 3.0).with_errors(err()),
-                    shift(2, today(), JOB_A, 9, 3.0).with_errors(err()),
+                    shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 8, 3.0).with_errors(err()),
+                    shift(EmployeeShiftId::from_u128(2), today(), JOB_A, 9, 3.0).with_errors(err()),
                 ],
             ),
             (
                 "shifts in closed pay period",
                 EmployeeStatusType::Active,
-                vec![shift(1, yesterday, JOB_A, 8, 3.0)],
+                vec![shift(EmployeeShiftId::from_u128(1), yesterday, JOB_A, 8, 3.0)],
             ),
             (
                 "home property not on a holiday",
                 EmployeeStatusType::Active,
-                vec![shift(1, today(), JOB_NO_HOLIDAYS, 8, 3.0)],
+                vec![shift(EmployeeShiftId::from_u128(1), today(), JOB_NO_HOLIDAYS.as_job_id(), 8, 3.0)],
             ),
             (
                 "wrong holiday date",
                 EmployeeStatusType::Active,
-                vec![shift(1, today(), JOB_WRONG_DATE, 8, 3.0)],
+                vec![shift(EmployeeShiftId::from_u128(1), today(), JOB_WRONG_DATE.as_job_id(), 8, 3.0)],
             ),
             (
                 "shifts with inactive jobs",
                 EmployeeStatusType::Active,
-                vec![shift(1, today(), JOB_INACTIVE, 8, 3.0)],
+                vec![shift(EmployeeShiftId::from_u128(1), today(), JOB_INACTIVE, 8, 3.0)],
             ),
         ];
         for (scenario, status, shifts) in cases {
@@ -667,7 +668,7 @@ mod tests {
             let saved = run(&mut card, today(), params(max));
             assert_eq!(saved.len(), expected.len(), "{scenario}");
             for (e, (shift_id, hours, factor)) in saved.iter().zip(&expected) {
-                assert_earning(e, *shift_id, *hours, *factor, today());
+                assert_earning(e, shift_id.map(|n| EmployeeShiftId::from_u128(n as u128)), *hours, *factor, today());
             }
             assert_eq!(
                 card.earnings().len(),
@@ -690,12 +691,12 @@ mod tests {
     }
 
     fn overnight(
-        id: i32,
+        id: EmployeeShiftId,
         start: (LocalDate, i32),
         end: (LocalDate, i32),
         net: f64,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, 1, JOB_A, today(), ShiftType::Actual, Vec::new())
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB_A, today(), ShiftType::Actual, Vec::new())
             .with_times(Some(at(start.0, start.1)), Some(at(end.0, end.1)))
             .with_net_hours(net)
     }
@@ -707,13 +708,13 @@ mod tests {
         let rows = [
             (
                 "capped below the threshold",
-                overnight(1, (today(), 8), (tomorrow, 17), 9.0),
+                overnight(EmployeeShiftId::from_u128(1), (today(), 8), (tomorrow, 17), 9.0),
                 "7",
                 7.0,
             ),
             (
                 "capped at the primary factor",
-                overnight(1, (today(), 23), (tomorrow, 4), 5.0),
+                overnight(EmployeeShiftId::from_u128(1), (today(), 23), (tomorrow, 4), 5.0),
                 "5",
                 5.0,
             ),
@@ -726,7 +727,7 @@ mod tests {
             let mut p = params(max);
             p.set(COUNT_ENTIRE_SHIFT_AS_HOLIDAY, "true");
             let saved = run(&mut card, today(), p);
-            assert_earning(&saved[0], Some(1), hours, 0.5, today());
+            assert_earning(&saved[0], Some(EmployeeShiftId::from_u128(1)), hours, 0.5, today());
             // The spec asserts only the first earning. The second row's 5 paid
             // hours are still under `minHrsPaid` (6), so a make-up earning of
             // one more hour follows, taking the day *past* its cap of 5. The
@@ -757,7 +758,7 @@ mod tests {
             match hours {
                 Some(h) => {
                     assert_eq!(saved.len(), 1, "{scenario}");
-                    assert_earning(&saved[0], Some(1), h, 0.5, today());
+                    assert_earning(&saved[0], Some(EmployeeShiftId::from_u128(1)), h, 0.5, today());
                 }
                 None => assert!(saved.is_empty(), "{scenario}"),
             }
@@ -771,14 +772,14 @@ mod tests {
         let yesterday = today().minus_days(1);
         let mut card = TimeCardData::new()
             .with_employee(wide_employee())
-            .with_shifts(vec![overnight(1, (yesterday, 22), (today(), 6), 8.0)])
+            .with_shifts(vec![overnight(EmployeeShiftId::from_u128(1), (yesterday, 22), (today(), 6), 8.0)])
             .with_calculation_start_date(yesterday);
         let mut p = params("999");
         p.set(COUNT_ENTIRE_SHIFT_AS_HOLIDAY, "true");
         let saved = run(&mut card, today(), p);
         // 8h is all primary (threshold 8) and clears the 6h minimum.
         assert_eq!(saved.len(), 1);
-        assert_earning(&saved[0], Some(1), 8.0, 0.5, today());
+        assert_earning(&saved[0], Some(EmployeeShiftId::from_u128(1)), 8.0, 0.5, today());
     }
 
     #[test]
@@ -786,7 +787,7 @@ mod tests {
         let yesterday = today().minus_days(1);
         let mut card = TimeCardData::new()
             .with_employee(wide_employee())
-            .with_shifts(vec![overnight(1, (yesterday, 22), (today(), 6), 8.0)])
+            .with_shifts(vec![overnight(EmployeeShiftId::from_u128(1), (yesterday, 22), (today(), 6), 8.0)])
             .with_calculation_start_date(yesterday);
         // shift date is `today` in the fixture; move it to yesterday.
         let mut shifts = card.shifts().to_vec();
@@ -799,13 +800,13 @@ mod tests {
     fn the_make_up_earning_attaches_to_a_shift_on_a_non_home_job() {
         // 4h on the home job and 1h on another job: total 5 < 6, so one more
         // hour is paid, priced off the *other* job's shift.
-        let other = EmployeeShift::new(2, 1, OTHER_JOB, today(), ShiftType::Actual, Vec::new())
+        let other = EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), OTHER_JOB, today(), ShiftType::Actual, Vec::new())
             .with_times(Some(at(today(), 14)), None)
             .with_net_hours(1.0);
         let job_status = |id, job, home| {
             EmployeeJobStatus::new(
                 id,
-                1,
+                EmployeeId::from_u128(1),
                 job,
                 today(),
                 today(),
@@ -815,10 +816,10 @@ mod tests {
             )
         };
         let e = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
-            vec![job_status(1, JOB_A, true), job_status(2, OTHER_JOB, false)],
+            vec![job_status(EmployeeJobStatusId::from_u128(1), JOB_A, true), job_status(EmployeeJobStatusId::from_u128(2), OTHER_JOB, false)],
         )
         .with_statuses(vec![EmployeeStatus::new(
             today(),
@@ -827,12 +828,12 @@ mod tests {
         )]);
         let mut card = TimeCardData::new()
             .with_employee(e)
-            .with_shifts(vec![shift(1, today(), JOB_A, 8, 4.0), other])
+            .with_shifts(vec![shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 8, 4.0), other])
             .with_calculation_start_date(today());
         let saved = run(&mut card, today(), params("999"));
         assert_eq!(saved.len(), 3);
         let make_up = &saved[2];
-        assert_eq!(make_up.shift_id(), Some(2));
+        assert_eq!(make_up.shift_id(), Some(EmployeeShiftId::from_u128(2)));
         assert_eq!(make_up.job_id(), OTHER_JOB);
         assert_eq!(make_up.hours(), 1.0);
         assert_eq!(make_up.rate(), RATE * 0.5);
@@ -842,13 +843,13 @@ mod tests {
     fn a_dollars_earning_type_pays_rounded_dollars_and_no_hours() {
         let mut card = TimeCardData::new()
             .with_employee(active_today(EmployeeStatusType::Active))
-            .with_shifts(vec![shift(1, today(), JOB_A, 8, 3.0)])
+            .with_shifts(vec![shift(EmployeeShiftId::from_u128(1), today(), JOB_A, 8, 3.0)])
             .with_calculation_start_date(today());
         let saved = SavedEarnings::default();
         HolidayDifferentialRule::new(
             FixedEarningType(EarningType::new(
-                3,
-                1,
+                EarningTypeId::from_u128(3),
+                PropertyId::from_u128(1),
                 "Holiday $",
                 EarnType::Earning,
                 UOM::Dollars,
@@ -904,16 +905,16 @@ mod tests {
             )
         };
         let s = EmployeeShift::new(
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB_A,
             today(),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, 8, 0),
-                punch(2, PunchType::Break, 12, 0),
-                punch(3, PunchType::Back, 12, 30),
-                punch(4, PunchType::Out, 17, 30),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 12, 0),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 12, 30),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, 17, 30),
             ],
         )
         .with_net_hours(5.0);

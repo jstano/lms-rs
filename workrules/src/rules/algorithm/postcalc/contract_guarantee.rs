@@ -23,6 +23,7 @@
 //!    in hours at the gap rate (or `round(gap × hours, 2)` dollars for a `DOLLARS`
 //!    type). The note is `"Rule: <rule set> - Contract Guarantee Rule rate=<secondary rate>"`.
 
+use ids::{EmployeeEarningId, JobId, LaborStructureId};
 use super::PostCalcRule;
 use super::config::{CONTRACT_GUARANTEE_NAME, ContractGuaranteePostCalcRuleConfig};
 use crate::common::enums::earning_source::EarningSource;
@@ -63,16 +64,16 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, A: LaborStructurePort>
         }
     }
 
-    fn parent_of(&self, job_id: i32) -> Option<i32> {
+    fn parent_of(&self, job_id: JobId) -> Option<LaborStructureId> {
         self.labor_structures
-            .find_by_id(job_id)
+            .find_by_id(job_id.into())
             .and_then(|job| job.parent_labor_structure_id())
     }
 }
 
 /// One group of lent-out hours: the job, the gap and the shift rate that produced it.
 struct Group {
-    job_id: i32,
+    job_id: JobId,
     gap: f64,
     secondary_rate: f64,
     hours: f64,
@@ -134,7 +135,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, A: LaborStructurePort> PostCalc
             };
             let home_rate = home.hourly_rate();
             let secondary_rate = if use_default_rate {
-                match self.labor_structures.find_by_id(shift.job_id()) {
+                match self.labor_structures.find_by_id(shift.job_id().into()) {
                     Some(job) => job.effective_hourly_pay_rate(date, &self.labor_structures),
                     None => continue,
                 }
@@ -168,11 +169,11 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, A: LaborStructurePort> PostCalc
         };
         let end = pay_period.end_date();
         for group in groups {
-            let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+            let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
                 return;
             };
             let mut earning = EmployeeEarning::new(
-                0,
+                EmployeeEarningId::new(),
                 employee_id,
                 group.job_id,
                 earning_type.id(),
@@ -202,6 +203,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, A: LaborStructurePort> PostCalc
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::pay_period_type::PayPeriodType;
@@ -222,22 +224,22 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    const HOME_JOB: i32 = 1;
-    const OTHER_JOB: i32 = 2;
-    const SAME_DEPT_JOB: i32 = 3;
-    const THIRD_JOB: i32 = 4;
+    const HOME_JOB: JobId = JobId::from_u128(1);
+    const OTHER_JOB: JobId = JobId::from_u128(2);
+    const SAME_DEPT_JOB: LaborStructureId = LaborStructureId::from_u128(3);
+    const THIRD_JOB: JobId = JobId::from_u128(4);
 
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             let (parent, rate) = match id {
-                HOME_JOB | SAME_DEPT_JOB => (Some(100), 20.0),
-                OTHER_JOB => (Some(200), 12.0),
-                THIRD_JOB => (Some(300), 8.0),
+                id if id == HOME_JOB.into() || id == SAME_DEPT_JOB => (Some(LaborStructureId::from_u128(100)), 20.0),
+                id if id == OTHER_JOB.into() => (Some(LaborStructureId::from_u128(200)), 12.0),
+                id if id == THIRD_JOB.into() => (Some(LaborStructureId::from_u128(300)), 8.0),
                 _ => return None,
             };
             Some(
-                LaborStructure::new(id, 1, "job", "J", parent).with_pay_rates(vec![
+                LaborStructure::new(id, PropertyId::from_u128(1), "job", "J", parent).with_pay_rates(vec![
                     LaborStructurePayRate::new(LocalDate::of(2000, 1, 1), rate),
                 ]),
             )
@@ -254,7 +256,7 @@ mod tests {
         let status = |id, job, rate, home| {
             EmployeeJobStatus::new(
                 id,
-                1,
+                EmployeeId::from_u128(1),
                 job,
                 day(1).minus_years(1),
                 day(1).plus_years(1),
@@ -264,29 +266,29 @@ mod tests {
             )
         };
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![
-                status(1, HOME_JOB, 20.0, true).with_salaried_fields(0.0, 0.0, Some(10.0), None),
-                status(2, OTHER_JOB, 15.0, false),
-                status(3, THIRD_JOB, 9.0, false),
+                status(EmployeeJobStatusId::from_u128(1), HOME_JOB, 20.0, true).with_salaried_fields(0.0, 0.0, Some(10.0), None),
+                status(EmployeeJobStatusId::from_u128(2), OTHER_JOB, 15.0, false),
+                status(EmployeeJobStatusId::from_u128(3), THIRD_JOB, 9.0, false),
             ],
         )
         .with_dates(Some(day(1).minus_years(2)), None, None)
     }
-    fn shift(id: i32, job: i32, d: i32, hour: i32, hours: f64) -> EmployeeShift {
+    fn shift(id: EmployeeShiftId, job: JobId, d: i32, hour: i32, hours: f64) -> EmployeeShift {
         let start = LocalDateTime::of(2013, 3, d, hour, 0, 0);
-        EmployeeShift::new(id, 1, job, day(d), ShiftType::Actual, Vec::new())
+        EmployeeShift::new(id, EmployeeId::from_u128(1), job, day(d), ShiftType::Actual, Vec::new())
             .with_times(Some(start), Some(start.plus_hours(4)))
             .with_net_hours(hours)
     }
     fn item(extra: RuleParams) -> RuleItem {
-        let mut p = rule_params! { EARNING => "1" };
+        let mut p = rule_params! { EARNING => "00000000-0000-0000-0000-000000000001" };
         for (k, v) in extra.iter() {
             p.set(k, v);
         }
-        RuleItem::new(1, 1, "cg", RuleClass::ContractGuaranteePcr, p)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "cg", RuleClass::ContractGuaranteePcr, p)
     }
     fn run(
         shifts: Vec<EmployeeShift>,
@@ -316,7 +318,7 @@ mod tests {
     #[test]
     fn the_rate_gap_is_paid_on_the_hours_the_contract_is_short() {
         let (card, saved) = run(
-            vec![shift(1, OTHER_JOB, 4, 8, 4.0)],
+            vec![shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 4.0)],
             vec![],
             UOM::Hours,
             RuleParams::new(),
@@ -328,15 +330,15 @@ mod tests {
             (e.job_id(), e.earning_date(), e.pay_date()),
             (OTHER_JOB, day(14), Some(day(14)))
         );
-        assert_eq!((e.rule_item_id(), e.shift_id()), (Some(1), None));
+        assert_eq!((e.rule_item_id(), e.shift_id()), (Some(RuleItemId::from_u128(1)), None));
         assert_eq!(e.note(), "Rule: RS - Contract Guarantee Rule rate=15.0");
     }
 
     #[test]
     fn shifts_in_the_same_job_group_into_one_earning() {
         let shifts = vec![
-            shift(1, OTHER_JOB, 4, 8, 4.0),
-            shift(2, OTHER_JOB, 5, 8, 3.0),
+            shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 4.0),
+            shift(EmployeeShiftId::from_u128(2), OTHER_JOB, 5, 8, 3.0),
         ];
         let (card, _) = run(shifts, vec![], UOM::Hours, RuleParams::new());
         assert_eq!(card.earnings().len(), 1);
@@ -346,11 +348,11 @@ mod tests {
     #[test]
     fn different_jobs_write_separate_earnings() {
         let shifts = vec![
-            shift(1, OTHER_JOB, 4, 8, 4.0),
-            shift(2, THIRD_JOB, 5, 8, 3.0),
+            shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 4.0),
+            shift(EmployeeShiftId::from_u128(2), THIRD_JOB, 5, 8, 3.0),
         ];
         let (card, _) = run(shifts, vec![], UOM::Hours, RuleParams::new());
-        let mut by_job: Vec<(i32, f64, f64)> = card
+        let mut by_job: Vec<(JobId, f64, f64)> = card
             .earnings()
             .iter()
             .map(|e| (e.job_id(), e.rate(), e.hours()))
@@ -364,8 +366,8 @@ mod tests {
         // 18 home-department hours later in the period still count before the
         // earlier secondary shift: contract 20 - 18 = 2 hours short -> min(4, 2).
         let shifts = vec![
-            shift(1, OTHER_JOB, 4, 8, 4.0),
-            shift(2, SAME_DEPT_JOB, 10, 8, 18.0),
+            shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 4.0),
+            shift(EmployeeShiftId::from_u128(2), SAME_DEPT_JOB.as_job_id(), 10, 8, 18.0),
         ];
         let (card, _) = run(shifts, vec![], UOM::Hours, RuleParams::new());
         assert_eq!(card.earnings()[0].hours(), 2.0);
@@ -375,8 +377,8 @@ mod tests {
     fn the_secondary_shifts_whole_hours_count_toward_the_total_even_when_paid_partly() {
         // First secondary shift 15h: short by 20 -> paid 15, total 15. Second: short by 5 -> paid 5.
         let shifts = vec![
-            shift(1, OTHER_JOB, 4, 8, 15.0),
-            shift(2, OTHER_JOB, 5, 8, 15.0),
+            shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 15.0),
+            shift(EmployeeShiftId::from_u128(2), OTHER_JOB, 5, 8, 15.0),
         ];
         let (card, _) = run(shifts, vec![], UOM::Hours, RuleParams::new());
         assert_eq!(card.earnings()[0].hours(), 20.0);
@@ -385,18 +387,18 @@ mod tests {
     #[test]
     fn earnings_of_the_configured_types_count_toward_the_contract() {
         let mut worked =
-            EmployeeEarning::new(0, 1, HOME_JOB, 1, day(3), 18.0, 0.0, EarningSource::Manual);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(1), HOME_JOB, EarningTypeId::from_u128(1), day(3), 18.0, 0.0, EarningSource::Manual);
         worked.calc_and_set_total_dollars();
         let (card, _) = run(
-            vec![shift(1, OTHER_JOB, 4, 8, 4.0)],
+            vec![shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 4.0)],
             vec![worked],
             UOM::Hours,
-            rule_params! { EARNING_TYPES => "[1]" },
+            rule_params! { EARNING_TYPES => "[\"00000000-0000-0000-0000-000000000001\"]" },
         );
         let written: Vec<_> = card
             .earnings()
             .iter()
-            .filter(|e| e.rule_item_id() == Some(1))
+            .filter(|e| e.rule_item_id() == Some(RuleItemId::from_u128(1)))
             .collect();
         assert_eq!(written[0].hours(), 2.0);
     }
@@ -404,8 +406,8 @@ mod tests {
     #[test]
     fn nothing_when_the_contract_is_already_met() {
         let shifts = vec![
-            shift(1, SAME_DEPT_JOB, 3, 8, 20.0),
-            shift(2, OTHER_JOB, 4, 8, 4.0),
+            shift(EmployeeShiftId::from_u128(1), SAME_DEPT_JOB.as_job_id(), 3, 8, 20.0),
+            shift(EmployeeShiftId::from_u128(2), OTHER_JOB, 4, 8, 4.0),
         ];
         let (card, saved) = run(shifts, vec![], UOM::Hours, RuleParams::new());
         assert!(card.earnings().is_empty() && saved.0.borrow().is_empty());
@@ -414,7 +416,7 @@ mod tests {
     #[test]
     fn a_shift_in_the_home_department_earns_no_gap() {
         let (card, _) = run(
-            vec![shift(1, SAME_DEPT_JOB, 4, 8, 4.0)],
+            vec![shift(EmployeeShiftId::from_u128(1), SAME_DEPT_JOB.as_job_id(), 4, 8, 4.0)],
             vec![],
             UOM::Hours,
             RuleParams::new(),
@@ -425,7 +427,7 @@ mod tests {
     #[test]
     fn default_rate_uses_the_jobs_effective_rate() {
         let (card, _) = run(
-            vec![shift(1, OTHER_JOB, 4, 8, 4.0)],
+            vec![shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 4.0)],
             vec![],
             UOM::Hours,
             rule_params! { DEFAULT_RATE => "true" },
@@ -436,7 +438,7 @@ mod tests {
 
     #[test]
     fn shifts_with_errors_are_ignored() {
-        let bad = shift(1, OTHER_JOB, 4, 8, 4.0).with_errors(vec![ShiftErrorType::MissingOut]);
+        let bad = shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 4.0).with_errors(vec![ShiftErrorType::MissingOut]);
         let (card, _) = run(vec![bad], vec![], UOM::Hours, RuleParams::new());
         assert!(card.earnings().is_empty());
     }
@@ -444,7 +446,7 @@ mod tests {
     #[test]
     fn a_dollars_earning_pays_the_rounded_gap_times_hours() {
         let (card, _) = run(
-            vec![shift(1, OTHER_JOB, 4, 8, 3.0)],
+            vec![shift(EmployeeShiftId::from_u128(1), OTHER_JOB, 4, 8, 3.0)],
             vec![],
             UOM::Dollars,
             RuleParams::new(),

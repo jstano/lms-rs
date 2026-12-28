@@ -62,6 +62,7 @@ impl<T: EarningTypePort> TimeOffDistributionRule for EvenSpreadTimeOffDistributi
 
 #[cfg(test)]
 pub(super) mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId, RuleItemId, RuleSetId, TimeOffTypeId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::employee_status_type::EmployeeStatusType;
@@ -85,19 +86,19 @@ pub(super) mod tests {
             LocalDateTime::of(2014, 5, from, 0, 0, 0),
             LocalDateTime::of(2014, 5, to, 0, 0, 0),
             TimeOffStatus::Approved,
-            1,
+            TimeOffTypeId::from_u128(1),
         )
         .with_hours_requested(hours)
     }
     pub fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                19,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(19),
                 d(1).minus_years(1),
                 d(1).plus_years(1),
                 EmployeePayType::Hourly,
@@ -113,19 +114,19 @@ pub(super) mod tests {
     }
     pub fn types() -> FixedEarningType {
         FixedEarningType(EarningType::new(
-            7,
-            1,
+            EarningTypeId::from_u128(7),
+            PropertyId::from_u128(1),
             "PTO",
             crate::common::enums::earn_type::EarnType::Regular,
             UOM::Hours,
         ))
     }
     pub fn item(extra: &[(&str, &str)]) -> RuleItem {
-        let mut p = rule_params! { DEFAULT_EARNING => "7" };
+        let mut p = rule_params! { DEFAULT_EARNING => "00000000-0000-0000-0000-000000000007" };
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(1, 1, "toed", RuleClass::EvenSpreadToed, p)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "toed", RuleClass::EvenSpreadToed, p)
     }
     fn run(mut r: EmployeeTimeOff, extra: &[(&str, &str)]) -> EmployeeTimeOff {
         EvenSpreadTimeOffDistributionRule::new(types()).execute(&mut r, &employee(), &item(extra));
@@ -142,7 +143,7 @@ pub(super) mod tests {
         let first = &r.tor_distributions()[0];
         assert_eq!(
             (first.date(), first.job_id(), first.earning_type_id()),
-            (d(5), 19, Some(7))
+            (d(5), JobId::from_u128(19), Some(EarningTypeId::from_u128(7)))
         );
     }
 
@@ -175,7 +176,7 @@ pub(super) mod tests {
         assert_eq!(r.tor_distributions().len(), 3);
         assert_eq!(r.tor_distributions()[0].date(), d(7));
         // No home job at all: nothing, though the employee is active.
-        let no_job = Employee::new(1, 1, "Pat", vec![]).with_statuses(vec![EmployeeStatus::new(
+        let no_job = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", vec![]).with_statuses(vec![EmployeeStatus::new(
             d(1).minus_years(1),
             d(1).plus_years(1),
             EmployeeStatusType::Active,
@@ -199,17 +200,17 @@ pub(super) mod tests {
     #[test]
     fn the_types_default_earning_wins_over_the_rules() {
         let r = run(
-            request(5, 5, 8.0).with_default_earning_type_id(Some(99)),
+            request(5, 5, 8.0).with_default_earning_type_id(Some(EarningTypeId::from_u128(99))),
             &[],
         );
-        assert_eq!(r.tor_distributions()[0].earning_type_id(), Some(99));
+        assert_eq!(r.tor_distributions()[0].earning_type_id(), Some(EarningTypeId::from_u128(99)));
     }
 
     #[test]
     fn an_unresolvable_default_earning_stores_no_type() {
         struct None_;
         impl EarningTypePort for None_ {
-            fn find_by_id(&self, _id: i32) -> Option<EarningType> {
+            fn find_by_id(&self, _id: EarningTypeId) -> Option<EarningType> {
                 None
             }
         }

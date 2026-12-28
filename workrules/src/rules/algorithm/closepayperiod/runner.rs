@@ -12,6 +12,7 @@
 //! "system processing mode"; here the caller hands the loaded cards in and the mode
 //! has no equivalent (divergence 133).
 
+use ids::JobId;
 use crate::entity::rule_set::RuleSet;
 use crate::entity::time_card::TimeCard;
 use crate::rules::algorithm::closepayperiod::ClosePayPeriodRule;
@@ -35,7 +36,7 @@ impl<'r> ClosePayPeriodRuleRunner<'r> {
         &self,
         time_cards: &mut [&mut dyn TimeCard],
         pay_period: &DateRange,
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         self.run(time_cards, pay_period, &rule_set_for, true);
     }
@@ -45,7 +46,7 @@ impl<'r> ClosePayPeriodRuleRunner<'r> {
         &self,
         time_cards: &mut [&mut dyn TimeCard],
         pay_period: &DateRange,
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         self.run(time_cards, pay_period, &rule_set_for, false);
     }
@@ -54,7 +55,7 @@ impl<'r> ClosePayPeriodRuleRunner<'r> {
         &self,
         time_cards: &mut [&mut dyn TimeCard],
         pay_period: &DateRange,
-        rule_set_for: &impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: &impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
         execute: bool,
     ) {
         let end = pay_period.end_date();
@@ -84,6 +85,7 @@ impl<'r> ClosePayPeriodRuleRunner<'r> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee::Employee;
@@ -100,7 +102,7 @@ mod tests {
 
     #[derive(Default)]
     struct Recorder {
-        calls: RefCell<Vec<(&'static str, i32)>>,
+        calls: RefCell<Vec<(&'static str, RuleItemId)>>,
     }
     impl ClosePayPeriodRule for Recorder {
         fn execute(&self, _p: &DateRange, _t: &mut dyn TimeCard, item: &RuleItem, _n: &str) {
@@ -121,13 +123,13 @@ mod tests {
     }
     fn card() -> TimeCardData {
         TimeCardData::new().with_employee(Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                2,
-                1,
-                3,
+                EmployeeJobStatusId::from_u128(2),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(3),
                 today().minus_years(1),
                 today().plus_years(1),
                 EmployeePayType::Hourly,
@@ -138,14 +140,14 @@ mod tests {
     }
     fn rule_set() -> RuleSet {
         RuleSet::new(
-            4,
-            1,
+            RuleSetId::from_u128(4),
+            PropertyId::from_u128(1),
             "s",
             RuleType::ClosePayPeriod,
             0,
             vec![RuleItem::new(
-                5,
-                4,
+                RuleItemId::from_u128(5),
+                RuleSetId::from_u128(4),
                 "x",
                 RuleClass::FlsaOrr,
                 Default::default(),
@@ -165,13 +167,13 @@ mod tests {
             &mut [&mut c],
             &period,
             |job, date| {
-                assert_eq!((job, date), (3, today()));
+                assert_eq!((job, date), (JobId::from_u128(3), today()));
                 Some(&set)
             },
         );
         assert_eq!(
             *registry.0.calls.borrow(),
-            vec![("undo", 5), ("execute", 5)]
+            vec![("undo", RuleItemId::from_u128(5)), ("execute", RuleItemId::from_u128(5))]
         );
     }
 
@@ -186,7 +188,7 @@ mod tests {
             &period,
             |_, _| Some(&set),
         );
-        assert_eq!(*registry.0.calls.borrow(), vec![("undo", 5)]);
+        assert_eq!(*registry.0.calls.borrow(), vec![("undo", RuleItemId::from_u128(5))]);
     }
 
     // ---- behaviour tests from the Java ----

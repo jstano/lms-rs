@@ -60,6 +60,7 @@ pub mod shift_matcher;
 pub mod short_break;
 pub mod under_reported_tips_on_out;
 
+use ids::{EarningTypeId, EmployeeId, JobId, LaborStructureId, RuleItemId};
 use crate::coded_enum;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::enums::uftc_punch_type::UFTCPunchType;
@@ -182,19 +183,19 @@ pub enum ExtraDataValue {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RequestForPostPunchResponse {
     punch_log: PunchLog,
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     responses: Vec<PostPunchResponseDto>,
     message: String,
     selected_response: Option<PostPunchResponseDto>,
     extra_data: BTreeMap<String, ExtraDataValue>,
-    employee_id: i32,
+    employee_id: Option<EmployeeId>,
 }
 
 impl RequestForPostPunchResponse {
     /// `new RequestForPostPunchResponseDTO(punchLog, ruleItemID, responses, message)`.
     pub fn new(
         punch_log: PunchLog,
-        rule_item_id: i32,
+        rule_item_id: RuleItemId,
         responses: Vec<PostPunchResponseDto>,
         message: impl Into<String>,
     ) -> Self {
@@ -205,19 +206,19 @@ impl RequestForPostPunchResponse {
             message: message.into(),
             selected_response: None,
             extra_data: BTreeMap::new(),
-            employee_id: 0,
+            employee_id: None,
         }
     }
 
     /// Set the employee the question is for. `setEmployeeId()`.
     #[must_use]
-    pub fn with_employee_id(mut self, employee_id: i32) -> Self {
-        self.employee_id = employee_id;
+    pub fn with_employee_id(mut self, employee_id: EmployeeId) -> Self {
+        self.employee_id = Some(employee_id);
         self
     }
 
-    /// `getEmployeeId()`: zero until set.
-    pub fn employee_id(&self) -> i32 {
+    /// `getEmployeeId()`: `None` until set.
+    pub fn employee_id(&self) -> Option<EmployeeId> {
         self.employee_id
     }
 
@@ -251,7 +252,7 @@ impl RequestForPostPunchResponse {
     }
 
     /// `getRuleItemID()`.
-    pub fn rule_item_id(&self) -> i32 {
+    pub fn rule_item_id(&self) -> RuleItemId {
         self.rule_item_id
     }
 
@@ -276,7 +277,7 @@ impl RequestForPostPunchResponse {
 /// string and, in the time clock's current class, a string of extra data.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfflinePostPunchRuleItem {
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     punch_type: String,
     message: String,
     responses_json: String,
@@ -286,7 +287,7 @@ pub struct OfflinePostPunchRuleItem {
 impl OfflinePostPunchRuleItem {
     /// `new OfflinePostPunchRuleItemDTO(ruleItemID, punchType, message, responsesJson)`.
     pub fn new(
-        rule_item_id: i32,
+        rule_item_id: RuleItemId,
         punch_type: impl Into<String>,
         message: impl Into<String>,
         responses_json: impl Into<String>,
@@ -314,7 +315,7 @@ impl OfflinePostPunchRuleItem {
     }
 
     /// The rule item's id.
-    pub fn rule_item_id(&self) -> i32 {
+    pub fn rule_item_id(&self) -> RuleItemId {
         self.rule_item_id
     }
     /// The punch type's name.
@@ -336,11 +337,11 @@ impl OfflinePostPunchRuleItem {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TimekeepingEarning {
     /// `getEmployee().getID()`.
-    pub employee_id: i32,
+    pub employee_id: EmployeeId,
     /// `getJob().getID()`.
-    pub job_id: i32,
+    pub job_id: JobId,
     /// `getEarningType().getID()`.
-    pub earning_type_id: i32,
+    pub earning_type_id: EarningTypeId,
     /// `getEarningDate()`.
     pub earning_date: LocalDate,
     /// `getPayDate()`.
@@ -356,7 +357,7 @@ pub struct TimekeepingEarning {
     /// `getNote()`.
     pub note: String,
     /// `getRuleItemID()`.
-    pub rule_item_id: Option<i32>,
+    pub rule_item_id: Option<RuleItemId>,
 }
 
 /// The message a prompt shows: the `resourceMessageMap` entry for the language, else
@@ -392,7 +393,7 @@ pub enum PostPunchError {
     /// The selected answer is not a labor structure id (`Integer.parseInt` throws).
     InvalidLaborStructureSelection(String),
     /// The job a punch names does not exist (a null dereference in Java).
-    UnknownLaborStructure(i32),
+    UnknownLaborStructure(Option<LaborStructureId>),
     /// A rule dereferenced the latest **rejected** IN punch where there was none
     /// (a null pointer in Java).
     NoRejectedPunchFound,
@@ -400,7 +401,7 @@ pub enum PostPunchError {
     /// the employee has no home job on the earning date.
     LaborStructureNotDetermined {
         /// The employee's id.
-        employee_id: i32,
+        employee_id: EmployeeId,
         /// The date the home job was wanted on.
         date: LocalDate,
     },
@@ -415,7 +416,8 @@ impl std::fmt::Display for PostPunchError {
             Self::InvalidLaborStructureSelection(code) => {
                 write!(f, "selected answer {code} is not a job id")
             }
-            Self::UnknownLaborStructure(id) => write!(f, "no job with id {id}"),
+            Self::UnknownLaborStructure(Some(id)) => write!(f, "no job with id {id}"),
+            Self::UnknownLaborStructure(None) => write!(f, "the punch names no job"),
             Self::LaborStructureNotDetermined { employee_id, date } => {
                 write!(
                     f,
@@ -495,6 +497,7 @@ impl PostPunchRule for NoOpPostPunchRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::RuleSetId;
     use super::*;
     use crate::entity::time_card::TimeCardData;
     use crate::rules::rule_class::RuleClass;
@@ -570,14 +573,14 @@ mod tests {
             punch.offline_sent(),
             Some(LocalDateTime::of(2014, 5, 6, 9, 0, 0))
         );
-        let request = RequestForPostPunchResponse::new(punch, 1, vec![], "").with_employee_id(7);
-        assert_eq!(request.employee_id(), 7);
+        let request = RequestForPostPunchResponse::new(punch, RuleItemId::from_u128(1), vec![], "").with_employee_id(EmployeeId::from_u128(7));
+        assert_eq!(request.employee_id(), Some(EmployeeId::from_u128(7)));
         assert_eq!(
-            OfflinePostPunchRuleItem::new(1, "IN", "m", "[]").extra_data(),
+            OfflinePostPunchRuleItem::new(RuleItemId::from_u128(1), "IN", "m", "[]").extra_data(),
             None
         );
         assert_eq!(
-            OfflinePostPunchRuleItem::new(1, "IN", "m", "[]")
+            OfflinePostPunchRuleItem::new(RuleItemId::from_u128(1), "IN", "m", "[]")
                 .with_extra_data("x")
                 .extra_data(),
             Some("x")
@@ -603,14 +606,14 @@ mod tests {
     #[test]
     fn the_no_op_rule_asks_nothing_generates_nothing_and_has_no_offline_items() {
         let card = TimeCardData::new();
-        let item = RuleItem::new(1, 1, "noop", RuleClass::NoOpPpr, Default::default());
+        let item = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "noop", RuleClass::NoOpPpr, Default::default());
         let punch = PunchLog::new(LocalDateTime::of(2014, 5, 6, 8, 0, 0), UFTCPunchType::In);
         assert!(
             NoOpPostPunchRule
                 .run_post_punch(&card, &punch, &item)
                 .is_empty()
         );
-        let request = RequestForPostPunchResponse::new(punch, 1, vec![], "")
+        let request = RequestForPostPunchResponse::new(punch, RuleItemId::from_u128(1), vec![], "")
             .with_selected_response(PostPunchResponseDto::from_response(PostPunchResponse::No));
         assert_eq!(
             NoOpPostPunchRule.handle_response(&card, &request, &item, "RS"),
@@ -626,10 +629,10 @@ mod tests {
     fn a_request_carries_its_punch_rule_item_message_and_answers() {
         let punch = PunchLog::new(LocalDateTime::of(2014, 5, 6, 8, 0, 0), UFTCPunchType::Out)
             .with_emp_id("E1")
-            .with_labor_structure_id(4);
+            .with_labor_structure_id(LaborStructureId::from_u128(4));
         let request = RequestForPostPunchResponse::new(
             punch.clone(),
-            19,
+            RuleItemId::from_u128(19),
             vec![PostPunchResponseDto::from_response(PostPunchResponse::Yes)],
             "Take a break?",
         );
@@ -639,7 +642,7 @@ mod tests {
                 request.message(),
                 request.responses().len()
             ),
-            (19, "Take a break?", 1)
+            (RuleItemId::from_u128(19), "Take a break?", 1)
         );
         assert_eq!(request.punch_log(), &punch);
         assert_eq!(
@@ -647,7 +650,7 @@ mod tests {
                 request.punch_log().emp_id(),
                 request.punch_log().labor_structure_id()
             ),
-            ("E1", 4)
+            ("E1", Some(LaborStructureId::from_u128(4)))
         );
         assert!(request.selected_response().is_none());
     }
@@ -790,6 +793,7 @@ where
 
 #[cfg(test)]
 mod registry_tests {
+    use ids::{PropertyId, UserId};
     use super::*;
     use crate::common::enums::punch_type::PunchType;
     use crate::common::enums::uom::UOM;
@@ -803,7 +807,7 @@ mod registry_tests {
     #[derive(Clone)]
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
@@ -812,8 +816,8 @@ mod registry_tests {
     impl RawPunchLogPort for Raw {
         fn latest_rejected_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             _: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -824,13 +828,13 @@ mod registry_tests {
     #[derive(Clone)]
     struct Data;
     impl PropertyDataPort for Data {
-        fn value(&self, _: i32, _: PropertyDataKey) -> Option<String> {
+        fn value(&self, _: PropertyId, _: PropertyDataKey) -> Option<String> {
             None
         }
-        fn value_as_double(&self, _: i32, _: PropertyDataKey) -> Option<f64> {
+        fn value_as_double(&self, _: PropertyId, _: PropertyDataKey) -> Option<f64> {
             None
         }
-        fn value_as_boolean(&self, _: i32, _: PropertyDataKey) -> Option<bool> {
+        fn value_as_boolean(&self, _: PropertyId, _: PropertyDataKey) -> Option<bool> {
             None
         }
     }
@@ -847,20 +851,20 @@ mod registry_tests {
             "en".into()
         }
     }
-    struct PropertyId;
-    impl CurrentPropertyIdPort for PropertyId {
-        fn property_id(&self) -> i32 {
-            1
+    struct PropertyIdStub;
+    impl CurrentPropertyIdPort for PropertyIdStub {
+        fn property_id(&self) -> PropertyId {
+            PropertyId::from_u128(1)
         }
     }
     struct LaborStructureLog;
     impl ActualLaborStructureLogPort for LaborStructureLog {
-        fn log_actual_labor_structure(&self, _: &str, _: i32, _: i32, _: LocalDateTime, _: i32) {}
+        fn log_actual_labor_structure(&self, _: &str, _: LaborStructureId, _: UserId, _: LocalDateTime, _: PropertyId) {}
     }
     struct User;
     impl CurrentUserPort for User {
-        fn watson_user_id(&self) -> i32 {
-            1
+        fn watson_user_id(&self) -> UserId {
+            UserId::from_u128(1)
         }
         fn client_local_date_time(&self) -> LocalDateTime {
             LocalDateTime::of(2014, 5, 6, 0, 0, 0)
@@ -870,8 +874,8 @@ mod registry_tests {
     impl PostPunchResponseLogPort for Logs {
         fn post_punch_response_log_for_date(
             &self,
-            _: i32,
-            _: i32,
+            _: EmployeeId,
+            _: RuleItemId,
             _: LocalDate,
         ) -> Option<PostPunchResponseLog> {
             None
@@ -888,7 +892,7 @@ mod registry_tests {
             Data,
             Clock,
             Language,
-            PropertyId,
+            PropertyIdStub,
             Logs,
             LaborStructureLog,
             User,

@@ -121,7 +121,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> WeeklyEarningRu
                 continue;
             }
 
-            let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+            let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
                 continue;
             };
             let Some(employee) = time_card.employee() else {
@@ -165,6 +165,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> WeeklyEarningRu
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::punch_source::PunchSource;
@@ -191,12 +192,12 @@ mod tests {
 
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 day().minus_years(1),
                 day().plus_years(1),
@@ -210,21 +211,21 @@ mod tests {
     fn shift_with_punches(in_hour: i32, out_hour: i32) -> EmployeeShift {
         let at = |h| day().at_time(joda_rs::LocalTime::of(h, 0, 0));
         EmployeeShift::new(
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB,
             day(),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(in_hour)),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, at(out_hour)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(in_hour)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, at(out_hour)),
             ],
         )
     }
 
     /// The Groovy's adjustment-only shift: no punches, one WORKED adjustment.
     fn adjustment_only() -> EmployeeShift {
-        EmployeeShift::new(2, 1, JOB, day(), ShiftType::Actual, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), JOB, day(), ShiftType::Actual, Vec::new())
             .with_worked_adjustments()
     }
 
@@ -238,7 +239,7 @@ mod tests {
         .execute(
             card,
             &week(),
-            &RuleItem::new(1, 1, "Spread", RuleClass::DailySpreadWdf, params),
+            &RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "Spread", RuleClass::DailySpreadWdf, params.or_nil_id("earning")),
             "Rule Description",
         );
         saved
@@ -287,7 +288,7 @@ mod tests {
     fn two_shifts_on_a_day_spread_from_the_earliest_in_to_the_latest_out() {
         let mut early = shift_with_punches(6, 9);
         let late = shift_with_punches(15, 17);
-        early.set_id(5);
+        early.set_id(EmployeeShiftId::from_u128(5));
         let mut c = TimeCardData::new()
             .with_employee(employee())
             .with_shifts(vec![early, late]);
@@ -326,7 +327,7 @@ mod tests {
         .execute(
             &mut outside,
             &DateRange::new(day().plus_days(1), day().plus_days(7)),
-            &RuleItem::new(1, 1, "x", RuleClass::DailySpreadWdf, RuleParams::new()),
+            &RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "x", RuleClass::DailySpreadWdf, RuleParams::new().or_nil_id("earning")),
             "d",
         );
         assert!(outside.earnings().is_empty());
@@ -336,17 +337,17 @@ mod tests {
     fn rounded_times_are_used_when_actual_punches_are_off() {
         // adjTime 7..18 (11h) but rounded 9..18 (9h): only the former pays.
         let at = |h| day().at_time(joda_rs::LocalTime::of(h, 0, 0));
-        let mut in_punch = EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(7));
+        let mut in_punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(7));
         in_punch.set_adj_time(Some(at(7)));
         let mut shift = EmployeeShift::new(
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB,
             day(),
             ShiftType::Actual,
             vec![
                 in_punch,
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, at(18)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, at(18)),
             ],
         );
         shift.punch_cursor(0).set_rounded_time(Some(at(9)));

@@ -61,6 +61,7 @@ fn overlap_hours(a: &DateTimeRange, b: &DateTimeRange) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -70,7 +71,7 @@ mod tests {
     fn at(day: i32, h: i32, m: i32) -> LocalDateTime {
         LocalDateTime::of(2012, 11, day, h, m, 0)
     }
-    fn p(id: i32, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
+    fn p(id: EmployeeShiftPunchId, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, t, PunchSource::Clock, when)
     }
     fn shift(
@@ -79,9 +80,9 @@ mod tests {
         end: LocalDateTime,
     ) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
             LocalDate::of(2012, 11, 22),
             ShiftType::Actual,
             punches,
@@ -96,8 +97,8 @@ mod tests {
     fn only_the_part_of_the_shift_inside_the_period_counts() {
         let s = shift(
             vec![
-                p(1, PunchType::In, at(21, 23, 0)),
-                p(2, PunchType::Out, at(22, 7, 0)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(21, 23, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(22, 7, 0)),
             ],
             at(21, 23, 0),
             at(22, 7, 0),
@@ -105,8 +106,8 @@ mod tests {
         assert_eq!(calculate_time_in_period(&s, &day22(), true, true), 7.0);
         let s = shift(
             vec![
-                p(1, PunchType::In, at(22, 20, 0)),
-                p(2, PunchType::Out, at(23, 5, 0)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(22, 20, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(23, 5, 0)),
             ],
             at(22, 20, 0),
             at(23, 5, 0),
@@ -118,10 +119,10 @@ mod tests {
     fn breaks_inside_the_period_are_deducted_only_when_asked() {
         let s = shift(
             vec![
-                p(1, PunchType::In, at(22, 8, 0)),
-                p(2, PunchType::Break, at(22, 12, 0)),
-                p(3, PunchType::Back, at(22, 12, 30)),
-                p(4, PunchType::Out, at(22, 16, 0)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(22, 8, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, at(22, 12, 0)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, at(22, 12, 30)),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, at(22, 16, 0)),
             ],
             at(22, 8, 0),
             at(22, 16, 0),
@@ -135,10 +136,10 @@ mod tests {
         // Break 21:30 on the 21st to 00:45 on the 22nd: 45 minutes are in the 22nd.
         let s = shift(
             vec![
-                p(1, PunchType::In, at(21, 20, 0)),
-                p(2, PunchType::Break, at(21, 23, 30)),
-                p(3, PunchType::Back, at(22, 0, 45)),
-                p(4, PunchType::Out, at(22, 4, 0)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(21, 20, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, at(21, 23, 30)),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, at(22, 0, 45)),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, at(22, 4, 0)),
             ],
             at(21, 20, 0),
             at(22, 4, 0),
@@ -151,8 +152,8 @@ mod tests {
         use crate::common::enums::shift_error_type::ShiftErrorType;
         let ok = shift(
             vec![
-                p(1, PunchType::In, at(22, 8, 0)),
-                p(2, PunchType::Out, at(22, 16, 0)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(22, 8, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(22, 16, 0)),
             ],
             at(22, 8, 0),
             at(22, 16, 0),
@@ -186,8 +187,8 @@ mod tests {
     fn a_shift_outside_the_period_is_worth_zero() {
         let s = shift(
             vec![
-                p(1, PunchType::In, at(24, 8, 0)),
-                p(2, PunchType::Out, at(24, 16, 0)),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(24, 8, 0)),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(24, 16, 0)),
             ],
             at(24, 8, 0),
             at(24, 16, 0),

@@ -39,6 +39,7 @@ pub mod no_weekly_earning;
 pub mod salaried_min_wage;
 pub mod weekly_hrs_fixed;
 
+use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, JobId};
 use crate::common::dates::duration_in_fractional_hours;
 use crate::common::numbers::round_to;
 use crate::entity::employee_earning::EmployeeEarning;
@@ -94,15 +95,15 @@ pub fn net_hours_legacy(shift: &EmployeeShift, use_actual: bool) -> f64 {
 /// An unpersisted RULE earning dated and paid on `date`, with no shift unless
 /// one is given — the part every weekly rule builds identically.
 pub fn rule_earning(
-    employee_id: i32,
-    job_id: i32,
-    earning_type_id: i32,
+    employee_id: EmployeeId,
+    job_id: JobId,
+    earning_type_id: EarningTypeId,
     date: joda_rs::LocalDate,
     rule_item: &RuleItem,
-    shift_id: Option<i32>,
+    shift_id: Option<EmployeeShiftId>,
 ) -> EmployeeEarning {
     let mut earning = EmployeeEarning::new(
-        0,
+        EmployeeEarningId::new(),
         employee_id,
         job_id,
         earning_type_id,
@@ -204,6 +205,7 @@ where
 
 #[cfg(test)]
 mod registry_tests {
+    use ids::EmployeeShiftPunchId;
     use super::*;
     use crate::common::enums::uom::UOM;
     use crate::rules::algorithm::dailyearning::fixtures::*;
@@ -212,13 +214,13 @@ mod registry_tests {
     #[derive(Clone)]
     struct Types;
     impl EarningTypePort for Types {
-        fn find_by_id(&self, _id: i32) -> Option<crate::entity::earning_type::EarningType> {
+        fn find_by_id(&self, _id: EarningTypeId) -> Option<crate::entity::earning_type::EarningType> {
             Some(earning_type(UOM::Hours))
         }
     }
     struct Salary;
     impl PeriodSalaryPort for Salary {
-        fn period_salary(&self, _e: i32, _d: LocalDate) -> f64 {
+        fn period_salary(&self, _e: EmployeeId, _d: LocalDate) -> f64 {
             0.0
         }
     }
@@ -244,16 +246,16 @@ mod registry_tests {
         // 8:00-12:00, 12:30-17:00: the legacy sum of in/out pairs is 4 + 4.5.
         // ShiftUtil measures first-to-last (9h) less the 30 minute break.
         let shift = EmployeeShift::new(
-            1,
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             vec![
-                p(1, PunchType::In, 8, 0),
-                p(2, PunchType::Break, 12, 0),
-                p(3, PunchType::Back, 12, 30),
-                p(4, PunchType::Out, 17, 0),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 12, 0),
+                p(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 12, 30),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, 17, 0),
             ],
         )
         .with_net_hours(7.123);

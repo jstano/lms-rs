@@ -17,6 +17,7 @@
 //!
 //! No Groovy spec; behaviour tests are written from the Java.
 
+use ids::EmployeeEarningId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::numbers::round_currency;
 use crate::entity::employee_earning::EmployeeEarning;
@@ -79,7 +80,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -94,7 +95,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
         };
 
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             home.job_id(),
             earning_type.id(),
@@ -116,6 +117,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_status_type::EmployeeStatusType;
     use crate::common::enums::uom::UOM;
@@ -135,7 +137,7 @@ mod tests {
         .execute(
             card,
             today(),
-            &RuleItem::new(3, 1, "Worked", RuleClass::MinDailyWrkdHrsDdf, params),
+            &RuleItem::new(RuleItemId::from_u128(3), RuleSetId::from_u128(1), "Worked", RuleClass::MinDailyWrkdHrsDdf, params.or_nil_id("earning")),
         );
         saved
     }

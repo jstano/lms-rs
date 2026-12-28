@@ -23,6 +23,7 @@
 //! recomputation stays inside this struct, so the setters simply do both and no
 //! cursor is needed.
 
+use ids::{HoursDistributionTypeId, PropertyId, RuleItemId};
 use crate::common::numbers::round_currency;
 use date_range_rs::DateRange;
 use joda_rs::LocalDate;
@@ -30,10 +31,10 @@ use joda_rs::LocalDate;
 /// One day's distributed hours. `HoursDistribution`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HoursDistribution {
-    property_id: i32,
-    hours_distribution_type_id: Option<i32>,
-    hours_rule_item_id: Option<i32>,
-    rate_rule_item_id: Option<i32>,
+    property_id: Option<PropertyId>,
+    hours_distribution_type_id: Option<HoursDistributionTypeId>,
+    hours_rule_item_id: Option<RuleItemId>,
+    rate_rule_item_id: Option<RuleItemId>,
     date: LocalDate,
     original_hours: f64,
     hours: f64,
@@ -45,14 +46,14 @@ pub struct HoursDistribution {
 impl HoursDistribution {
     /// Build a distribution, computing its cost.
     pub fn new(
-        property_id: i32,
+        property_id: impl Into<Option<PropertyId>>,
         date: LocalDate,
-        hours_distribution_type_id: Option<i32>,
+        hours_distribution_type_id: Option<HoursDistributionTypeId>,
         hours: f64,
         base_rate: f64,
     ) -> Self {
         let mut distribution = Self {
-            property_id,
+            property_id: property_id.into(),
             hours_distribution_type_id,
             hours_rule_item_id: None,
             rate_rule_item_id: None,
@@ -68,23 +69,23 @@ impl HoursDistribution {
     }
 
     /// `getPropertyID()`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> Option<PropertyId> {
         self.property_id
     }
 
     /// Which distribution bucket these hours fall in — regular, overtime and so
     /// on. `getHoursDistributionTypeID()`.
-    pub fn hours_distribution_type_id(&self) -> Option<i32> {
+    pub fn hours_distribution_type_id(&self) -> Option<HoursDistributionTypeId> {
         self.hours_distribution_type_id
     }
 
     /// The rule item that decided the hours. `getHoursRuleItemID()`.
-    pub fn hours_rule_item_id(&self) -> Option<i32> {
+    pub fn hours_rule_item_id(&self) -> Option<RuleItemId> {
         self.hours_rule_item_id
     }
 
     /// The rule item that decided the rate. `getRateRuleItemID()`.
-    pub fn rate_rule_item_id(&self) -> Option<i32> {
+    pub fn rate_rule_item_id(&self) -> Option<RuleItemId> {
         self.rate_rule_item_id
     }
 
@@ -149,17 +150,17 @@ impl HoursDistribution {
     }
 
     /// `setHoursDistributionTypeID()`.
-    pub fn set_hours_distribution_type_id(&mut self, id: Option<i32>) {
+    pub fn set_hours_distribution_type_id(&mut self, id: Option<HoursDistributionTypeId>) {
         self.hours_distribution_type_id = id;
     }
 
     /// `setHoursRuleItemID()`.
-    pub fn set_hours_rule_item_id(&mut self, id: Option<i32>) {
+    pub fn set_hours_rule_item_id(&mut self, id: Option<RuleItemId>) {
         self.hours_rule_item_id = id;
     }
 
     /// `setRateRuleItemID()`.
-    pub fn set_rate_rule_item_id(&mut self, id: Option<i32>) {
+    pub fn set_rate_rule_item_id(&mut self, id: Option<RuleItemId>) {
         self.rate_rule_item_id = id;
     }
 
@@ -178,7 +179,7 @@ impl HoursDistribution {
     /// Java compares `Integer == int`, which unboxes: a distribution with no
     /// type id throws rather than answering `false`. An untyped distribution is
     /// in no bucket under any reading, so it answers `false` here.
-    pub fn is_of_type(&self, hours_distribution_type_id: i32) -> bool {
+    pub fn is_of_type(&self, hours_distribution_type_id: HoursDistributionTypeId) -> bool {
         self.hours_distribution_type_id == Some(hours_distribution_type_id)
     }
 
@@ -191,10 +192,11 @@ impl HoursDistribution {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use super::*;
 
     fn distribution() -> HoursDistribution {
-        HoursDistribution::new(11, LocalDate::of(2010, 1, 2), Some(1), 8.0, 10.0)
+        HoursDistribution::new(PropertyId::from_u128(11), LocalDate::of(2010, 1, 2), Some(HoursDistributionType::REGULAR_ID), 8.0, 10.0)
     }
 
     #[test]
@@ -230,7 +232,7 @@ mod tests {
     #[test]
     fn the_cost_is_rounded_to_currency_precision() {
         // Four places, not two: 3 * 3.33333 = 9.99999 -> 10.0 at 4dp.
-        let mut d = HoursDistribution::new(11, LocalDate::of(2010, 1, 2), None, 3.0, 3.33333);
+        let mut d = HoursDistribution::new(PropertyId::from_u128(11), LocalDate::of(2010, 1, 2), None, 3.0, 3.33333);
         assert_eq!(d.total_costs(), 10.0);
 
         d.set_base_rate(1.000_05);
@@ -242,11 +244,11 @@ mod tests {
         let mut d = distribution();
         assert_eq!(d.hours_rule_item_id(), None);
 
-        d.set_hours_rule_item_id(Some(10));
-        d.set_rate_rule_item_id(Some(20));
+        d.set_hours_rule_item_id(Some(RuleItemId::from_u128(10)));
+        d.set_rate_rule_item_id(Some(RuleItemId::from_u128(20)));
 
-        assert_eq!(d.hours_rule_item_id(), Some(10));
-        assert_eq!(d.rate_rule_item_id(), Some(20));
+        assert_eq!(d.hours_rule_item_id(), Some(RuleItemId::from_u128(10)));
+        assert_eq!(d.rate_rule_item_id(), Some(RuleItemId::from_u128(20)));
     }
 
     #[test]
@@ -267,15 +269,15 @@ mod tests {
 
     #[test]
     fn a_distribution_is_of_exactly_one_type() {
-        assert!(distribution().is_of_type(1));
-        assert!(!distribution().is_of_type(2));
+        assert!(distribution().is_of_type(HoursDistributionType::REGULAR_ID));
+        assert!(!distribution().is_of_type(HoursDistributionType::OVERTIME_ID));
     }
 
     #[test]
     fn an_untyped_distribution_is_of_no_type() {
         // Java unboxes and throws here; no bucket is the only sound reading.
-        let untyped = HoursDistribution::new(11, LocalDate::of(2010, 1, 2), None, 8.0, 10.0);
-        assert!(!untyped.is_of_type(1));
+        let untyped = HoursDistribution::new(PropertyId::from_u128(11), LocalDate::of(2010, 1, 2), None, 8.0, 10.0);
+        assert!(!untyped.is_of_type(HoursDistributionType::REGULAR_ID));
     }
 
     #[test]

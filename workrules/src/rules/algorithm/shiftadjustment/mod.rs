@@ -87,6 +87,7 @@ pub fn shift_is_valid(shift: &EmployeeShift) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId};
     use super::*;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
@@ -94,9 +95,9 @@ mod tests {
 
     fn shift(errors: Vec<ShiftErrorType>, both_times: bool) -> EmployeeShift {
         let shift = EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             Vec::new(),

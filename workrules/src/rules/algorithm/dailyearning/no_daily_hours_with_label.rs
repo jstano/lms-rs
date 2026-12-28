@@ -11,6 +11,7 @@
 //! this rule calls `calcAndSetTotalDollars` explicitly after setting the
 //! hours and rate — a no-op here, since both setters already recompute.
 
+use ids::EmployeeEarningId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::numbers::round_currency;
 use crate::entity::employee_earning::EmployeeEarning;
@@ -71,7 +72,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -86,7 +87,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
         };
 
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             employee.id(),
             home.job_id(),
             earning_type.id(),
@@ -109,6 +110,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> DailyEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_status_type::EmployeeStatusType;
     use crate::common::enums::label_source::LabelSource;
@@ -121,7 +123,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
 
     fn label(text: &str) -> EmployeeScheduleLabel {
-        EmployeeScheduleLabel::new(1, today(), text, LabelSource::Manual)
+        EmployeeScheduleLabel::new(EmployeeId::from_u128(1), today(), text, LabelSource::Manual)
     }
 
     fn run(card: &mut TimeCardData, min_wage: f64, params: RuleParams) -> SavedEarnings {
@@ -134,7 +136,7 @@ mod tests {
         .execute(
             card,
             today(),
-            &RuleItem::new(1, 1, "No Hours", RuleClass::NoDailyHrsDdf, params),
+            &RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "No Hours", RuleClass::NoDailyHrsDdf, params.or_nil_id("earning")),
         );
         saved
     }
@@ -155,7 +157,7 @@ mod tests {
         assert_eq!(e.hours(), 7.5);
         assert_eq!(e.rate(), 16.0);
         assert_eq!(e.earning_date(), today());
-        assert_eq!(e.rule_item_id(), Some(1));
+        assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(1)));
         assert_eq!(
             e.source(),
             crate::common::enums::earning_source::EarningSource::Rule
@@ -244,11 +246,11 @@ mod tests {
             &mut c,
             today().plus_days(1),
             &RuleItem::new(
-                1,
-                1,
+                RuleItemId::from_u128(1),
+                RuleSetId::from_u128(1),
                 "x",
                 RuleClass::NoDailyHrsDdf,
-                rule_params! { SCHEDULE_LABEL => "FIXED" },
+                rule_params! { SCHEDULE_LABEL => "FIXED" }.or_nil_id("earning"),
             ),
         );
         assert!(saved.0.borrow().is_empty());

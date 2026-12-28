@@ -215,6 +215,7 @@ fn ot_distributions_for_shift(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, HoursDistributionTypeId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_calculation_mode::EmployeeCalculationMode;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -224,8 +225,8 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const REGULAR: i32 = HoursDistributionType::REGULAR_ID;
-    const OVERTIME: i32 = HoursDistributionType::OVERTIME_ID;
+    const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
 
     fn today() -> LocalDate {
         LocalDate::of(2010, 1, 4)
@@ -243,17 +244,17 @@ mod tests {
     }
 
     fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
     }
 
     fn shift(
-        id: i32,
+        id: EmployeeShiftId,
         start: LocalDateTime,
         end: LocalDateTime,
         net_hours: f64,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, 1, 1, today(), ShiftType::Actual, Vec::new())
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
             .with_times(Some(start), Some(end))
             .with_net_hours(net_hours)
             .with_hours_distributions(distributions)
@@ -271,10 +272,10 @@ mod tests {
         for (key, value) in params {
             rule_params.set(*key, *value);
         }
-        RuleItem::new(1, 1, "", RuleClass::ScheduledShiftOtHdr, rule_params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "", RuleClass::ScheduledShiftOtHdr, rule_params)
     }
 
-    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(LocalDate, Option<i32>, f64)> {
+    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(LocalDate, Option<HoursDistributionTypeId>, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -286,13 +287,13 @@ mod tests {
     fn working_past_the_matching_schedule_pays_the_difference() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 0),
                 at(0, 10),
                 10.0,
                 vec![regular(today(), 10.0)],
             )],
-            vec![shift(2, at(0, 0), at(0, 8), 8.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 8), 8.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -310,13 +311,13 @@ mod tests {
     fn a_schedule_of_the_same_length_pays_nothing() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 0),
                 at(0, 8),
                 8.0,
                 vec![regular(today(), 8.0)],
             )],
-            vec![shift(2, at(0, 0), at(0, 8), 8.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 8), 8.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -328,13 +329,13 @@ mod tests {
     fn a_shorter_shift_than_its_schedule_pays_nothing() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 0),
                 at(0, 8),
                 8.0,
                 vec![regular(today(), 8.0)],
             )],
-            vec![shift(2, at(0, 0), at(0, 12), 12.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 12), 12.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -346,14 +347,14 @@ mod tests {
     fn the_default_threshold_matches_only_an_exact_start() {
         let one_minute_late = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 0),
                 at(0, 10),
                 10.0,
                 vec![regular(today(), 10.0)],
             )],
             vec![shift(
-                2,
+                EmployeeShiftId::from_u128(2),
                 at(0, 0).plus_minutes(1),
                 at(0, 8),
                 8.0,
@@ -375,14 +376,14 @@ mod tests {
         for offset in [-60, 60] {
             let mut card = card(
                 vec![shift(
-                    1,
+                    EmployeeShiftId::from_u128(1),
                     at(0, 4),
                     at(0, 14),
                     10.0,
                     vec![regular(today(), 10.0)],
                 )],
                 vec![shift(
-                    2,
+                    EmployeeShiftId::from_u128(2),
                     at(0, 4).plus_minutes(offset),
                     at(0, 12),
                     8.0,
@@ -407,15 +408,15 @@ mod tests {
     fn the_nearest_schedule_wins() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 4),
                 at(0, 14),
                 10.0,
                 vec![regular(today(), 10.0)],
             )],
             vec![
-                shift(2, at(0, 3), at(0, 9), 6.0, Vec::new()),
-                shift(3, at(0, 4).plus_minutes(30), at(0, 12), 8.0, Vec::new()),
+                shift(EmployeeShiftId::from_u128(2), at(0, 3), at(0, 9), 6.0, Vec::new()),
+                shift(EmployeeShiftId::from_u128(3), at(0, 4).plus_minutes(30), at(0, 12), 8.0, Vec::new()),
             ],
         );
 
@@ -435,15 +436,15 @@ mod tests {
     fn equidistant_schedules_resolve_to_the_first_listed() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 4),
                 at(0, 14),
                 10.0,
                 vec![regular(today(), 10.0)],
             )],
             vec![
-                shift(2, at(0, 3), at(0, 9), 6.0, Vec::new()),
-                shift(3, at(0, 5), at(0, 13), 8.0, Vec::new()),
+                shift(EmployeeShiftId::from_u128(2), at(0, 3), at(0, 9), 6.0, Vec::new()),
+                shift(EmployeeShiftId::from_u128(3), at(0, 5), at(0, 13), 8.0, Vec::new()),
             ],
         );
 
@@ -463,11 +464,11 @@ mod tests {
     fn a_shift_without_both_times_is_skipped() {
         let mut card = card(
             vec![
-                EmployeeShift::new(1, 1, 1, today(), ShiftType::Actual, Vec::new())
+                EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new())
                     .with_net_hours(10.0)
                     .with_hours_distributions(vec![regular(today(), 10.0)]),
             ],
-            vec![shift(2, at(0, 0), at(0, 8), 8.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 8), 8.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -479,10 +480,10 @@ mod tests {
     fn a_shift_in_error_is_skipped() {
         let mut card = card(
             vec![
-                shift(1, at(0, 0), at(0, 10), 10.0, vec![regular(today(), 10.0)])
+                shift(EmployeeShiftId::from_u128(1), at(0, 0), at(0, 10), 10.0, vec![regular(today(), 10.0)])
                     .with_errors(vec![ShiftErrorType::MissingOut]),
             ],
-            vec![shift(2, at(0, 0), at(0, 8), 8.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 8), 8.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -494,13 +495,13 @@ mod tests {
     fn a_shift_below_the_minimum_length_is_skipped() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 0),
                 at(0, 5),
                 5.0,
                 vec![regular(today(), 5.0)],
             )],
-            vec![shift(2, at(0, 0), at(0, 2), 2.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 2), 2.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -516,13 +517,13 @@ mod tests {
     fn the_minimum_length_test_is_inclusive() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 0),
                 at(0, 8),
                 8.0,
                 vec![regular(today(), 8.0)],
             )],
-            vec![shift(2, at(0, 0), at(0, 6), 6.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 6), 6.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -540,13 +541,13 @@ mod tests {
     fn nothing_runs_when_a_schedule_is_being_built() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 0),
                 at(0, 10),
                 10.0,
                 vec![regular(today(), 10.0)],
             )],
-            vec![shift(2, at(0, 0), at(0, 8), 8.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 8), 8.0, Vec::new())],
         )
         .with_calculation_mode(EmployeeCalculationMode::EditSchedule);
 
@@ -560,13 +561,13 @@ mod tests {
         // An overnight shift: two hours on the first day, eight on the second.
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 22),
                 at(1, 8),
                 10.0,
                 vec![regular(today(), 2.0), regular(today().plus_days(1), 8.0)],
             )],
-            vec![shift(2, at(0, 22), at(1, 6), 8.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 22), at(1, 6), 8.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -585,13 +586,13 @@ mod tests {
     fn overtime_spills_back_onto_the_earlier_day() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 16),
                 at(1, 2),
                 10.0,
                 vec![regular(today(), 8.0), regular(today().plus_days(1), 2.0)],
             )],
-            vec![shift(2, at(0, 20), at(1, 2), 6.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 20), at(1, 2), 6.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[(THRESHOLD_PROP, "240")]));
@@ -617,7 +618,7 @@ mod tests {
         // `isOpenForEditingFor` gate, which tests the shift date; only its
         // first day's distribution is closed.
         let overnight =
-            EmployeeShift::new(1, 1, 1, today().plus_days(1), ShiftType::Actual, Vec::new())
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today().plus_days(1), ShiftType::Actual, Vec::new())
                 .with_times(Some(at(0, 22)), Some(at(1, 8)))
                 .with_net_hours(10.0)
                 .with_hours_distributions(vec![
@@ -627,7 +628,7 @@ mod tests {
 
         let mut card = card(
             vec![overnight],
-            vec![shift(2, at(0, 22), at(1, 6), 6.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 22), at(1, 6), 6.0, Vec::new())],
         )
         .with_calculation_start_date(today().plus_days(1));
 
@@ -652,16 +653,16 @@ mod tests {
     fn a_premium_row_is_not_a_candidate() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 at(0, 0),
                 at(0, 10),
                 10.0,
                 vec![
                     regular(today(), 6.0),
-                    HoursDistribution::new(1, today(), Some(OVERTIME), 4.0, 0.0),
+                    HoursDistribution::new(PropertyId::from_u128(1), today(), Some(OVERTIME), 4.0, 0.0),
                 ],
             )],
-            vec![shift(2, at(0, 0), at(0, 8), 8.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 8), 8.0, Vec::new())],
         );
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
@@ -691,6 +692,7 @@ mod tests {
 /// gate it is named for. The assertion is unchanged.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeShiftId, HoursDistributionTypeId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
@@ -700,8 +702,8 @@ mod java_parity_tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalTime};
 
-    const REGULAR: i32 = HoursDistributionType::REGULAR_ID;
-    const OVERTIME: i32 = HoursDistributionType::OVERTIME_ID;
+    const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
 
     /// `static today = LocalDate.now()`, pinned.
     fn today() -> LocalDate {
@@ -722,19 +724,19 @@ mod java_parity_tests {
         DateRange::new(today(), today())
     }
 
-    fn distribution(date: LocalDate, type_id: i32, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, date, Some(type_id), hours, 0.0)
+    fn distribution(date: LocalDate, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
+        HoursDistribution::new(PropertyId::from_u128(1), date, Some(type_id), hours, 0.0)
     }
 
     fn shift(
-        id: i32,
+        id: EmployeeShiftId,
         shift_date: LocalDate,
         start: Option<LocalDateTime>,
         end: Option<LocalDateTime>,
         net_hours: f64,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
-        EmployeeShift::new(id, 1, 1, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_times(start, end)
             .with_net_hours(net_hours)
             .with_hours_distributions(distributions)
@@ -755,10 +757,10 @@ mod java_parity_tests {
         for (key, value) in params {
             rule_params.set(*key, *value);
         }
-        RuleItem::new(0, 1, "", RuleClass::ScheduledShiftOtHdr, rule_params)
+        RuleItem::new(RuleItemId::from_u128(0), RuleSetId::from_u128(1), "", RuleClass::ScheduledShiftOtHdr, rule_params)
     }
 
-    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(LocalDate, Option<i32>, f64)> {
+    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(LocalDate, Option<HoursDistributionTypeId>, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -769,7 +771,7 @@ mod java_parity_tests {
     #[test]
     fn shifts_without_both_times_do_not_get_ot() {
         let mut card = card(
-            vec![shift(0, today(), None, None, 0.0, Vec::new())],
+            vec![shift(EmployeeShiftId::from_u128(0), today(), None, None, 0.0, Vec::new())],
             Vec::new(),
         );
 
@@ -783,7 +785,7 @@ mod java_parity_tests {
         let mut card = card(
             vec![
                 shift(
-                    0,
+                    EmployeeShiftId::from_u128(0),
                     today(),
                     Some(at(0, 0, 0)),
                     Some(at(0, 8, 0)),
@@ -804,7 +806,7 @@ mod java_parity_tests {
     fn shifts_that_are_not_open_for_edit_do_not_get_ot() {
         let mut card = card(
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 day(-1),
                 Some(at(-1, 0, 0)),
                 Some(at(-1, 8, 0)),
@@ -823,7 +825,7 @@ mod java_parity_tests {
     fn shifts_that_have_less_hours_than_the_min_shift_length_do_not_get_ot() {
         let mut card = card(
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 0, 0)),
                 Some(at(0, 5, 0)),
@@ -842,7 +844,7 @@ mod java_parity_tests {
     fn shifts_with_no_matching_schedules_do_not_get_ot() {
         let mut card = card(
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 0, 0)),
                 Some(at(0, 8, 0)),
@@ -861,7 +863,7 @@ mod java_parity_tests {
     fn shifts_with_matching_schedules_of_the_same_length_do_not_get_ot() {
         let mut card = card(
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 0, 0)),
                 Some(at(0, 8, 0)),
@@ -869,7 +871,7 @@ mod java_parity_tests {
                 vec![distribution(today(), REGULAR, 8.0)],
             )],
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 0, 0)),
                 Some(at(0, 8, 0)),
@@ -887,7 +889,7 @@ mod java_parity_tests {
     fn shifts_get_ot_distributed_for_the_difference_between_the_shift_and_the_schedule() {
         let mut card = card(
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 0, 0)),
                 Some(at(0, 10, 0)),
@@ -895,7 +897,7 @@ mod java_parity_tests {
                 vec![distribution(today(), REGULAR, 10.0)],
             )],
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 0, 0)),
                 Some(at(0, 8, 0)),
@@ -919,7 +921,7 @@ mod java_parity_tests {
     fn shifts_that_cross_days_get_ot_backfill_distributed() {
         let mut card = card(
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 22, 0)),
                 Some(at(1, 8, 0)),
@@ -930,7 +932,7 @@ mod java_parity_tests {
                 ],
             )],
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 22, 0)),
                 Some(at(1, 6, 0)),
@@ -955,7 +957,7 @@ mod java_parity_tests {
     fn shifts_distribute_ot_to_distributions_with_as_many_hours_as_worked_that_day() {
         let mut card = card(
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 16, 0)),
                 Some(at(1, 2, 0)),
@@ -966,7 +968,7 @@ mod java_parity_tests {
                 ],
             )],
             vec![shift(
-                0,
+                EmployeeShiftId::from_u128(0),
                 today(),
                 Some(at(0, 20, 0)),
                 Some(at(1, 2, 0)),
@@ -996,7 +998,7 @@ mod java_parity_tests {
     fn the_matching_schedule_is_the_one_closest_to_the_shift() {
         let mut card = card(
             vec![shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 today(),
                 Some(at(0, 1, 0)),
                 Some(at(0, 9, 0)),
@@ -1005,7 +1007,7 @@ mod java_parity_tests {
             )],
             vec![
                 shift(
-                    2,
+                    EmployeeShiftId::from_u128(2),
                     today(),
                     Some(at(0, 1, 0)),
                     Some(at(0, 3, 0)),
@@ -1013,7 +1015,7 @@ mod java_parity_tests {
                     Vec::new(),
                 ),
                 shift(
-                    3,
+                    EmployeeShiftId::from_u128(3),
                     today(),
                     Some(at(0, 4, 0)),
                     Some(at(0, 8, 0)),

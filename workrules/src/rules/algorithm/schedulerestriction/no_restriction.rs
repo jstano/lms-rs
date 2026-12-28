@@ -37,6 +37,7 @@ impl ScheduleRestrictionRule for NoRestrictionRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -45,7 +46,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn rule_item() -> RuleItem {
-        RuleItem::new(1, 1, "No restriction", RuleClass::NoSrr, RuleParams::new())
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "No restriction", RuleClass::NoSrr, RuleParams::new())
     }
 
     mod java_parity_tests {
@@ -57,9 +58,9 @@ mod tests {
         fn should_always_return_ok_with_no_message() {
             let dataset = TimeCardData::new();
             let shift = EmployeeShift::new(
-                1,
-                100,
-                1,
+                EmployeeShiftId::from_u128(1),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(1),
                 LocalDate::of(2018, 2, 21),
                 ShiftType::Schedule,
                 Vec::new(),

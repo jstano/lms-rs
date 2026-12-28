@@ -105,6 +105,7 @@ where
 /// Shared test scaffolding.
 #[cfg(test)]
 pub(crate) mod fixtures {
+    use ids::{EarningTypeId, EmployeeId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::rules::algorithm::schedulelabel::fixtures::SavedLabels;
     use crate::rules::ports::AccrualEndingBalance;
@@ -116,17 +117,17 @@ pub(crate) mod fixtures {
     #[derive(Clone, Default)]
     pub struct CountingLabels {
         pub count: i32,
-        pub queries: Rc<RefCell<Vec<(i32, String, DateRange)>>>,
+        pub queries: Rc<RefCell<Vec<(EmployeeId, String, DateRange)>>>,
         pub saved: SavedLabels,
     }
     impl EmployeeScheduleLabelPort for CountingLabels {
         fn save(&mut self, label: &EmployeeScheduleLabel) {
             self.saved.save(label);
         }
-        fn remove_rule_generated_labels_for_period(&mut self, e: i32, p: &DateRange) {
+        fn remove_rule_generated_labels_for_period(&mut self, e: EmployeeId, p: &DateRange) {
             self.saved.remove_rule_generated_labels_for_period(e, p);
         }
-        fn count_employee_labels_matching_text(&self, e: i32, t: &str, p: &DateRange) -> i32 {
+        fn count_employee_labels_matching_text(&self, e: EmployeeId, t: &str, p: &DateRange) -> i32 {
             self.queries.borrow_mut().push((e, t.to_string(), *p));
             self.count
         }
@@ -140,8 +141,8 @@ pub(crate) mod fixtures {
     impl AccrualBalancePort for FixedBalance {
         fn earliest_accrual_balance_on_or_after(
             &self,
-            _e: i32,
-            _a: i32,
+            _e: EmployeeId,
+            _a: EarningTypeId,
             _d: LocalDate,
         ) -> Option<AccrualEndingBalance> {
             self.0
@@ -152,9 +153,9 @@ pub(crate) mod fixtures {
 
     #[test]
     fn the_no_op_rule_returns_an_empty_map() {
-        let employee = Employee::new(0, 1, "x", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new());
         let period = DateRange::new(LocalDate::of(2017, 4, 1), LocalDate::of(2017, 4, 7));
-        let rule_item = RuleItem::new(1, 1, "n", RuleClass::NoOpSchAddnm, Default::default());
+        let rule_item = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "n", RuleClass::NoOpSchAddnm, Default::default());
         assert!(
             NoOpScheduleLabelAddendumRule
                 .execute(&employee, &period, &[], &rule_item)

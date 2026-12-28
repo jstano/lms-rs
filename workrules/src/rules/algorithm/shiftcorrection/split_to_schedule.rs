@@ -26,7 +26,7 @@
 //! For each contiguous schedule, in order, if its start lies strictly inside
 //! the *current* shift and its job or category differs from the current
 //! shift's, the current shift's OUT moves back to the schedule start and a
-//! copy of the schedule — made ACTUAL, id 0, planned shift cleared,
+//! copy of the schedule — made ACTUAL, new id, planned shift cleared,
 //! adjustments cleared — takes the old OUT. The copy becomes the current
 //! shift, so a chain of three schedules cuts twice.
 //!
@@ -34,6 +34,7 @@
 //! `List.contains`; neither `EmployeeShift` nor its list overrides `equals`,
 //! so both are identity. The port compares positions.
 
+use ids::{EmployeeShiftId, EmployeeShiftPunchId};
 use crate::common::dates::is_between_exclusive;
 use crate::common::enums::punch_source::PunchSource;
 use crate::common::enums::punch_type::PunchType;
@@ -93,7 +94,7 @@ impl<S: EmployeeShiftSavePort> ShiftCorrectionRule for SplitToScheduleCorrection
                 };
                 let mut split = schedule.clone();
                 split.set_shift_type(ShiftType::Actual);
-                split.set_id(0);
+                split.set_id(EmployeeShiftId::new());
                 split.set_planned_shift(None);
                 split.clear_schedule_lunch_adjustment();
                 let Some(split_out) = split.punch_index_of_type(PunchType::Out) else {
@@ -117,7 +118,7 @@ impl<S: EmployeeShiftSavePort> ShiftCorrectionRule for SplitToScheduleCorrection
                     .set_rounded_time(schedule_start);
 
                 for index in 0..split.punch_count() {
-                    split.punch_mut(index).set_id(0);
+                    split.punch_mut(index).set_id(EmployeeShiftPunchId::new());
                 }
                 split.set_times_from_punches();
                 current.set_times_from_punches();
@@ -199,6 +200,7 @@ fn contiguous_schedules(shift: &EmployeeShift, time_card: &dyn TimeCard) -> Vec<
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, JobId, RuleItemId, RuleSetId, ShiftCategoryId};
     use super::*;
     use crate::entity::employee_shift_punch::EmployeeShiftPunch;
     use crate::entity::time_card::TimeCardData;
@@ -207,10 +209,10 @@ mod tests {
     use joda_rs::{LocalDate, LocalDateTime};
     use std::cell::Cell;
 
-    const FRONT_DESK: i32 = 1;
-    const HOSTESS: i32 = 2;
-    const DEF_CATEGORY: i32 = 1;
-    const TRAINING: i32 = 2;
+    const FRONT_DESK: JobId = JobId::from_u128(1);
+    const HOSTESS: JobId = JobId::from_u128(2);
+    const DEF_CATEGORY: ShiftCategoryId = ShiftCategoryId::from_u128(1);
+    const TRAINING: ShiftCategoryId = ShiftCategoryId::from_u128(2);
 
     #[derive(Default)]
     struct CountingSave(Cell<u32>);
@@ -229,29 +231,29 @@ mod tests {
         shift_type: ShiftType,
         start: LocalDateTime,
         end: LocalDateTime,
-        category: i32,
-        job: i32,
+        category: ShiftCategoryId,
+        job: JobId,
     ) -> EmployeeShift {
         EmployeeShift::new(
-            0,
-            100,
+            EmployeeShiftId::from_u128(0),
+            EmployeeId::from_u128(100),
             job,
             LocalDate::of(2013, 4, 1),
             shift_type,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Manual, start),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Manual, end),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Manual, start),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Manual, end),
             ],
         )
         .with_times(Some(start), Some(end))
         .with_shift_category_id(Some(category))
     }
 
-    fn actual(s: LocalDateTime, e: LocalDateTime, category: i32, job: i32) -> EmployeeShift {
+    fn actual(s: LocalDateTime, e: LocalDateTime, category: ShiftCategoryId, job: JobId) -> EmployeeShift {
         shift(ShiftType::Actual, s, e, category, job)
     }
 
-    fn sched(s: LocalDateTime, e: LocalDateTime, category: i32, job: i32) -> EmployeeShift {
+    fn sched(s: LocalDateTime, e: LocalDateTime, category: ShiftCategoryId, job: JobId) -> EmployeeShift {
         shift(ShiftType::Schedule, s, e, category, job)
     }
 
@@ -288,8 +290,8 @@ mod tests {
             .with_schedules(schedules);
         let mut shift = shift;
         let item = RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "split",
             RuleClass::SplitToScheduleScr,
             rule_params! { INCLUDE_MANAGER_EDITS_PROP => include_manager_edits },
@@ -322,6 +324,17 @@ mod tests {
                 actual(time(12, 0), time(19, 0), DEF_CATEGORY, HOSTESS),
             ]
         ));
+    }
+
+    /// Java tells shifts apart by identity; the rules here compare IDs.
+    #[test]
+    fn each_split_shift_has_its_own_id() {
+        let s = actual(time(9, 0), time(19, 0), DEF_CATEGORY, FRONT_DESK);
+        let third = sched(time(16, 0), time(19, 0), DEF_CATEGORY, FRONT_DESK);
+        let (card, saves) = run(s, vec![sched1(), sched2(), third], "true");
+
+        assert_eq!(saves, 2);
+        assert_ne!(card.shifts()[1].id(), card.shifts()[2].id());
     }
 
     #[test]
@@ -433,14 +446,14 @@ mod tests {
     #[test]
     fn shift_with_errors() {
         let s = EmployeeShift::new(
-            0,
-            100,
+            EmployeeShiftId::from_u128(0),
+            EmployeeId::from_u128(100),
             FRONT_DESK,
             LocalDate::of(2013, 4, 1),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::Back, PunchSource::Manual, time(8, 0)),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Manual, time(16, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::Back, PunchSource::Manual, time(8, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Manual, time(16, 0)),
             ],
         )
         .with_times(Some(time(8, 0)), Some(time(16, 0)))
@@ -459,13 +472,13 @@ mod tests {
     fn shifts_with_multiple_punches() {
         let s = actual(time(8, 0), time(16, 0), DEF_CATEGORY, FRONT_DESK)
             .with_punch(EmployeeShiftPunch::new(
-                3,
+                EmployeeShiftPunchId::from_u128(3),
                 PunchType::Break,
                 PunchSource::Manual,
                 time(11, 0),
             ))
             .with_punch(EmployeeShiftPunch::new(
-                4,
+                EmployeeShiftPunchId::from_u128(4),
                 PunchType::Back,
                 PunchSource::Manual,
                 time(15, 0),
@@ -502,9 +515,9 @@ mod tests {
             .find(|s| s.job_id() == HOSTESS)
             .expect("a split exists");
         assert_eq!(split.shift_type(), ShiftType::Actual);
-        assert_eq!(split.id(), 0);
+        assert_ne!(split.id(), EmployeeShiftId::from_u128(1), "not the split shift's own id");
         assert!(split.planned_shift().is_none());
-        assert!(split.punches().iter().all(|p| p.id() == 0));
+        assert!(split.punches().iter().all(|p| p.id().uuid().get_version_num() == 7));
     }
 
     #[test]

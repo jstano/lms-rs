@@ -19,6 +19,7 @@
 //! Nothing is asked if no certification is expiring. The response only dismisses the message:
 //! `handleResponse` is a no-op and the offline method returns `null`.
 
+use ids::CertificationId;
 use super::config::{
     CertificationExpirationRuleConfig, NOTIFY_ON_BACK_PUNCH, NOTIFY_ON_BREAK_PUNCH,
     NOTIFY_ON_IN_PUNCH, NOTIFY_ON_OUT_PUNCH, START_DAYS_UNTIL_EXPIRATION,
@@ -71,7 +72,7 @@ impl<A: LaborStructurePort, P: CurrentPropertyIdPort> CertificationExpirationRul
     fn has_job_status_for_certification(
         &self,
         employee: &Employee,
-        certification_id: i32,
+        certification_id: CertificationId,
         date: LocalDate,
     ) -> bool {
         let property_id = self.current_property.property_id();
@@ -80,7 +81,7 @@ impl<A: LaborStructurePort, P: CurrentPropertyIdPort> CertificationExpirationRul
             .iter()
             .any(|status| {
                 self.labor_structures
-                    .find_by_id(status.job_id())
+                    .find_by_id(status.job_id().into())
                     .is_some_and(|job| {
                         job.property_id() == property_id
                             && job.certification_ids().contains(&certification_id)
@@ -188,6 +189,7 @@ impl<A: LaborStructurePort, P: CurrentPropertyIdPort> PostPunchRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, JobId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::labor_structure::LaborStructure;
@@ -196,21 +198,21 @@ mod tests {
     use crate::rule_params;
     use crate::rules::rule_class::RuleClass;
 
-    const CLOCK_PROPERTY: i32 = 1;
-    const JOB: i32 = 5;
-    const DRIVING: i32 = 1;
-    const GAMING: i32 = 2;
-    const INFINITE: i32 = 3;
+    const CLOCK_PROPERTY: PropertyId = PropertyId::from_u128(1);
+    const JOB: JobId = JobId::from_u128(5);
+    const DRIVING: CertificationId = CertificationId::from_u128(1);
+    const GAMING: CertificationId = CertificationId::from_u128(2);
+    const INFINITE: CertificationId = CertificationId::from_u128(3);
     const START_FORWARD: i64 = 5;
     const END_FORWARD: i64 = 10;
 
     struct Jobs {
-        certifications: Vec<i32>,
-        property: i32,
+        certifications: Vec<CertificationId>,
+        property: PropertyId,
     }
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
-            (id == JOB).then(|| {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
+            (id == JOB.into()).then(|| {
                 LaborStructure::new(id, self.property, "job", "J", None)
                     .with_certification_ids(self.certifications.clone())
             })
@@ -218,7 +220,7 @@ mod tests {
     }
     struct ClockProperty;
     impl CurrentPropertyIdPort for ClockProperty {
-        fn property_id(&self) -> i32 {
+        fn property_id(&self) -> PropertyId {
             CLOCK_PROPERTY
         }
     }
@@ -229,7 +231,7 @@ mod tests {
     fn punch(kind: UFTCPunchType) -> PunchLog {
         PunchLog::new(today().at_start_of_day().plus_hours(9), kind)
     }
-    fn cert(id: i32, name: &str, from: i64, to: i64) -> EmployeeCertification {
+    fn cert(id: CertificationId, name: &str, from: i64, to: i64) -> EmployeeCertification {
         EmployeeCertification::new(id, name, today().plus_days(from), today().plus_days(to))
     }
     fn certs() -> Vec<EmployeeCertification> {
@@ -242,12 +244,12 @@ mod tests {
     /// The Groovy's status: active only from `start forward` to `end forward` days out.
     fn employee(certifications: Vec<EmployeeCertification>) -> Employee {
         Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             CLOCK_PROPERTY,
             "emp",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 today().plus_days(START_FORWARD),
                 today().plus_days(END_FORWARD),
@@ -260,8 +262,8 @@ mod tests {
     }
     fn item() -> RuleItem {
         RuleItem::new(
-            3,
-            1,
+            RuleItemId::from_u128(3),
+            RuleSetId::from_u128(1),
             "ce",
             RuleClass::CertExpirationPpr,
             rule_params! {
@@ -273,8 +275,8 @@ mod tests {
     fn run(
         kind: UFTCPunchType,
         emp: Employee,
-        job_certifications: Vec<i32>,
-        property: i32,
+        job_certifications: Vec<CertificationId>,
+        property: PropertyId,
     ) -> Vec<RequestForPostPunchResponse> {
         let card = TimeCardData::new().with_employee(emp);
         CertificationExpirationRule::new(
@@ -309,7 +311,7 @@ mod tests {
             assert_eq!(r[0].responses().len(), 1);
             assert_eq!(r[0].responses()[0].code(), PostPunchResponse::Ok.code());
             assert_eq!(r[0].message(), message(), "{kind:?}");
-            assert_eq!(r[0].rule_item_id(), 3);
+            assert_eq!(r[0].rule_item_id(), RuleItemId::from_u128(3));
         }
     }
 
@@ -356,11 +358,11 @@ mod tests {
         let rule = CertificationExpirationRule::new(
             Jobs {
                 certifications: vec![],
-                property: 1,
+                property: PropertyId::from_u128((1) as u128),
             },
             ClockProperty,
         );
-        let request = RequestForPostPunchResponse::new(punch(UFTCPunchType::In), 3, vec![], "");
+        let request = RequestForPostPunchResponse::new(punch(UFTCPunchType::In), RuleItemId::from_u128(3), vec![], "");
         assert_eq!(
             rule.handle_response(&TimeCardData::new(), &request, &item(), "RS"),
             Ok(None)
@@ -384,7 +386,7 @@ mod tests {
                 UFTCPunchType::In,
                 employee(certs()),
                 vec![DRIVING, GAMING],
-                99
+                PropertyId::from_u128((99) as u128)
             )
             .is_empty()
         );
@@ -412,12 +414,12 @@ mod tests {
     fn the_job_status_is_checked_on_the_last_day_of_the_window() {
         // A status that ends the day before the window closes does not count.
         let short = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             CLOCK_PROPERTY,
             "emp",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 today().minus_days(10),
                 today().plus_days(END_FORWARD - 1),
@@ -461,8 +463,8 @@ mod tests {
     fn all_four_punch_types_are_on_by_default() {
         let card = TimeCardData::new().with_employee(employee(certs()));
         let bare = RuleItem::new(
-            3,
-            1,
+            RuleItemId::from_u128(3),
+            RuleSetId::from_u128(1),
             "ce",
             RuleClass::CertExpirationPpr,
             rule_params! { START_DAYS_UNTIL_EXPIRATION => "5", STOP_DAYS_UNTIL_EXPIRATION => "10" },
@@ -470,7 +472,7 @@ mod tests {
         let rule = CertificationExpirationRule::new(
             Jobs {
                 certifications: vec![DRIVING],
-                property: 1,
+                property: PropertyId::from_u128((1) as u128),
             },
             ClockProperty,
         );

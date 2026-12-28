@@ -44,7 +44,7 @@ impl EarliestStartLatestEndTimeRule {
         params: &RuleParams,
     ) -> bool {
         let shift_day_of_week = translate_dow_from_iso(shift_date.day_of_week().value());
-        crate::common::json_ids::ids_for_key(DOW_MULTIPLE_PROP, params).contains(&shift_day_of_week)
+        crate::common::json_ids::ints_for_key(DOW_MULTIPLE_PROP, params).contains(&shift_day_of_week)
     }
 
     fn shift_falls_within_configured_times(
@@ -117,6 +117,7 @@ impl ScheduleRestrictionRule for EarliestStartLatestEndTimeRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -125,8 +126,8 @@ mod tests {
 
     fn rule_item(params: RuleParams) -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "Earliest start / latest end",
             RuleClass::EarliestStartLatestEndSrr,
             params,
@@ -134,7 +135,7 @@ mod tests {
     }
 
     fn shift_with_times(shift_date: LocalDate, start: &str, end: &str) -> EmployeeShift {
-        EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Schedule, Vec::new()).with_times(
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new()).with_times(
             Some(shift_date.at_time(LocalTime::parse(start))),
             Some(shift_date.at_time(LocalTime::parse(end))),
         )
@@ -149,7 +150,7 @@ mod tests {
         fn a_shift_that_falls_on_a_day_that_is_not_configured_is_not_restricted() {
             let dataset = TimeCardData::new();
             let shift_date = LocalDate::of(2018, 2, 28);
-            let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Schedule, Vec::new());
+            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new());
             let params = rule_params! { DOW_MULTIPLE_PROP => "[0,1,2,3,5,6]" };
 
             let result = EarliestStartLatestEndTimeRule.can_employee_work_shift(
@@ -236,7 +237,7 @@ mod tests {
             // both), so this asserts the *acceptable window*'s own midnight
             // rollover, not anything about how the shift's own end date is
             // constructed.
-            let shift = EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Schedule, Vec::new())
+            let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new())
                 .with_times(
                     Some(shift_date.at_time(LocalTime::parse("20:00:01"))),
                     Some(shift_date.at_time(LocalTime::parse("04:59:59"))),

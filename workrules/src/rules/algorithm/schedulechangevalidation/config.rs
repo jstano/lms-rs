@@ -13,6 +13,7 @@
 //!
 //! Display names in validation messages are placeholders; conditions are exact.
 
+use ids::EarningTypeId;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
 use crate::rules::rule_config::{RuleConfig, ValidationResults};
@@ -36,7 +37,7 @@ fn base_defaults() -> RuleParams {
     p.set(USE_PP_START_DATE, "false");
     p.set(MIN_SHIFT_LENGTH, "4.0");
     p.set(MAX_SHIFT_LENGTH, "10.0");
-    p.set(EARNING_TYPE, "0");
+    p.set(EARNING_TYPE, "");
     p.set(EARNING_AMOUNT, "1");
     p
 }
@@ -74,7 +75,7 @@ fn validate_base(p: &RuleParams, r: &mut ValidationResults) {
             "{name}: Max Shift Length must be greater than Min Shift Length"
         ));
     }
-    if p.int_at(EARNING_TYPE) <= 0 {
+    if p.try_id_at::<EarningTypeId>(EARNING_TYPE).is_none() {
         r.push(format!("{name}: Earning Type must be selected"));
     }
 }
@@ -163,7 +164,7 @@ mod tests {
 
     #[test]
     fn thresholds_lengths_and_the_earning_type_are_validated() {
-        let ok = rule_params! { EARNING_TYPE => "5" };
+        let ok = rule_params! { EARNING_TYPE => "00000000-0000-0000-0000-000000000005" };
         assert!(ShiftModificationPenaltyRuleConfig.validate(&ok).is_empty());
         // The default earning type 0 is "not selected".
         assert_eq!(
@@ -173,7 +174,7 @@ mod tests {
             1
         );
         let bad = rule_params! {
-            EARNING_TYPE => "5", FIRST_THRESHOLD => "1", SECOND_THRESHOLD => "1",
+            EARNING_TYPE => "00000000-0000-0000-0000-000000000005", FIRST_THRESHOLD => "1", SECOND_THRESHOLD => "1",
             MIN_SHIFT_LENGTH => "5", MAX_SHIFT_LENGTH => "4", MIN_ADJUSTMENT_THRESHOLD => "-1"
         };
         assert_eq!(AddHoursPenaltyRuleConfig.validate(&bad).len(), 3);

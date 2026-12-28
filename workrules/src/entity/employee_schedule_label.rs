@@ -7,25 +7,26 @@
 //! it. The rule item id and `extraData` come across for the `schedulelabel` and
 //! `schedulelabeladdendum` families that write them.
 
+use ids::{EmployeeId, RuleItemId, ScheduleLabelId};
 use crate::common::enums::label_source::LabelSource;
 use joda_rs::LocalDate;
 
 /// A label on an employee's day. `EmployeeScheduleLabel`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmployeeScheduleLabel {
-    employee_id: i32,
+    employee_id: EmployeeId,
     date: LocalDate,
     label: String,
     source: LabelSource,
-    rule_item_id: Option<i32>,
-    id: i32,
+    rule_item_id: Option<RuleItemId>,
+    id: ScheduleLabelId,
     extra_data: Option<String>,
 }
 
 impl EmployeeScheduleLabel {
     /// Build a label.
     pub fn new(
-        employee_id: i32,
+        employee_id: EmployeeId,
         date: LocalDate,
         label: impl Into<String>,
         source: LabelSource,
@@ -36,27 +37,27 @@ impl EmployeeScheduleLabel {
             label: label.into(),
             source,
             rule_item_id: None,
-            id: 0,
+            id: ScheduleLabelId::new(),
             extra_data: None,
         }
     }
 
     /// Record the rule item that made this label. `setRuleItemID()`.
     #[must_use]
-    pub fn with_rule_item_id(mut self, rule_item_id: i32) -> Self {
+    pub fn with_rule_item_id(mut self, rule_item_id: RuleItemId) -> Self {
         self.rule_item_id = Some(rule_item_id);
         self
     }
 
     /// Set the database id. `setId()`.
     #[must_use]
-    pub fn with_id(mut self, id: i32) -> Self {
+    pub fn with_id(mut self, id: ScheduleLabelId) -> Self {
         self.id = id;
         self
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> ScheduleLabelId {
         self.id
     }
 
@@ -71,12 +72,12 @@ impl EmployeeScheduleLabel {
     }
 
     /// `getRuleItemID()`.
-    pub fn rule_item_id(&self) -> Option<i32> {
+    pub fn rule_item_id(&self) -> Option<RuleItemId> {
         self.rule_item_id
     }
 
     /// `getEmployeeID()`.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 

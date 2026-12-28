@@ -18,6 +18,7 @@
 //!   window fail — beyond those, the punch is treated as unscheduled and
 //!   allowed through.
 
+use ids::JobId;
 use crate::common::enums::uftc_punch_type::UFTCPunchType;
 use crate::entity::employee::Employee;
 use crate::entity::punch_log::PunchLog;
@@ -66,7 +67,7 @@ impl PunchValidationRule for SchedLockoutOutPunchValidationRule {
         &self,
         employee: Option<&Employee>,
         punch_log: Option<&PunchLog>,
-        job_id: i32,
+        job_id: JobId,
         scheduled_shifts: &[ScheduleShiftForPunchValidation],
         params: &RuleParams,
     ) -> TimeClockServerResult {
@@ -196,7 +197,9 @@ fn in_warning_period(
 }
 
 #[cfg(test)]
+#[allow(clippy::too_many_arguments)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId};
     use super::*;
     use crate::rule_params;
     use joda_rs::LocalDateTime;
@@ -210,22 +213,22 @@ mod tests {
         // The base measures from the start; this rule overrides that. The
         // second schedule starts later but ends nearer the punch.
         let schedules = [
-            ScheduleShiftForPunchValidation::new(1, at(8, 0), at(16, 0)),
-            ScheduleShiftForPunchValidation::new(2, at(15, 0), at(17, 30)),
+            ScheduleShiftForPunchValidation::new(JobId::from_u128(1), at(8, 0), at(16, 0)),
+            ScheduleShiftForPunchValidation::new(JobId::from_u128(2), at(15, 0), at(17, 30)),
         ];
 
         assert_eq!(
             closest_schedule_by_end(&schedules, at(17, 0))
                 .unwrap()
                 .job_id(),
-            2
+            JobId::from_u128(2)
         );
         // And the base, for contrast, would pick the first.
         assert_eq!(
             super::super::find_closest_schedule_to_punch(&schedules, at(17, 0))
                 .unwrap()
                 .job_id(),
-            2
+            JobId::from_u128(2)
         );
     }
 
@@ -259,13 +262,13 @@ mod tests {
         use joda_rs::LocalDate;
 
         let employee = Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Alex Kim",
             vec![EmployeeJobStatus::new(
-                1,
-                100,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(1),
                 LocalDate::of(2010, 1, 1),
                 LocalDate::of(2010, 12, 31),
                 EmployeePayType::Hourly,
@@ -278,7 +281,7 @@ mod tests {
         let result = SchedLockoutOutPunchValidationRule.execute(
             Some(&employee),
             Some(&punch),
-            1,
+            JobId::from_u128(1),
             &[],
             &rule_params! {
                 LOCKOUT => "true",
@@ -302,10 +305,10 @@ mod tests {
 /// asserted by resource key rather than resolved string, as elsewhere.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId};
     // The transcribed `where:` tables carry one parameter per Groovy column,
     // which is what makes them checkable against the spec side by side.
-    #![allow(clippy::too_many_arguments)]
-
+    
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -321,13 +324,13 @@ mod java_parity_tests {
     /// — every job resolves, so the invalid-job branch is never taken.
     fn employee() -> Employee {
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Mock",
             vec![EmployeeJobStatus::new(
-                1,
-                100,
-                0,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(0),
                 LocalDate::of(2010, 1, 1),
                 LocalDate::of(2010, 12, 31),
                 EmployeePayType::Hourly,
@@ -340,9 +343,9 @@ mod java_parity_tests {
     /// The spec's schedules: one ending at noon, one ending nine hours later.
     fn scheduled_shifts() -> Vec<ScheduleShiftForPunchValidation> {
         vec![
-            ScheduleShiftForPunchValidation::new(1, noon_today().minus_hours(1), noon_today()),
+            ScheduleShiftForPunchValidation::new(JobId::from_u128(1), noon_today().minus_hours(1), noon_today()),
             ScheduleShiftForPunchValidation::new(
-                2,
+                JobId::from_u128(2),
                 noon_today().plus_hours(9),
                 noon_today().plus_hours(10),
             ),
@@ -358,7 +361,7 @@ mod java_parity_tests {
         SchedLockoutOutPunchValidationRule.execute(
             Some(&employee()),
             Some(&punch),
-            0,
+            JobId::from_u128(0),
             scheduled_shifts,
             &params,
         )
@@ -375,7 +378,7 @@ mod java_parity_tests {
     #[test]
     fn not_selecting_lockout_or_warn_always_returns_a_successful_result() {
         let result =
-            SchedLockoutOutPunchValidationRule.execute(None, None, 0, &[], &RuleParams::new());
+            SchedLockoutOutPunchValidationRule.execute(None, None, JobId::from_u128(0), &[], &RuleParams::new());
         assert!(result.is_success());
     }
 
@@ -391,7 +394,7 @@ mod java_parity_tests {
         let result = SchedLockoutOutPunchValidationRule.execute(
             None,
             Some(&punch),
-            0,
+            JobId::from_u128(0),
             &[],
             &rule_params! { LOCKOUT => "true" },
         );
@@ -406,7 +409,7 @@ mod java_parity_tests {
         let result = SchedLockoutOutPunchValidationRule.execute(
             Some(&employee()),
             Some(&punch),
-            99,
+            JobId::from_u128(99),
             &[],
             &rule_params! { LOCKOUT => "true" },
         );
@@ -585,11 +588,11 @@ mod java_parity_tests {
         // override observable.
         let schedules = vec![
             ScheduleShiftForPunchValidation::new(
-                2,
+                JobId::from_u128(2),
                 noon_today().plus_hours(9),
                 noon_today().plus_hours(10),
             ),
-            ScheduleShiftForPunchValidation::new(1, noon_today().minus_hours(1), noon_today()),
+            ScheduleShiftForPunchValidation::new(JobId::from_u128(1), noon_today().minus_hours(1), noon_today()),
         ];
 
         let result = run(

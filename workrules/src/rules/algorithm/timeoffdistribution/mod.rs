@@ -19,8 +19,9 @@ pub mod config;
 pub mod even_spread;
 pub mod front_load;
 
+use ids::EarningTypeId;
 use crate::common::dates::translate_dow_from_iso;
-use crate::common::json_ids::ids_for_key;
+use crate::common::json_ids::ints_for_key;
 use crate::entity::employee::Employee;
 use crate::entity::employee_time_off::EmployeeTimeOff;
 use crate::entity::rule_item::RuleItem;
@@ -59,7 +60,7 @@ pub(crate) fn eligible_dates(
     defaults: &crate::rules::params::RuleParams,
 ) -> Vec<LocalDate> {
     let params = rule_item.params().fixed(defaults);
-    let dow_ids = ids_for_key(DOW_PROP, &params);
+    let dow_ids = ints_for_key(DOW_PROP, &params);
     time_off
         .to_date_range()
         .dates()
@@ -80,12 +81,16 @@ pub(crate) fn create_distribution(
     earning_types: &dyn EarningTypePort,
     date: LocalDate,
     hours: f64,
-    default_earning_id: i32,
+    default_earning_id: Option<EarningTypeId>,
 ) -> Option<TorDistribution> {
     let job_id = employee.home_employee_job_status(date)?.job_id();
     let earning_type_id = time_off
         .default_earning_type_id()
-        .or_else(|| earning_types.find_by_id(default_earning_id).map(|t| t.id()));
+        .or_else(|| {
+            default_earning_id
+                .and_then(|id| earning_types.find_by_id(id))
+                .map(|t| t.id())
+        });
     Some(TorDistribution::new(date, hours, job_id, earning_type_id))
 }
 
@@ -93,8 +98,8 @@ pub(crate) fn create_distribution(
 pub(crate) fn default_earning_id(
     rule_item: &RuleItem,
     defaults: &crate::rules::params::RuleParams,
-) -> i32 {
-    rule_item.params().fixed(defaults).int_at(DEFAULT_EARNING)
+) -> Option<EarningTypeId> {
+    rule_item.params().fixed(defaults).id_at(DEFAULT_EARNING)
 }
 
 /// Dispatch for the three time-off-distribution rules. `RuleImplFactory`, narrowed

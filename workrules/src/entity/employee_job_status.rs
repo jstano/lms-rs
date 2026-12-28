@@ -6,6 +6,7 @@
 //! at what rate. 17 of the 32 rule families read it — usually to find the rate
 //! to price an earning at, via the pay type.
 
+use ids::{EmployeeId, EmployeeJobStatusId, JobId, SalaryDistId};
 use crate::common::enums::employee_pay_type::EmployeePayType;
 use crate::entity::salary_dist::SalaryDist;
 use joda_rs::LocalDate;
@@ -13,9 +14,9 @@ use joda_rs::LocalDate;
 /// An employee's standing in one job over a period. `EmployeeJobStatus`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EmployeeJobStatus {
-    id: i32,
-    employee_id: i32,
-    job_id: i32,
+    id: EmployeeJobStatusId,
+    employee_id: EmployeeId,
+    job_id: JobId,
     start_date: LocalDate,
     end_date: LocalDate,
     pay_type: EmployeePayType,
@@ -24,7 +25,7 @@ pub struct EmployeeJobStatus {
     piece_rate: f64,
     contract_hours: Option<f64>,
     contract_days: f64,
-    salary_dist_id: Option<i32>,
+    salary_dist_id: Option<SalaryDistId>,
     salary_dist: Option<SalaryDist>,
     annual_based: bool,
     seniority_date: Option<LocalDate>,
@@ -35,9 +36,9 @@ impl EmployeeJobStatus {
     /// Build a job status.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        id: i32,
-        employee_id: i32,
-        job_id: i32,
+        id: EmployeeJobStatusId,
+        employee_id: EmployeeId,
+        job_id: JobId,
         start_date: LocalDate,
         end_date: LocalDate,
         pay_type: EmployeePayType,
@@ -74,7 +75,7 @@ impl EmployeeJobStatus {
         annual_rate: f64,
         piece_rate: f64,
         contract_hours: Option<f64>,
-        salary_dist_id: Option<i32>,
+        salary_dist_id: Option<SalaryDistId>,
     ) -> Self {
         self.annual_rate = annual_rate;
         self.piece_rate = piece_rate;
@@ -91,17 +92,17 @@ impl EmployeeJobStatus {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> EmployeeJobStatusId {
         self.id
     }
 
     /// `getEmployee().getID()`.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
@@ -153,7 +154,7 @@ impl EmployeeJobStatus {
     }
 
     /// `getSalaryDist().getID()`: the attached distribution's id, else the stored one.
-    pub fn salary_dist_id(&self) -> Option<i32> {
+    pub fn salary_dist_id(&self) -> Option<SalaryDistId> {
         self.salary_dist
             .as_ref()
             .map(SalaryDist::id)
@@ -267,9 +268,9 @@ mod tests {
 
     fn status() -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
-            200,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 1),
             LocalDate::of(2010, 12, 31),
             EmployeePayType::Hourly,
@@ -281,8 +282,8 @@ mod tests {
     #[test]
     fn a_status_carries_its_rate_and_pay_type() {
         let s = status();
-        assert_eq!(s.employee_id(), 100);
-        assert_eq!(s.job_id(), 200);
+        assert_eq!(s.employee_id(), EmployeeId::from_u128(100));
+        assert_eq!(s.job_id(), JobId::from_u128(200));
         assert_eq!(s.pay_type(), EmployeePayType::Hourly);
         assert_eq!(s.hourly_rate(), 12.50);
         assert!(s.home());
@@ -308,10 +309,10 @@ mod tests {
 
     #[test]
     fn the_salaried_fields_can_be_attached() {
-        let s = status().with_salaried_fields(52_000.0, 0.0, Some(37.5), Some(3));
+        let s = status().with_salaried_fields(52_000.0, 0.0, Some(37.5), Some(SalaryDistId::from_u128(3)));
         assert_eq!(s.annual_rate(), 52_000.0);
         assert_eq!(s.contract_hours(), Some(37.5));
-        assert_eq!(s.salary_dist_id(), Some(3));
+        assert_eq!(s.salary_dist_id(), Some(SalaryDistId::from_u128(3)));
     }
 
     #[test]
@@ -320,9 +321,9 @@ mod tests {
         assert!(hourly.pay_type().is_hourly_rate_based());
 
         let salaried = EmployeeJobStatus::new(
-            2,
-            100,
-            200,
+            EmployeeJobStatusId::from_u128(2),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 1),
             LocalDate::of(2010, 12, 31),
             EmployeePayType::SalariedExempt,

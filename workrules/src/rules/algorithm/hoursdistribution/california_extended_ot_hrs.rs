@@ -62,6 +62,7 @@
 //! accumulator, whose field nothing reads. The Java spec case named for it
 //! passes on the strength of its *other* parameter; see the parity module.
 
+use ids::{HoursDistributionTypeId, RuleItemId};
 use crate::common::numbers::round_hours;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
@@ -97,8 +98,8 @@ impl<P: EmployeeShiftConsecutiveDaysPort> CaliforniaExtendedOTHrsRule<P> {
 
 /// The two bucket ids this rule writes into.
 struct Buckets {
-    overtime: i32,
-    double_time: i32,
+    overtime: HoursDistributionTypeId,
+    double_time: HoursDistributionTypeId,
 }
 
 impl<P: EmployeeShiftConsecutiveDaysPort> HoursDistributionRule for CaliforniaExtendedOTHrsRule<P> {
@@ -237,7 +238,7 @@ fn create_new_distribution(
     distribution_index: usize,
     buckets: &Buckets,
     pay_dt: bool,
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     weekly: &mut WeeklyAccumulator,
     daily: &mut DailyAccumulator,
 ) {
@@ -258,7 +259,7 @@ fn create_new_distribution(
 
     if time_card.is_open_for_editing_on(date) && shift_ot > 0.0 {
         let shift = &mut time_card.shifts_mut()[shift_index];
-        let mut premium = |hours: f64, bucket: i32| {
+        let mut premium = |hours: f64, bucket: HoursDistributionTypeId| {
             let row = create_premium_distribution_at_rate(
                 &shift.hours_distributions()[distribution_index],
                 hours,
@@ -298,7 +299,7 @@ fn convert_all_ot_hours_to_dt_hours(
     time_card: &mut dyn TimeCard,
     shift_index: usize,
     buckets: &Buckets,
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     date: LocalDate,
 ) {
     let shift = &mut time_card.shifts_mut()[shift_index];
@@ -341,6 +342,7 @@ fn convert_all_ot_hours_to_dt_hours(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
@@ -353,10 +355,10 @@ mod tests {
     use crate::rules::params::RuleParams;
     use crate::rules::rule_class::RuleClass;
 
-    pub(super) const JOB: i32 = 11;
-    pub(super) const REGULAR: i32 = 1;
-    pub(super) const OVERTIME: i32 = 2;
-    pub(super) const DOUBLE_TIME: i32 = 3;
+    pub(super) const JOB: JobId = JobId::from_u128(11);
+    pub(super) const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    pub(super) const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
+    pub(super) const DOUBLE_TIME: HoursDistributionTypeId = HoursDistributionType::DT_ID;
 
     /// The DAO, answering a fixed prior-days count.
     pub(super) struct PriorDays(pub i32);
@@ -368,7 +370,7 @@ mod tests {
         fn prior_consecutive_days_worked_including_earnings(
             &self,
             _time_card: &dyn TimeCard,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> i32 {
             self.0
         }
@@ -376,12 +378,12 @@ mod tests {
 
     pub(super) fn employee(pay_type: EmployeePayType) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2009, 1, 1),
                 LocalDate::of(2099, 12, 31),
@@ -393,13 +395,13 @@ mod tests {
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
     }
 
     /// `newEmployeeShift(netHours, date)` — one regular distribution on the
     /// shift date carrying the whole shift.
-    pub(super) fn shift(id: i32, hours: f64, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, 1, JOB, date, ShiftType::Actual, Vec::new())
+    pub(super) fn shift(id: EmployeeShiftId, hours: f64, date: LocalDate) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_net_hours(hours)
             .with_hours_distributions(vec![regular(date, hours)])
     }
@@ -416,11 +418,11 @@ mod tests {
         for (key, value) in params {
             rule_params.set(*key, *value);
         }
-        RuleItem::new(99, 1, "", RuleClass::CaExtHdr, rule_params)
+        RuleItem::new(RuleItemId::from_u128(99), RuleSetId::from_u128(1), "", RuleClass::CaExtHdr, rule_params)
     }
 
     /// The hours on a shift's row of a given bucket, or zero if it has none.
-    pub(super) fn hours_of(card: &TimeCardData, shift_index: usize, type_id: i32) -> f64 {
+    pub(super) fn hours_of(card: &TimeCardData, shift_index: usize, type_id: HoursDistributionTypeId) -> f64 {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -436,15 +438,15 @@ mod tests {
     /// week 11-22..11-28 and the calculation opening on 11-22.
     fn fixture() -> TimeCardData {
         card(vec![
-            shift(1, 12.0, day(21)),
-            shift(2, 8.0, day(22)),
-            shift(3, 6.32, day(23)),
-            shift(4, 8.0, day(24)),
-            shift(5, 8.5, day(25)),
-            shift(6, 12.54, day(26)),
-            shift(7, 8.0, day(27)),
-            shift(8, 8.5, day(28)),
-            shift(9, 12.0, day(29)),
+            shift(EmployeeShiftId::from_u128(1), 12.0, day(21)),
+            shift(EmployeeShiftId::from_u128(2), 8.0, day(22)),
+            shift(EmployeeShiftId::from_u128(3), 6.32, day(23)),
+            shift(EmployeeShiftId::from_u128(4), 8.0, day(24)),
+            shift(EmployeeShiftId::from_u128(5), 8.5, day(25)),
+            shift(EmployeeShiftId::from_u128(6), 12.54, day(26)),
+            shift(EmployeeShiftId::from_u128(7), 8.0, day(27)),
+            shift(EmployeeShiftId::from_u128(8), 8.5, day(28)),
+            shift(EmployeeShiftId::from_u128(9), 12.0, day(29)),
         ])
         .with_calculation_start_date(day(22))
         .with_dataset_start_date(day(21))
@@ -467,7 +469,7 @@ mod tests {
         for shift in card.shifts() {
             for row in shift.hours_distributions() {
                 if !row.is_of_type(REGULAR) {
-                    assert_eq!(row.hours_rule_item_id(), Some(99));
+                    assert_eq!(row.hours_rule_item_id(), Some(RuleItemId::from_u128(99)));
                     assert_eq!(row.premium_rate(), 0.0);
                     assert_eq!(row.rate_rule_item_id(), None);
                     assert_eq!(row.original_hours(), 0.0);
@@ -546,6 +548,7 @@ mod tests {
 /// `with_dataset_start_date`.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeShiftId, PropertyId};
     use super::tests::{
         DOUBLE_TIME, JOB, OVERTIME, PriorDays, REGULAR, card, employee, hours_of, item, regular,
         shift,
@@ -565,15 +568,15 @@ mod java_parity_tests {
     /// The `setup()` fixture: nine shifts either side of the week.
     fn fixture() -> TimeCardData {
         card(vec![
-            shift(1, 12.0, nov(21)),
-            shift(2, 8.0, nov(22)),
-            shift(3, 6.32, nov(23)),
-            shift(4, 8.0, nov(24)),
-            shift(5, 8.5, nov(25)),
-            shift(6, 12.54, nov(26)),
-            shift(7, 8.0, nov(27)),
-            shift(8, 8.5, nov(28)),
-            shift(9, 12.0, nov(29)),
+            shift(EmployeeShiftId::from_u128(1), 12.0, nov(21)),
+            shift(EmployeeShiftId::from_u128(2), 8.0, nov(22)),
+            shift(EmployeeShiftId::from_u128(3), 6.32, nov(23)),
+            shift(EmployeeShiftId::from_u128(4), 8.0, nov(24)),
+            shift(EmployeeShiftId::from_u128(5), 8.5, nov(25)),
+            shift(EmployeeShiftId::from_u128(6), 12.54, nov(26)),
+            shift(EmployeeShiftId::from_u128(7), 8.0, nov(27)),
+            shift(EmployeeShiftId::from_u128(8), 8.5, nov(28)),
+            shift(EmployeeShiftId::from_u128(9), 12.0, nov(29)),
         ])
         // `currentPayPeriodEndDate: 2010-11-21.plusWeeks(1)` weekly, so the
         // period runs 11-22..11-28 and 11-21 is closed.
@@ -734,15 +737,15 @@ mod java_parity_tests {
         let mut card = TimeCardData::new()
             .with_employee(employee(EmployeePayType::Hourly))
             .with_shifts(vec![
-                shift(1, 12.0, may(9)),
-                shift(2, 12.0, may(10)),
-                shift(3, 12.0, may(11)),
-                shift(4, 12.0, may(12)),
-                shift(5, 12.0, may(13)),
-                shift(6, 12.0, may(14)),
-                shift(7, 8.0, may(16)),
-                shift(8, 8.0, may(17)),
-                shift(9, 8.0, may(18)),
+                shift(EmployeeShiftId::from_u128(1), 12.0, may(9)),
+                shift(EmployeeShiftId::from_u128(2), 12.0, may(10)),
+                shift(EmployeeShiftId::from_u128(3), 12.0, may(11)),
+                shift(EmployeeShiftId::from_u128(4), 12.0, may(12)),
+                shift(EmployeeShiftId::from_u128(5), 12.0, may(13)),
+                shift(EmployeeShiftId::from_u128(6), 12.0, may(14)),
+                shift(EmployeeShiftId::from_u128(7), 8.0, may(16)),
+                shift(EmployeeShiftId::from_u128(8), 8.0, may(17)),
+                shift(EmployeeShiftId::from_u128(9), 8.0, may(18)),
             ])
             .with_calculation_start_date(may(16))
             .with_dataset_start_date(nov(21));
@@ -763,12 +766,12 @@ mod java_parity_tests {
 
     /// A shift spanning midnight, with its hours split across two days.
     fn overnight(
-        id: i32,
+        id: EmployeeShiftId,
         net: f64,
         first: (LocalDate, f64),
         second: (LocalDate, f64),
     ) -> EmployeeShift {
-        EmployeeShift::new(id, 1, JOB, first.0, ShiftType::Actual, Vec::new())
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, first.0, ShiftType::Actual, Vec::new())
             .with_net_hours(net)
             .with_hours_distributions(vec![regular(first.0, first.1), regular(second.0, second.1)])
     }
@@ -777,12 +780,12 @@ mod java_parity_tests {
     fn test_consecutive_days_with_ot_and_dt() {
         let day = |d: u32| LocalDate::of(2011, 11, d.try_into().unwrap());
         let mut card = card(vec![
-            shift(1, 8.0, day(22)),
-            shift(2, 8.0, day(23)),
-            shift(3, 1.0, day(24)),
-            shift(4, 1.0, day(25)),
-            shift(5, 1.0, day(26)),
-            overnight(6, 16.0, (day(27), 14.0), (day(28), 2.0)),
+            shift(EmployeeShiftId::from_u128(1), 8.0, day(22)),
+            shift(EmployeeShiftId::from_u128(2), 8.0, day(23)),
+            shift(EmployeeShiftId::from_u128(3), 1.0, day(24)),
+            shift(EmployeeShiftId::from_u128(4), 1.0, day(25)),
+            shift(EmployeeShiftId::from_u128(5), 1.0, day(26)),
+            overnight(EmployeeShiftId::from_u128(6), 16.0, (day(27), 14.0), (day(28), 2.0)),
         ])
         .with_calculation_start_date(nov(22))
         .with_dataset_start_date(nov(21));
@@ -797,7 +800,7 @@ mod java_parity_tests {
 
         // "ot and dt was created for hours distributions on both days that the
         // shift was on" — the overnight shift is visited once per day it spans.
-        let row = |date: LocalDate, type_id: i32| {
+        let row = |date: LocalDate, type_id: HoursDistributionTypeId| {
             card.shifts()[5]
                 .hours_distributions()
                 .iter()
@@ -818,22 +821,22 @@ mod java_parity_tests {
 
         // The first shift already carries an overtime row from a prior run:
         // eight regular hours out of nine original, plus one overtime hour.
-        let mut carried = HoursDistribution::new(1, day(22), Some(REGULAR), 8.0, 0.0);
+        let mut carried = HoursDistribution::new(PropertyId::from_u128(1), day(22), Some(REGULAR), 8.0, 0.0);
         carried.set_original_hours(9.0);
-        let first = EmployeeShift::new(1, 1, JOB, day(22), ShiftType::Actual, Vec::new())
+        let first = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, day(22), ShiftType::Actual, Vec::new())
             .with_net_hours(9.0)
             .with_hours_distributions(vec![
                 carried,
-                HoursDistribution::new(1, day(22), Some(OVERTIME), 1.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(1), day(22), Some(OVERTIME), 1.0, 0.0),
             ]);
 
         let mut card = card(vec![
             first,
-            shift(2, 8.0, day(23)),
-            shift(3, 8.0, day(24)),
-            shift(4, 8.0, day(25)),
-            shift(5, 9.0, day(26)),
-            shift(6, 2.0, day(27)),
+            shift(EmployeeShiftId::from_u128(2), 8.0, day(23)),
+            shift(EmployeeShiftId::from_u128(3), 8.0, day(24)),
+            shift(EmployeeShiftId::from_u128(4), 8.0, day(25)),
+            shift(EmployeeShiftId::from_u128(5), 9.0, day(26)),
+            shift(EmployeeShiftId::from_u128(6), 2.0, day(27)),
         ])
         // `currentPayPeriodEndDate: 2011-11-23.plusWeeks(1)` weekly, so the
         // period opens on 11-24 and the first two days are closed.
@@ -857,12 +860,12 @@ mod java_parity_tests {
         // `both_consec_and_weekly_ot_changes_nothing` shows it directly.
         let day = |d: u32| LocalDate::of(2011, 11, d.try_into().unwrap());
         let mut card = card(vec![
-            shift(1, 8.0, day(22)),
-            shift(2, 8.0, day(23)),
-            shift(3, 8.0, day(24)),
-            shift(4, 8.0, day(25)),
-            shift(5, 5.0, day(26)),
-            overnight(6, 16.0, (day(27), 14.0), (day(28), 2.0)),
+            shift(EmployeeShiftId::from_u128(1), 8.0, day(22)),
+            shift(EmployeeShiftId::from_u128(2), 8.0, day(23)),
+            shift(EmployeeShiftId::from_u128(3), 8.0, day(24)),
+            shift(EmployeeShiftId::from_u128(4), 8.0, day(25)),
+            shift(EmployeeShiftId::from_u128(5), 5.0, day(26)),
+            overnight(EmployeeShiftId::from_u128(6), 16.0, (day(27), 14.0), (day(28), 2.0)),
         ])
         .with_calculation_start_date(nov(22))
         .with_dataset_start_date(nov(21));
@@ -882,7 +885,7 @@ mod java_parity_tests {
         assert_shift(&card, 3, 8.0, 8.0, 0.0, 0.0);
         assert_shift(&card, 4, 5.0, 5.0, 0.0, 0.0);
 
-        let row = |date: LocalDate, type_id: i32| {
+        let row = |date: LocalDate, type_id: HoursDistributionTypeId| {
             card.shifts()[5]
                 .hours_distributions()
                 .iter()

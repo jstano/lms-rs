@@ -7,14 +7,15 @@
 //! and reach the rest through `EarningTypeDAO` queries, so only those four come
 //! across for now.
 
+use ids::{EarningTypeId, PropertyId};
 use crate::common::enums::earn_type::EarnType;
 use crate::common::enums::uom::UOM;
 
 /// A kind of earning. `EarningType`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EarningType {
-    id: i32,
-    property_id: i32,
+    id: EarningTypeId,
+    property_id: PropertyId,
     name: String,
     earn_type: EarnType,
     uom: UOM,
@@ -27,8 +28,8 @@ pub struct EarningType {
 impl EarningType {
     /// Build an earning type with its flags cleared.
     pub fn new(
-        id: i32,
-        property_id: i32,
+        id: EarningTypeId,
+        property_id: PropertyId,
         name: impl Into<String>,
         earn_type: EarnType,
         uom: UOM,
@@ -68,12 +69,12 @@ impl EarningType {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> EarningTypeId {
         self.id
     }
 
     /// `getProperty().getID()`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -118,14 +119,14 @@ mod tests {
     use super::*;
 
     fn earning_type() -> EarningType {
-        EarningType::new(5, 11, "Regular", EarnType::Regular, UOM::Hours)
+        EarningType::new(EarningTypeId::from_u128(5), PropertyId::from_u128(11), "Regular", EarnType::Regular, UOM::Hours)
     }
 
     #[test]
     fn an_earning_type_carries_its_kind_and_unit() {
         let e = earning_type();
-        assert_eq!(e.id(), 5);
-        assert_eq!(e.property_id(), 11);
+        assert_eq!(e.id(), EarningTypeId::from_u128(5));
+        assert_eq!(e.property_id(), PropertyId::from_u128(11));
         assert_eq!(e.name(), "Regular");
         assert_eq!(e.earn_type(), EarnType::Regular);
         assert_eq!(e.uom(), UOM::Hours);
@@ -150,7 +151,7 @@ mod tests {
 
     #[test]
     fn a_dollars_earning_type_is_cost_based() {
-        let e = EarningType::new(6, 11, "Bonus", EarnType::Earning, UOM::Dollars);
+        let e = EarningType::new(EarningTypeId::from_u128(6), PropertyId::from_u128(11), "Bonus", EarnType::Earning, UOM::Dollars);
         assert!(e.uom().is_cost_based());
     }
 }

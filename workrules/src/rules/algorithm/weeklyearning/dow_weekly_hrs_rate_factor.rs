@@ -108,9 +108,8 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> WeeklyEarningRule
         if !(hours > 0.0 && time_card.is_open_for_editing_on(date)) {
             return;
         }
-        let Some(earning_type) = self
-            .earning_types
-            .find_by_id(params.int_at(DOW_EARNING_PROP))
+        let Some(earning_type) = params.id_at(DOW_EARNING_PROP).and_then(|id| self
+            .earning_types.find_by_id(id))
         else {
             return;
         };
@@ -139,6 +138,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> WeeklyEarningRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -158,7 +158,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use std::collections::HashMap;
 
-    const JOB: i32 = 1;
+    const JOB: JobId = JobId::from_u128(1);
     const DESC: &str = "rule description";
 
     fn d(m: i32, day: i32) -> LocalDate {
@@ -173,34 +173,34 @@ mod tests {
 
     /// Ids: 2 is the configured earning (HOURS); 101/102/103 are the
     /// REGULAR/PREMIUM/EARNING types the fixture earnings carry.
-    struct Types(HashMap<i32, EarningType>);
+    struct Types(HashMap<EarningTypeId, EarningType>);
     impl EarningTypePort for Types {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).cloned()
         }
     }
     fn types() -> Types {
-        let t = |id, et| EarningType::new(id, 1, "t", et, UOM::Hours);
+        let t = |id, et| EarningType::new(id, PropertyId::from_u128(1), "t", et, UOM::Hours);
         Types(HashMap::from([
-            (2, t(2, EarnType::Earning)),
-            (101, t(101, EarnType::Regular)),
-            (102, t(102, EarnType::Premium)),
-            (103, t(103, EarnType::Earning)),
+            (EarningTypeId::from_u128(2), t(EarningTypeId::from_u128(2), EarnType::Earning)),
+            (EarningTypeId::from_u128(101), t(EarningTypeId::from_u128(101), EarnType::Regular)),
+            (EarningTypeId::from_u128(102), t(EarningTypeId::from_u128(102), EarnType::Premium)),
+            (EarningTypeId::from_u128(103), t(EarningTypeId::from_u128(103), EarnType::Earning)),
         ]))
     }
 
     /// `LaborTestUtils.shiftWithPunches`: an 8h / 4h shift whose stored net
     /// hours are the punch span.
-    fn shift(id: i32, date: LocalDate, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, 1, JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
+    fn shift(id: EmployeeShiftId, date: LocalDate, hours: f64) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
     }
 
-    fn earning(type_id: i32, date: LocalDate) -> EmployeeEarning {
-        EmployeeEarning::new(0, 1, JOB, type_id, date, 5.0, 0.0, EarningSource::Auto)
+    fn earning(type_id: EarningTypeId, date: LocalDate) -> EmployeeEarning {
+        EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(1), JOB, type_id, date, 5.0, 0.0, EarningSource::Auto)
     }
 
     fn params(factor: &str) -> RuleParams {
-        rule_params! { DOW_EARNING_PROP => "2", DOW_PROP => "2", FACTOR_PROP => factor, ACTUAL_PUNCH_PROP => "false" }
+        rule_params! { DOW_EARNING_PROP => "00000000-0000-0000-0000-000000000002", DOW_PROP => "2", FACTOR_PROP => factor, ACTUAL_PUNCH_PROP => "false" }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -215,12 +215,12 @@ mod tests {
         saves: usize,
     ) {
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 week().start_date().minus_years(1),
                 week().start_date().plus_years(1),
@@ -236,7 +236,7 @@ mod tests {
             .with_calculation_start_date(calc_date);
         let before = card.earnings().len();
         let saved = SavedEarnings::default();
-        let item = RuleItem::new(1, 1, DESC, RuleClass::DowWeeklyHrsFactorWdf, params(factor));
+        let item = RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), DESC, RuleClass::DowWeeklyHrsFactorWdf, params(factor));
         DOWWeeklyHrsRateFactorRule::new(types(), saved.clone()).execute(
             &mut card,
             &week(),
@@ -250,10 +250,10 @@ mod tests {
             assert_eq!(card.earnings().len(), before + 1, "{scenario}");
             assert_eq!(e.earning_date(), dow_date(), "{scenario}");
             assert_eq!(e.pay_date(), Some(dow_date()), "{scenario}");
-            assert_eq!(e.earning_type_id(), 2);
+            assert_eq!(e.earning_type_id(), EarningTypeId::from_u128(2));
             assert_eq!(e.job_id(), JOB);
             assert_eq!(e.source(), EarningSource::Rule);
-            assert_eq!(e.rule_item_id(), Some(1));
+            assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(1)));
             assert_eq!(e.total_dollars(), pay, "{scenario}");
             assert!(e.shift_id().is_none());
         } else {
@@ -265,23 +265,23 @@ mod tests {
 
     #[test]
     fn test_execute_rows() {
-        let dow1 = shift(1, dow_date(), 8.0);
-        let dow2 = shift(2, dow_date(), 4.0);
-        let before = shift(3, d(6, 30), 8.0);
-        let after = shift(4, d(7, 8), 8.0);
-        let extra1 = shift(5, d(7, 2), 8.0);
-        let extra2 = shift(6, d(7, 6), 8.0);
-        let dow_error = shift(7, dow_date(), 8.0).with_errors(vec![ShiftErrorType::MissingOut]);
-        let extra_error = shift(8, d(7, 7), 8.0).with_errors(vec![ShiftErrorType::MissingOut]);
+        let dow1 = shift(EmployeeShiftId::from_u128(1), dow_date(), 8.0);
+        let dow2 = shift(EmployeeShiftId::from_u128(2), dow_date(), 4.0);
+        let before = shift(EmployeeShiftId::from_u128(3), d(6, 30), 8.0);
+        let after = shift(EmployeeShiftId::from_u128(4), d(7, 8), 8.0);
+        let extra1 = shift(EmployeeShiftId::from_u128(5), d(7, 2), 8.0);
+        let extra2 = shift(EmployeeShiftId::from_u128(6), d(7, 6), 8.0);
+        let dow_error = shift(EmployeeShiftId::from_u128(7), dow_date(), 8.0).with_errors(vec![ShiftErrorType::MissingOut]);
+        let extra_error = shift(EmployeeShiftId::from_u128(8), d(7, 7), 8.0).with_errors(vec![ShiftErrorType::MissingOut]);
         let (dow_reg, dow_prem, dow_earn) = (
-            earning(101, dow_date()),
-            earning(102, dow_date()),
-            earning(103, dow_date()),
+            earning(EarningTypeId::from_u128(101), dow_date()),
+            earning(EarningTypeId::from_u128(102), dow_date()),
+            earning(EarningTypeId::from_u128(103), dow_date()),
         );
         let (extra_reg, extra_prem, extra_earn) = (
-            earning(101, d(7, 2)),
-            earning(102, d(7, 2)),
-            earning(103, d(7, 2)),
+            earning(EarningTypeId::from_u128(101), d(7, 2)),
+            earning(EarningTypeId::from_u128(102), d(7, 2)),
+            earning(EarningTypeId::from_u128(103), d(7, 2)),
         );
 
         #[allow(clippy::type_complexity)]
@@ -459,12 +459,12 @@ mod tests {
     #[test]
     fn a_non_hours_earning_type_pays_dollars() {
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 d(1, 1),
                 d(12, 31),
@@ -475,16 +475,16 @@ mod tests {
         );
         let mut card = TimeCardData::new()
             .with_employee(employee)
-            .with_shifts(vec![shift(1, dow_date(), 8.0)]);
+            .with_shifts(vec![shift(EmployeeShiftId::from_u128(1), dow_date(), 8.0)]);
         let dollars_type = Types(HashMap::from([(
-            2,
-            EarningType::new(2, 1, "$", EarnType::Earning, UOM::Dollars),
+            EarningTypeId::from_u128(2),
+            EarningType::new(EarningTypeId::from_u128(2), PropertyId::from_u128(1), "$", EarnType::Earning, UOM::Dollars),
         )]));
         let saved = SavedEarnings::default();
         DOWWeeklyHrsRateFactorRule::new(dollars_type, saved).execute(
             &mut card,
             &week(),
-            &RuleItem::new(1, 1, DESC, RuleClass::DowWeeklyHrsFactorWdf, params(".5")),
+            &RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), DESC, RuleClass::DowWeeklyHrsFactorWdf, params(".5")),
             DESC,
         );
         let e = &card.earnings()[0];

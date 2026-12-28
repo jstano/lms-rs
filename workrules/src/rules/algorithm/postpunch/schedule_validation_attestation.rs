@@ -466,6 +466,7 @@ impl<R: RawPunchLogPort> PostPunchRule for ScheduleValidationAttestationPostPunc
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -478,8 +479,8 @@ mod tests {
     impl RawPunchLogPort for NoRaw {
         fn latest_rejected_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             _: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -493,7 +494,7 @@ mod tests {
     fn at(h: i32, m: i32) -> LocalDateTime {
         LocalDateTime::of(2021, 1, 1, h, m, 0)
     }
-    fn punch(id: i32, kind: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, kind: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, kind, PunchSource::Clock, time)
     }
     /// A shift of the given type with a span and punches.
@@ -502,7 +503,7 @@ mod tests {
         span: (LocalDateTime, LocalDateTime),
         punches: Vec<EmployeeShiftPunch>,
     ) -> EmployeeShift {
-        EmployeeShift::new(1, 1, 2, LocalDate::of(2021, 1, 1), kind, punches)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(2), LocalDate::of(2021, 1, 1), kind, punches)
             .with_times(Some(span.0), Some(span.1))
     }
     /// `new EmployeeShift(shift)` in the Groovy: a schedule with the same span.
@@ -519,15 +520,15 @@ mod tests {
             params.set(*k, *v);
         }
         RuleItem::new(
-            5,
-            1,
+            RuleItemId::from_u128(5),
+            RuleSetId::from_u128(1),
             "sva",
             RuleClass::ScheduleValidationAttestationPpr,
             params,
         )
     }
     fn log(kind: UFTCPunchType, time: LocalDateTime) -> PunchLog {
-        PunchLog::new(time, kind).with_labor_structure_id(2)
+        PunchLog::new(time, kind).with_labor_structure_id(LaborStructureId::from_u128(2))
     }
     fn run(card: &TimeCardData, punch_log: &PunchLog, extra: &[(&str, &str)]) -> usize {
         rule().run_post_punch(card, punch_log, &item(extra)).len()
@@ -565,7 +566,7 @@ mod tests {
             (10, "false", "true", 1),
         ] {
             let span = (at(9, 30), at(17, 30));
-            let p = punch(1, PunchType::In, at(9, minute));
+            let p = punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(9, minute));
             let employee_shift = shift(ShiftType::Actual, span, vec![p]);
             let card = TimeCardData::new()
                 .with_shifts(vec![employee_shift])
@@ -606,9 +607,9 @@ mod tests {
                     ShiftType::Actual,
                     span,
                     vec![
-                        punch(1, PunchType::In, at(9, 30)),
-                        punch(2, break_type, break_at),
-                        punch(3, back_type, back_at),
+                        punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(9, 30)),
+                        punch(EmployeeShiftPunchId::from_u128(2), break_type, break_at),
+                        punch(EmployeeShiftPunchId::from_u128(3), back_type, back_at),
                     ],
                 );
                 let card = TimeCardData::new()
@@ -640,13 +641,13 @@ mod tests {
             span,
             8.0,
             vec![
-                punch(1, PunchType::In, at(9, 0)),
-                punch(2, PunchType::Out, at(17, 0)),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(9, 0)),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(17, 0)),
             ],
         );
         let punches = vec![
-            punch(1, PunchType::In, in_at.unwrap_or(at(9, 0))),
-            punch(2, PunchType::Out, out),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, in_at.unwrap_or(at(9, 0))),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, out),
         ];
         let mut emp = shift(ShiftType::Schedule, span, punches);
         if let Some(n) = net {
@@ -724,12 +725,12 @@ mod tests {
     fn missing_breaks_no_response_if_the_shift_is_shorter_than_the_minimum() {
         let t = at(9, 0);
         let matching = EmployeeShift::new(
-            1,
-            1,
-            5,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             t.to_local_date(),
             ShiftType::Actual,
-            vec![punch(1, PunchType::Out, t)],
+            vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::Out, t)],
         )
         .with_net_hours(4.0);
         let card = TimeCardData::new().with_shifts(vec![matching]);
@@ -739,7 +740,7 @@ mod tests {
             (PRE_PUNCH_LIMIT, "2.0"),
             (POST_PUNCH_LIMIT, "2.0"),
         ];
-        let punch_log = PunchLog::new(t, UFTCPunchType::Out).with_labor_structure_id(5);
+        let punch_log = PunchLog::new(t, UFTCPunchType::Out).with_labor_structure_id(LaborStructureId::from_u128(5));
         assert_eq!(run(&card, &punch_log, &params), 0);
     }
 
@@ -752,9 +753,9 @@ mod tests {
     ) -> TimeCardData {
         // Not ACTUAL (the Groovy leaves the type null), so net hours compute from these punches.
         let s = EmployeeShift::new(
-            1,
-            1,
-            12,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(12),
             day(14, 30).to_local_date(),
             ShiftType::Schedule,
             punches,
@@ -767,19 +768,19 @@ mod tests {
             .with_schedules(vec![sched])
     }
     fn timed_out() -> PunchLog {
-        PunchLog::new(day(14, 30), UFTCPunchType::Out).with_labor_structure_id(12)
+        PunchLog::new(day(14, 30), UFTCPunchType::Out).with_labor_structure_id(LaborStructureId::from_u128(12))
     }
 
     #[test]
     fn missing_breaks_no_response_if_both_breaks_are_taken() {
         let card = long_shift(
             vec![
-                punch(1, PunchType::In, day(2, 0)),
-                punch(2, PunchType::Break, day(7, 0)),
-                punch(3, PunchType::Back, day(7, 30)),
-                punch(4, PunchType::Break, day(12, 0)),
-                punch(5, PunchType::Back, day(12, 30)),
-                punch(6, PunchType::Out, day(14, 30)),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, day(2, 0)),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, day(7, 0)),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, day(7, 30)),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Break, day(12, 0)),
+                punch(EmployeeShiftPunchId::from_u128(5), PunchType::Back, day(12, 30)),
+                punch(EmployeeShiftPunchId::from_u128(6), PunchType::Out, day(14, 30)),
             ],
             (day(0, 0), day(23, 0)),
         );
@@ -805,10 +806,10 @@ mod tests {
     fn a_response_is_created_for_a_missing_break_when_the_rule_prompts_for_them() {
         let card = long_shift(
             vec![
-                punch(1, PunchType::In, day(2, 0)),
-                punch(2, PunchType::Break, day(7, 0)),
-                punch(3, PunchType::Back, day(7, 30)),
-                punch(4, PunchType::Out, day(14, 30)),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, day(2, 0)),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, day(7, 0)),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, day(7, 30)),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, day(14, 30)),
             ],
             (day(0, 0), day(23, 0)),
         );
@@ -833,15 +834,15 @@ mod tests {
         ] {
             let t = at(9, 0);
             let s = EmployeeShift::new(
-                1,
-                1,
-                5,
+                EmployeeShiftId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(5),
                 t.to_local_date(),
                 ShiftType::Actual,
-                vec![punch(1, shift_kind, t)],
+                vec![punch(EmployeeShiftPunchId::from_u128(1), shift_kind, t)],
             );
             let card = TimeCardData::new().with_shifts(vec![s]);
-            let punch_log = PunchLog::new(t, kind).with_labor_structure_id(5);
+            let punch_log = PunchLog::new(t, kind).with_labor_structure_id(LaborStructureId::from_u128(5));
             for (flag, expected) in [("false", 0), ("true", 1)] {
                 let params = [
                     (NOT_SCHEDULED_ENABLED, flag),
@@ -861,7 +862,7 @@ mod tests {
     fn handle_response_generates_nothing() {
         let card = TimeCardData::new();
         let request =
-            RequestForPostPunchResponse::new(log(UFTCPunchType::Out, at(9, 0)), 5, vec![], "")
+            RequestForPostPunchResponse::new(log(UFTCPunchType::Out, at(9, 0)), RuleItemId::from_u128(5), vec![], "")
                 .with_selected_response(PostPunchResponseDto::from_response(PostPunchResponse::No));
         assert_eq!(
             rule().handle_response(&card, &request, &item(&[]), "RS"),
@@ -891,15 +892,15 @@ mod tests {
     fn the_prompt_is_the_custom_prompt_and_the_answers_are_yes_and_no() {
         let t = at(9, 0);
         let s = EmployeeShift::new(
-            1,
-            1,
-            5,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             t.to_local_date(),
             ShiftType::Actual,
-            vec![punch(1, PunchType::In, t)],
+            vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, t)],
         );
         let card = TimeCardData::new().with_shifts(vec![s]);
-        let punch_log = PunchLog::new(t, UFTCPunchType::In).with_labor_structure_id(5);
+        let punch_log = PunchLog::new(t, UFTCPunchType::In).with_labor_structure_id(LaborStructureId::from_u128(5));
         let r = rule().run_post_punch(
             &card,
             &punch_log,
@@ -917,7 +918,7 @@ mod tests {
                     .map(|d| d.code())
                     .collect::<Vec<_>>()
             ),
-            (5, vec!["YES", "NO"])
+            (RuleItemId::from_u128(5), vec!["YES", "NO"])
         );
     }
 
@@ -941,7 +942,7 @@ mod tests {
             .with_shifts(vec![shift(
                 ShiftType::Actual,
                 (early, at(17, 0)),
-                vec![punch(1, PunchType::In, early)],
+                vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, early)],
             )])
             .with_schedules(vec![schedule((at(9, 0), at(17, 0)), 8.0, vec![])]);
         let punch_log = log(UFTCPunchType::In, early);
@@ -983,7 +984,7 @@ mod tests {
             .with_shifts(vec![shift(
                 ShiftType::Actual,
                 (punch_at, at(20, 0)),
-                vec![punch(1, PunchType::In, punch_at)],
+                vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, punch_at)],
             )])
             .with_schedules(vec![
                 schedule((at(8, 0), at(20, 0)), 12.0, vec![]),
@@ -1007,8 +1008,8 @@ mod tests {
             ShiftType::Actual,
             span,
             vec![
-                punch(1, PunchType::In, at(9, 0)),
-                punch(2, PunchType::Break, t),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(9, 0)),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, t),
             ],
         );
         let card = TimeCardData::new()

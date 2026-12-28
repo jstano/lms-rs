@@ -115,6 +115,7 @@ impl<E: EarningTypePort + Clone, M: MinWagePort + Clone> EarningRateRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -128,9 +129,9 @@ mod tests {
     use std::collections::HashMap;
 
     #[derive(Clone)]
-    struct EarningTypes(HashMap<i32, EarningType>);
+    struct EarningTypes(HashMap<EarningTypeId, EarningType>);
     impl EarningTypePort for EarningTypes {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).cloned()
         }
     }
@@ -140,18 +141,18 @@ mod tests {
     impl MinWagePort for FixedMinWage {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.0
         }
     }
 
-    fn job_status(job_id: i32, hourly_rate: f64) -> EmployeeJobStatus {
+    fn job_status(job_id: JobId, hourly_rate: f64) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(1999, 10, 10),
             LocalDate::of(3000, 10, 10),
@@ -164,13 +165,13 @@ mod tests {
     #[test]
     fn delegates_to_the_default_factor_rule_when_the_job_meets_minimum_wage() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(1, 10.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
         let earning_types = EarningTypes(HashMap::from([(
-            7,
-            EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours),
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
         )]));
         let mut rule = EarningOverrideJobRateRule::new(earning_types, FixedMinWage(0.0));
 
@@ -184,13 +185,13 @@ mod tests {
     #[test]
     fn uses_the_override_rate_when_the_job_underpays_minimum_wage() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(1, 5.0)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 5.0)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
         let earning_types = EarningTypes(HashMap::from([(
-            7,
-            EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours),
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
         )]));
         let mut rule = EarningOverrideJobRateRule::new(earning_types, FixedMinWage(7.25));
         let params = rule_params! {
@@ -212,13 +213,13 @@ mod tests {
         fn setup() -> (Employee, EmployeeEarning) {
             let today = LocalDate::of(2020, 6, 1);
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![EmployeeJobStatus::new(
-                    1,
-                    100,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(100),
+                    JobId::from_u128(1),
                     LocalDate::of(2019, 6, 1),
                     LocalDate::of(2021, 6, 1),
                     EmployeePayType::Hourly,
@@ -226,7 +227,7 @@ mod tests {
                     false,
                 )],
             );
-            let earning = EmployeeEarning::new(1, 100, 1, 7, today, 4.0, 0.0, EarningSource::Rule);
+            let earning = EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), today, 4.0, 0.0, EarningSource::Rule);
             (employee, earning)
         }
 
@@ -237,8 +238,8 @@ mod tests {
             let (employee, mut earning) = setup();
             let dataset = TimeCardData::new().with_employee(employee);
             let earning_types = EarningTypes(HashMap::from([(
-                7,
-                EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours),
+                EarningTypeId::from_u128(7),
+                EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
             )]));
             let mut rule = EarningOverrideJobRateRule::new(earning_types, FixedMinWage(0.0));
 
@@ -254,13 +255,13 @@ mod tests {
             let today = LocalDate::of(2020, 6, 1);
             let minimum_wage = 10.0; // Groovy spec declares `static int minimumWage = 10.55`, truncated to 10 by its int type
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![EmployeeJobStatus::new(
-                    1,
-                    100,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(100),
+                    JobId::from_u128(1),
                     LocalDate::of(2019, 6, 1),
                     LocalDate::of(2021, 6, 1),
                     EmployeePayType::Hourly,
@@ -270,10 +271,10 @@ mod tests {
             );
             let dataset = TimeCardData::new().with_employee(employee);
             let mut earning =
-                EmployeeEarning::new(1, 100, 1, 7, today, 4.0, 0.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), today, 4.0, 0.0, EarningSource::Rule);
             let earning_types = EarningTypes(HashMap::from([(
-                7,
-                EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours)
+                EarningTypeId::from_u128(7),
+                EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours)
                     .with_flags(false, false, false, false),
             )]));
             let mut rule =
@@ -298,13 +299,13 @@ mod tests {
 
             for (pay_min_wage, expected_rate) in [(true, minimum_wage), (false, 9.99)] {
                 let employee = Employee::new(
-                    100,
-                    1,
+                    EmployeeId::from_u128(100),
+                    PropertyId::from_u128(1),
                     "",
                     vec![EmployeeJobStatus::new(
-                        1,
-                        100,
-                        1,
+                        EmployeeJobStatusId::from_u128(1),
+                        EmployeeId::from_u128(100),
+                        JobId::from_u128(1),
                         LocalDate::of(2019, 6, 1),
                         LocalDate::of(2021, 6, 1),
                         EmployeePayType::Hourly,
@@ -314,11 +315,11 @@ mod tests {
                 );
                 let dataset = TimeCardData::new().with_employee(employee);
                 let mut earning =
-                    EmployeeEarning::new(1, 100, 1, 7, today, 4.0, 0.0, EarningSource::Rule);
+                    EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), today, 4.0, 0.0, EarningSource::Rule);
                 let earning_types =
                     EarningTypes(HashMap::from([(
-                        7,
-                        EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours)
+                        EarningTypeId::from_u128(7),
+                        EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours)
                             .with_flags(pay_min_wage, false, false, false),
                     )]));
                 let mut rule =
@@ -342,8 +343,8 @@ mod tests {
             let (employee, mut earning) = setup();
             let dataset = TimeCardData::new().with_employee(employee);
             let earning_types = EarningTypes(HashMap::from([(
-                7,
-                EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours)
+                EarningTypeId::from_u128(7),
+                EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours)
                     .with_flags(false, false, false, false),
             )]));
             let mut rule =
@@ -365,13 +366,13 @@ mod tests {
         {
             let today = LocalDate::of(2020, 6, 1);
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![EmployeeJobStatus::new(
-                    1,
-                    100,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(100),
+                    JobId::from_u128(1),
                     LocalDate::of(2019, 6, 1),
                     LocalDate::of(2021, 6, 1),
                     EmployeePayType::Hourly,
@@ -381,10 +382,10 @@ mod tests {
             );
             let dataset = TimeCardData::new().with_employee(employee);
             let mut earning =
-                EmployeeEarning::new(1, 100, 1, 7, today, 4.0, 0.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), today, 4.0, 0.0, EarningSource::Rule);
             let earning_types = EarningTypes(HashMap::from([(
-                7,
-                EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours)
+                EarningTypeId::from_u128(7),
+                EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours)
                     .with_flags(true, false, false, false),
             )]));
             let mut rule = EarningOverrideJobRateRule::new(earning_types, FixedMinWage(0.0));
@@ -405,13 +406,13 @@ mod tests {
             let today = LocalDate::of(2020, 6, 1);
             let minimum_wage = 10.0; // Groovy spec declares `static int minimumWage = 10.55`, truncated to 10 by its int type
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![EmployeeJobStatus::new(
-                    1,
-                    100,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(100),
+                    JobId::from_u128(1),
                     LocalDate::of(2019, 6, 1),
                     LocalDate::of(2021, 6, 1),
                     EmployeePayType::Hourly,
@@ -421,10 +422,10 @@ mod tests {
             );
             let dataset = TimeCardData::new().with_employee(employee);
             let mut earning =
-                EmployeeEarning::new(1, 100, 1, 7, today, 4.0, 0.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), today, 4.0, 0.0, EarningSource::Rule);
             let earning_types = EarningTypes(HashMap::from([(
-                7,
-                EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours)
+                EarningTypeId::from_u128(7),
+                EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours)
                     .with_flags(true, false, false, false),
             )]));
             let mut rule =

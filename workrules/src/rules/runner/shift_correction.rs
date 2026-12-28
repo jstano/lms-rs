@@ -102,6 +102,7 @@ fn config_for(rule_class: RuleClass) -> &'static dyn RuleConfig {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -113,7 +114,7 @@ mod tests {
     /// Records which shift and which rule item each call received.
     #[derive(Default)]
     struct Recorder {
-        calls: RefCell<Vec<(i32, i32)>>,
+        calls: RefCell<Vec<(EmployeeShiftId, RuleItemId)>>,
     }
 
     impl ShiftCorrectionRule for Recorder {
@@ -138,16 +139,16 @@ mod tests {
         }
     }
 
-    fn shift(id: i32, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, 100, 1, date, ShiftType::Actual, Vec::new())
+    fn shift(id: EmployeeShiftId, date: LocalDate) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
     }
 
-    fn item(id: i32, class: RuleClass, priority: Option<&str>) -> RuleItem {
+    fn item(id: RuleItemId, class: RuleClass, priority: Option<&str>) -> RuleItem {
         let params = match priority {
             Some(p) => rule_params! { "priority" => p },
             None => rule_params! {},
         };
-        RuleItem::new(id, 1, "item", class, params)
+        RuleItem::new(id, RuleSetId::from_u128(1), "item", class, params)
     }
 
     /// `ShiftCorrectionRunnerTest."run shift correction rules"`.
@@ -157,20 +158,20 @@ mod tests {
         let mut card = TimeCardData::new()
             .with_calculation_start_date(today)
             .with_shifts(vec![
-                shift(1, today.minus_days(3)),
-                shift(2, today),
-                shift(3, today),
+                shift(EmployeeShiftId::from_u128(1), today.minus_days(3)),
+                shift(EmployeeShiftId::from_u128(2), today),
+                shift(EmployeeShiftId::from_u128(3), today),
             ]);
         let rule_set = RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "sc",
             RuleType::ShiftCorrection,
             0,
             vec![
-                item(11, RuleClass::SplitToScheduleScr, Some("7")),
-                item(12, RuleClass::SplitToScheduleScr, Some("2")),
-                item(13, RuleClass::ShiftCategoryScr, None),
+                item(RuleItemId::from_u128(11), RuleClass::SplitToScheduleScr, Some("7")),
+                item(RuleItemId::from_u128(12), RuleClass::SplitToScheduleScr, Some("2")),
+                item(RuleItemId::from_u128(13), RuleClass::ShiftCategoryScr, None),
             ],
         );
         let registry = RecordingRegistry(Recorder::default());
@@ -178,17 +179,17 @@ mod tests {
 
         ShiftCorrectionRunner::new(&registry).run_rules(&mut card, |s| {
             resolutions.borrow_mut().push(s.id());
-            if s.id() == 3 { Some(&rule_set) } else { None }
+            if s.id() == EmployeeShiftId::from_u128(3) { Some(&rule_set) } else { None }
         });
 
         assert_eq!(
             *resolutions.borrow(),
-            vec![2, 3],
+            vec![EmployeeShiftId::from_u128(2), EmployeeShiftId::from_u128(3)],
             "closed shift 1 never resolves"
         );
         assert_eq!(
             *registry.0.calls.borrow(),
-            vec![(3, 12), (3, 13), (3, 11)],
+            vec![(EmployeeShiftId::from_u128(3), RuleItemId::from_u128(12)), (EmployeeShiftId::from_u128(3), RuleItemId::from_u128(13)), (EmployeeShiftId::from_u128(3), RuleItemId::from_u128(11))],
             "priority 2, default 5, priority 7"
         );
     }
@@ -198,8 +199,8 @@ mod tests {
         let today = LocalDate::of(2014, 5, 6);
         let mut card = TimeCardData::new()
             .with_calculation_start_date(today)
-            .with_shifts(vec![shift(1, today)]);
-        let empty = RuleSet::new(1, 1, "sc", RuleType::ShiftCorrection, 0, Vec::new());
+            .with_shifts(vec![shift(EmployeeShiftId::from_u128(1), today)]);
+        let empty = RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(1), "sc", RuleType::ShiftCorrection, 0, Vec::new());
         let registry = RecordingRegistry(Recorder::default());
 
         ShiftCorrectionRunner::new(&registry).run_rules(&mut card, |_| Some(&empty));
@@ -212,22 +213,22 @@ mod tests {
         let today = LocalDate::of(2014, 5, 6);
         let mut card = TimeCardData::new()
             .with_calculation_start_date(today)
-            .with_shifts(vec![shift(1, today)]);
+            .with_shifts(vec![shift(EmployeeShiftId::from_u128(1), today)]);
         let rule_set = RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "sc",
             RuleType::ShiftCorrection,
             0,
             vec![
-                item(21, RuleClass::OutPunchScr, None),
-                item(22, RuleClass::ShiftCategoryScr, None),
+                item(RuleItemId::from_u128(21), RuleClass::OutPunchScr, None),
+                item(RuleItemId::from_u128(22), RuleClass::ShiftCategoryScr, None),
             ],
         );
         let registry = RecordingRegistry(Recorder::default());
 
         ShiftCorrectionRunner::new(&registry).run_rules(&mut card, |_| Some(&rule_set));
 
-        assert_eq!(*registry.0.calls.borrow(), vec![(1, 21), (1, 22)]);
+        assert_eq!(*registry.0.calls.borrow(), vec![(EmployeeShiftId::from_u128(1), RuleItemId::from_u128(21)), (EmployeeShiftId::from_u128(1), RuleItemId::from_u128(22))]);
     }
 }

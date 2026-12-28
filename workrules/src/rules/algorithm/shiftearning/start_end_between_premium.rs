@@ -113,10 +113,13 @@ impl<E: EmployeeEarningPort> ShiftEarningRule for StartEndBetweenPremiumRule<E> 
             return;
         }
 
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let amount = params.double_at(EARNING_AMOUNT_PROP);
         let earnings: Vec<_> = (0..occurrences)
             .map(|_| {
-                let mut earning = new_shift_earning(shift, params.int_at(EARNING), rule_item, true);
+                let mut earning = new_shift_earning(shift, earning_type_id, rule_item, true);
                 earning.set_dollars(amount);
                 earning.set_total_dollars(amount);
                 earning.set_note(NOTE);
@@ -132,6 +135,7 @@ impl<E: EmployeeEarningPort> ShiftEarningRule for StartEndBetweenPremiumRule<E> 
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::punch_source::PunchSource;
@@ -162,13 +166,13 @@ mod tests {
     fn run_row(row: &Row) -> (usize, TimeCardData) {
         let shift_date = row.start.to_local_date();
         let start_punch = {
-            let mut p = EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, row.start);
+            let mut p = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, row.start);
             p.set_adj_time(Some(row.start));
             p.set_punch_time(Some(row.start));
             p
         };
         let mut shift =
-            EmployeeShift::new(1, 1, 9, shift_date, ShiftType::Actual, vec![start_punch])
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(9), shift_date, ShiftType::Actual, vec![start_punch])
                 .with_times(Some(row.start), row.end)
                 .with_errors(if row.errors {
                     vec![ShiftErrorType::MissingOut]
@@ -179,7 +183,7 @@ mod tests {
             .punch_cursor(0)
             .set_rounded_time(Some(row.start.minus_minutes(5)));
         if let Some(end) = row.end {
-            let mut out = EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, end);
+            let mut out = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, end);
             out.set_adj_time(Some(end));
             shift.add_punch(out);
             shift
@@ -213,7 +217,7 @@ mod tests {
         StartEndBetweenPremiumRule::new(saved.clone()).execute(
             &shift,
             &mut card,
-            &RuleItem::new(4, 1, "x", RuleClass::StartEndBetweenDif, params),
+            &RuleItem::new(RuleItemId::from_u128(4), RuleSetId::from_u128(1), "x", RuleClass::StartEndBetweenDif, params.or_nil_id("earning")),
         );
         let count = saved.0.borrow().len();
         (count, card)
@@ -357,8 +361,8 @@ mod tests {
                 assert_eq!(e.source(), EarningSource::Rule);
                 assert_eq!(e.earning_date(), row.start.to_local_date());
                 assert_eq!(e.pay_date(), Some(row.start.to_local_date()));
-                assert_eq!(e.shift_id(), Some(1));
-                assert_eq!(e.rule_item_id(), Some(4));
+                assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(1)));
+                assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(4)));
             }
         }
     }
@@ -383,20 +387,20 @@ mod tests {
     #[test]
     fn the_amount_comes_from_the_earning_amount_parameter() {
         let shift = EmployeeShift::new(
-            1,
-            1,
-            9,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(9),
             LocalDate::of(2014, 1, 1),
             ShiftType::Actual,
             vec![
                 EmployeeShiftPunch::new(
-                    1,
+                    EmployeeShiftPunchId::from_u128(1),
                     PunchType::In,
                     PunchSource::Clock,
                     ldt(2014, 1, 1, 1, 0),
                 ),
                 EmployeeShiftPunch::new(
-                    2,
+                    EmployeeShiftPunchId::from_u128(2),
                     PunchType::Out,
                     PunchSource::Clock,
                     ldt(2014, 1, 1, 12, 0),
@@ -409,11 +413,11 @@ mod tests {
             &shift,
             &mut card,
             &RuleItem::new(
-                4,
-                1,
+                RuleItemId::from_u128(4),
+                RuleSetId::from_u128(1),
                 "x",
                 RuleClass::StartEndBetweenDif,
-                rule_params! { EARNING_AMOUNT_PROP => "12.5" },
+                rule_params! { EARNING_AMOUNT_PROP => "12.5" }.or_nil_id("earning"),
             ),
         );
         assert_eq!(

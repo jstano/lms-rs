@@ -30,9 +30,10 @@
 //! home job's rate over the shift job's. Nothing is written for zero or fewer
 //! hours.
 
+use ids::{EarningTypeId, HolidayTypeId};
 use crate::common::dates::translate_dow_from_iso;
 use crate::common::enums::uom::UOM;
-use crate::common::json_ids::ids_for_key;
+use crate::common::json_ids::{ids_for_key, ints_for_key};
 use crate::common::numbers::{round_currency, round_hours};
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::rule_item::RuleItem;
@@ -75,8 +76,8 @@ pub struct DOWHolidayRule<
 
 /// Everything one execution reads from the parameters.
 struct Settings {
-    holiday_earning_id: i32,
-    dow_earning_id: i32,
+    holiday_earning_id: Option<EarningTypeId>,
+    dow_earning_id: Option<EarningTypeId>,
     dow_factor: f64,
     holiday_factor: f64,
     dow_hours_factor: f64,
@@ -85,7 +86,7 @@ struct Settings {
     home_job_rate: bool,
     start_time: LocalTime,
     end_time: LocalTime,
-    holiday_types: Vec<i32>,
+    holiday_types: Vec<HolidayTypeId>,
     dow_ids: Vec<i32>,
     adjustment_threshold: joda_rs::LocalDateTime,
 }
@@ -93,8 +94,8 @@ struct Settings {
 impl Settings {
     fn read(params: &RuleParams, shift_start: joda_rs::LocalDateTime) -> Self {
         Self {
-            holiday_earning_id: params.int_at(HOLIDAY_EARNING_PROP),
-            dow_earning_id: params.int_at(DOW_EARNING_PROP),
+            holiday_earning_id: params.id_at(HOLIDAY_EARNING_PROP),
+            dow_earning_id: params.id_at(DOW_EARNING_PROP),
             dow_factor: params.double_at(DOW_FACTOR_PROP),
             holiday_factor: params.double_at(HOLIDAY_FACTOR_PROP),
             dow_hours_factor: params.double_at(DOW_HOURS_FACTOR_PROP),
@@ -104,7 +105,7 @@ impl Settings {
             start_time: LocalTime::parse(params.get(START_TIME_PROP).unwrap_or("00:00:00")),
             end_time: LocalTime::parse(params.get(END_TIME_PROP).unwrap_or("00:00:00")),
             holiday_types: ids_for_key(HOLIDAY_TYPES_PROP, params),
-            dow_ids: ids_for_key(DOW_PROP, params),
+            dow_ids: ints_for_key(DOW_PROP, params),
             adjustment_threshold: shift_start
                 .plus_minutes(i64::from(params.int_at(ADJUSTMENT_THRESHOLD_PROP))),
         }
@@ -154,12 +155,12 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
         settings: &Settings,
         hours: f64,
         factor: f64,
-        earning_id: i32,
+        earning_id: Option<EarningTypeId>,
     ) {
         if hours <= 0.0 {
             return;
         }
-        let Some(earning_type) = self.earning_types.find_by_id(earning_id) else {
+        let Some(earning_type) = earning_id.and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let Some(employee) = time_card.employee() else {
@@ -284,6 +285,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, HolidayId, JobId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -306,19 +308,19 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDateTime;
 
-    const JOB: i32 = 1;
+    const JOB: JobId = JobId::from_u128(1);
     const NOTE: &str = "Rule: ruleSet - Day of Week with Holiday";
-    const HOLIDAY_TYPE: i32 = 1;
+    const HOLIDAY_TYPE: HolidayTypeId = HolidayTypeId::from_u128(1);
 
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
-            Some(LaborStructure::new(id, 1, "job", "J", None))
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
+            Some(LaborStructure::new(id, PropertyId::from_u128(1), "job", "J", None))
         }
     }
     struct Calendar(Vec<Holiday>);
     impl HolidayPort for Calendar {
-        fn find_all_for_property(&self, _p: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, _p: PropertyId) -> Vec<Holiday> {
             self.0.clone()
         }
     }
@@ -330,18 +332,18 @@ mod tests {
         LocalDateTime::of(2013, 4, day, h, 0, 0)
     }
     fn holiday(day: i32) -> Holiday {
-        Holiday::new(day, 1, d(day), "Holiday", HOLIDAY_TYPE)
+        Holiday::new(HolidayId::from_u128(day as u128), PropertyId::from_u128(1), d(day), "Holiday", HOLIDAY_TYPE)
     }
     fn punched(from: LocalDateTime, to: LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB,
             from.to_local_date(),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, from),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, to),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, from),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, to),
             ],
         )
         .with_times(Some(from), Some(to))
@@ -367,12 +369,12 @@ mod tests {
     }
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 d(1).minus_years(1),
                 d(1).plus_years(1),
@@ -385,11 +387,11 @@ mod tests {
     fn params(dow: &str) -> RuleParams {
         rule_params! {
             HOLIDAY_FACTOR_PROP => "1", START_TIME_PROP => "02:00:00", END_TIME_PROP => "02:00:00",
-            HOLIDAY_TYPES_PROP => "[1]", DOW_PROP => dow
+            HOLIDAY_TYPES_PROP => "[\"00000000-0000-0000-0000-000000000001\"]", DOW_PROP => dow
         }
     }
     fn item(extra: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, NOTE, RuleClass::DowHolidayDif, extra)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), NOTE, RuleClass::DowHolidayDif, extra.or_nil_id("holidayEarning").or_nil_id(DOW_EARNING_PROP))
     }
     fn run(
         s: &EmployeeShift,
@@ -404,7 +406,7 @@ mod tests {
             .with_calculation_start_date(calc_start);
         let saved = SavedEarnings::default();
         DOWHolidayRule::new(
-            FixedEarningType(EarningType::new(31, 1, "Hol", EarnType::Regular, uom)),
+            FixedEarningType(EarningType::new(EarningTypeId::from_u128(31), PropertyId::from_u128(1), "Hol", EarnType::Regular, uom)),
             saved.clone(),
             FixedMinWage(0.0),
             Calendar(holidays),
@@ -426,7 +428,7 @@ mod tests {
     fn execute_for_shift_with_errors_and_shift_date_before_calculation_date() {
         let with_errors = shift1().with_errors(vec![ShiftErrorType::MissingOut]);
         let before_calc = shift1();
-        let adjustment_only = EmployeeShift::new(1, 1, JOB, d(5), ShiftType::Actual, Vec::new());
+        let adjustment_only = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, d(5), ShiftType::Actual, Vec::new());
         for (s, calc_start) in [
             (with_errors, d(1)),
             (before_calc, d(30)),
@@ -565,7 +567,7 @@ mod tests {
                 assert_eq!(e.pay_date(), Some(s.shift_date()), "{name}");
                 assert_eq!(e.source(), EarningSource::Rule);
                 assert_eq!(e.note(), NOTE);
-                assert_eq!(e.shift_id(), Some(1));
+                assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(1)));
                 assert_eq!(e.dollars(), 0.0);
             }
         }
@@ -586,7 +588,7 @@ mod tests {
     #[test]
     fn a_holiday_of_an_unconfigured_type_does_not_count() {
         let mut p = params("[]");
-        p.set(HOLIDAY_TYPES_PROP, "[2]");
+        p.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000002\"]");
         let (card, _) = run(&shift1(), vec![holiday(5)], UOM::Hours, p, d(1));
         assert!(card.earnings().is_empty());
     }

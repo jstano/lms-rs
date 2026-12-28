@@ -80,6 +80,7 @@ pub fn can_round(punch: &PunchCursor<'_>, params: &RuleParams) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::punch_type::PunchType;
@@ -93,13 +94,13 @@ mod tests {
 
     fn shift_with(punch_type: PunchType, source: PunchSource) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![EmployeeShiftPunch::new(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 punch_type,
                 source,
                 LocalDateTime::of(2010, 1, 2, 7, 40, 0),

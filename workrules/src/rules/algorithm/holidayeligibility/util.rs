@@ -2,6 +2,7 @@
 //! holiday-eligibility rule shares — the parameter-driven predicates, the hours
 //! a time card holds on the holiday, and the holiday's pay rate.
 
+use ids::EarningTypeId;
 use super::avg_day_calculator::AvgDayCalculator;
 use crate::common::enums::holiday_calculation_period_type::HolidayCalculationPeriodType;
 use crate::common::numbers::{round_currency, round_hours};
@@ -122,7 +123,7 @@ pub fn holiday_worked_hours(
 fn counts_toward_holiday(
     earning: &EmployeeEarning,
     holiday_date: LocalDate,
-    extra_types: &[i32],
+    extra_types: &[EarningTypeId],
     earning_types: &dyn EarningTypePort,
 ) -> bool {
     earning.earning_date() == holiday_date
@@ -147,7 +148,7 @@ pub fn other_worked_hours(
 /// [`other_worked_hours`], and also counting earnings of the listed types.
 pub fn other_holiday_hours(
     earnings: &[EmployeeEarning],
-    other_earnings: &[i32],
+    other_earnings: &[EarningTypeId],
     holiday_date: LocalDate,
     earning_types: &dyn EarningTypePort,
 ) -> f64 {
@@ -204,6 +205,7 @@ pub fn rate_given_factor(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId};
     use super::*;
 
     fn params(pairs: &[(&str, &str)]) -> RuleParams {
@@ -281,19 +283,19 @@ mod tests {
     }
 
     fn shift(date: LocalDate, net: f64, reg: f64) -> EmployeeShift {
-        EmployeeShift::new(1, 7, 1, date, ShiftType::Actual, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(7), JobId::from_u128(1), date, ShiftType::Actual, Vec::new())
             .with_net_hours(net)
             .with_reg_hours(reg)
     }
 
     struct Types;
     impl EarningTypePort for Types {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             // 1: counted; 2: not counted; 3: not counted but listed by the caller.
-            (id <= 3).then(|| {
-                EarningType::new(id, 1, "t", EarnType::Regular, UOM::Hours).with_flags(
+            (id <= EarningTypeId::from_u128(3)).then(|| {
+                EarningType::new(id, PropertyId::from_u128(1), "t", EarnType::Regular, UOM::Hours).with_flags(
                     false,
-                    id == 1,
+                    id == EarningTypeId::from_u128(1),
                     false,
                     false,
                 )
@@ -301,8 +303,8 @@ mod tests {
         }
     }
 
-    fn earning(type_id: i32, date: LocalDate, hours: f64) -> EmployeeEarning {
-        EmployeeEarning::new(1, 7, 1, type_id, date, hours, 0.0, EarningSource::Rule)
+    fn earning(type_id: EarningTypeId, date: LocalDate, hours: f64) -> EmployeeEarning {
+        EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(7), JobId::from_u128(1), type_id, date, hours, 0.0, EarningSource::Rule)
     }
 
     #[test]
@@ -320,40 +322,40 @@ mod tests {
     #[test]
     fn other_hours_count_benefit_earnings_on_the_holiday_only() {
         let earnings = [
-            earning(1, day(1), 4.0),
-            earning(1, day(1), 1.25),
-            earning(2, day(1), 3.0),
-            earning(1, day(2), 8.0),
-            earning(99, day(1), 5.0),
+            earning(EarningTypeId::from_u128(1), day(1), 4.0),
+            earning(EarningTypeId::from_u128(1), day(1), 1.25),
+            earning(EarningTypeId::from_u128(2), day(1), 3.0),
+            earning(EarningTypeId::from_u128(1), day(2), 8.0),
+            earning(EarningTypeId::from_u128(99), day(1), 5.0),
         ];
         assert_eq!(other_worked_hours(&earnings, day(1), &Types), 5.25);
-        assert_eq!(other_holiday_hours(&earnings, &[3], day(1), &Types), 5.25);
+        assert_eq!(other_holiday_hours(&earnings, &[EarningTypeId::from_u128(3)], day(1), &Types), 5.25);
         assert_eq!(
-            other_holiday_hours(&[earning(3, day(1), 2.0)], &[3], day(1), &Types),
+            other_holiday_hours(&[earning(EarningTypeId::from_u128(3), day(1), 2.0)], &[EarningTypeId::from_u128(3)], day(1), &Types),
             2.0
         );
-        assert_eq!(other_holiday_hours(&earnings, &[2], day(1), &Types), 8.25);
+        assert_eq!(other_holiday_hours(&earnings, &[EarningTypeId::from_u128(2)], day(1), &Types), 8.25);
     }
 
     struct Wage(f64);
     impl MinWagePort for Wage {
-        fn min_wage(&self, _: i32, _: Option<i32>, _: LocalDate) -> f64 {
+        fn min_wage(&self, _: PropertyId, _: Option<JobId>, _: LocalDate) -> f64 {
             self.0
         }
     }
 
     fn worker(rate: f64) -> Employee {
         let status = EmployeeJobStatus::new(
-            1,
-            7,
-            3,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2000, 1, 1),
             LocalDate::of(3000, 1, 1),
             EmployeePayType::Hourly,
             rate,
             true,
         );
-        Employee::new(7, 1, "e", vec![status])
+        Employee::new(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", vec![status])
     }
 
     #[test]
@@ -371,7 +373,7 @@ mod tests {
     #[test]
     fn rate_is_zero_without_a_home_job() {
         let p = params(&[(RATE_FACTOR, "1")]);
-        let nobody = Employee::new(7, 1, "e", Vec::new());
+        let nobody = Employee::new(EmployeeId::from_u128(7), PropertyId::from_u128(1), "e", Vec::new());
         assert_eq!(rate(&nobody, day(1), &p, &Wage(10.0)), 0.0);
     }
 }

@@ -102,7 +102,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, P: PropertyPort> ShiftEarningRu
             return;
         }
 
-        let Some(earning_type) = self.earning_types.find_by_id(params.int_at(EARNING)) else {
+        let Some(earning_type) = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id)) else {
             return;
         };
         let mut earning = new_shift_earning(shift, earning_type.id(), rule_item, true);
@@ -131,6 +131,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, P: PropertyPort> ShiftEarningRu
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -146,22 +147,22 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    const JOB: i32 = 3;
+    const JOB: JobId = JobId::from_u128(3);
 
     /// Weeks end on Sunday 2013-03-10.
     struct WeekEnds;
     impl PropertyPort for WeekEnds {
-        fn period_end_date(&self, _p: i32) -> LocalDate {
+        fn period_end_date(&self, _p: PropertyId) -> LocalDate {
             LocalDate::of(2013, 3, 10)
         }
     }
 
     /// Monday 2013-03-04 onward, one shift per day starting at 08:00.
-    fn day_shift(id: i32, day: i32, hours: f64) -> EmployeeShift {
+    fn day_shift(id: EmployeeShiftId, day: i32, hours: f64) -> EmployeeShift {
         let start = LocalDateTime::of(2013, 3, day, 8, 0, 0);
         EmployeeShift::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             JOB,
             start.to_local_date(),
             ShiftType::Actual,
@@ -173,13 +174,13 @@ mod tests {
     fn employee(contract: Option<f64>) -> Employee {
         let d = LocalDate::of(2013, 3, 1);
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![
                 EmployeeJobStatus::new(
-                    1,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(1),
                     JOB,
                     d.minus_years(1),
                     d.plus_years(1),
@@ -193,12 +194,12 @@ mod tests {
     }
     fn item(extra: RuleParams) -> RuleItem {
         let mut p = rule_params! {
-            EARNING => "1", DIFF_RATE_PROP => "2", ACTUAL_PUNCH_PROP => "false", FULL_TIME_HOURS => "40"
+            EARNING => "00000000-0000-0000-0000-000000000001", DIFF_RATE_PROP => "2", ACTUAL_PUNCH_PROP => "false", FULL_TIME_HOURS => "40"
         };
         for (k, v) in extra.iter() {
             p.set(k, v);
         }
-        RuleItem::new(1, 1, "ctf", RuleClass::ContractToFullDif, p)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "ctf", RuleClass::ContractToFullDif, p)
     }
     fn run(
         contract: Option<f64>,
@@ -220,9 +221,9 @@ mod tests {
     /// Three 10-hour shifts Mon–Wed.
     fn week() -> Vec<EmployeeShift> {
         vec![
-            day_shift(1, 4, 10.0),
-            day_shift(2, 5, 10.0),
-            day_shift(3, 6, 10.0),
+            day_shift(EmployeeShiftId::from_u128(1), 4, 10.0),
+            day_shift(EmployeeShiftId::from_u128(2), 5, 10.0),
+            day_shift(EmployeeShiftId::from_u128(3), 6, 10.0),
         ]
     }
 
@@ -234,7 +235,7 @@ mod tests {
         let e = &card.earnings()[0];
         assert_eq!((e.hours(), e.rate(), e.dollars()), (5.0, 2.0, 0.0));
         assert_eq!(e.total_dollars(), 10.0);
-        assert_eq!(e.shift_id(), Some(3));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(3)));
     }
 
     #[test]

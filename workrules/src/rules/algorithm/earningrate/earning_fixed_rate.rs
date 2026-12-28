@@ -34,6 +34,7 @@ impl EarningRateRule for EarningFixedRateRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::entity::time_card::TimeCardData;
@@ -44,10 +45,10 @@ mod tests {
     fn the_configured_rate_is_set_on_the_earning() {
         let dataset = TimeCardData::new();
         let mut earning = EmployeeEarning::new(
-            1,
-            100,
-            1,
-            5,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
+            EarningTypeId::from_u128(5),
             LocalDate::of(2016, 6, 1),
             2.0,
             0.0,
@@ -70,10 +71,10 @@ mod tests {
         fn configured_rate_should_be_set_on_an_earning() {
             let dataset = TimeCardData::new();
             let mut earning = EmployeeEarning::new(
-                1,
-                44,
-                1,
-                1,
+                EmployeeEarningId::from_u128(1),
+                EmployeeId::from_u128(44),
+                JobId::from_u128(1),
+                EarningTypeId::from_u128(1),
                 LocalDate::of(2016, 6, 1),
                 2.0,
                 0.0,

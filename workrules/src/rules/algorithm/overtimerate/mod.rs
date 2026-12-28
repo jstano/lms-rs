@@ -85,6 +85,7 @@ pub fn add_overtime_rate(earning: &mut EmployeeEarning, rate: f64) {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::entity::rule_item::RuleItem as RI;
@@ -94,22 +95,22 @@ mod tests {
 
     #[test]
     fn set_overtime_rates_writes_premium_rate_and_rule_item() {
-        let mut distribution = HoursDistribution::new(1, LocalDate::of(2016, 6, 1), None, 0.0, 0.0);
-        let rule_item = RI::new(9, 1, "OT", RuleClass::JobOrr, RuleParams::new());
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2016, 6, 1), None, 0.0, 0.0);
+        let rule_item = RI::new(RuleItemId::from_u128(9), RuleSetId::from_u128(1), "OT", RuleClass::JobOrr, RuleParams::new());
 
         set_overtime_rates(&mut distribution, 12.0, &rule_item);
 
         assert_eq!(distribution.premium_rate(), 12.0);
-        assert_eq!(distribution.rate_rule_item_id(), Some(9));
+        assert_eq!(distribution.rate_rule_item_id(), Some(RuleItemId::from_u128(9)));
     }
 
     #[test]
     fn add_overtime_rate_adds_onto_the_existing_rate() {
         let mut earning = EmployeeEarning::new(
-            1,
-            100,
-            1,
-            5,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
+            EarningTypeId::from_u128(5),
             LocalDate::of(2016, 6, 1),
             4.0,
             0.0,

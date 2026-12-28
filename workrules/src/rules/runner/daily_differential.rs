@@ -30,9 +30,10 @@
 //!
 //! Java walks `earning.getRuleItem().getRuleClass().getRuleType()`. An
 //! `EmployeeEarning` here carries only its rule item's id, so the caller
-//! supplies `rule_type_of_item`. An earning whose id is 0 has never been
-//! persisted and is removed from the card without a delete.
+//! supplies `rule_type_of_item`. Every cleared earning is also removed through
+//! the port, which ignores an id it never stored.
 
+use ids::{JobId, RuleItemId};
 use crate::entity::rule_item::RuleItem;
 use crate::entity::rule_set::RuleSet;
 use crate::entity::time_card::TimeCard;
@@ -79,7 +80,7 @@ impl<'r, E: EmployeeEarningPort, P: PropertyDataPort> DailyDifferentialRunner<'r
     pub fn clear_earnings(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_type_of_item: &dyn Fn(i32) -> Option<RuleType>,
+        rule_type_of_item: &dyn Fn(RuleItemId) -> Option<RuleType>,
     ) {
         clear_time_card_earnings(
             time_card,
@@ -93,8 +94,8 @@ impl<'r, E: EmployeeEarningPort, P: PropertyDataPort> DailyDifferentialRunner<'r
     pub fn run_rules<'a>(
         &self,
         time_card: &mut dyn TimeCard,
-        rule_set_for: impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
-        rule_type_of_item: &dyn Fn(i32) -> Option<RuleType>,
+        rule_set_for: impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
+        rule_type_of_item: &dyn Fn(RuleItemId) -> Option<RuleType>,
     ) {
         self.clear_earnings(time_card, rule_type_of_item);
 
@@ -133,7 +134,7 @@ impl<'r, E: EmployeeEarningPort, P: PropertyDataPort> DailyDifferentialRunner<'r
         &self,
         time_card: &mut dyn TimeCard,
         date: LocalDate,
-        rule_set_for: &impl Fn(i32, LocalDate) -> Option<&'a RuleSet>,
+        rule_set_for: &impl Fn(JobId, LocalDate) -> Option<&'a RuleSet>,
     ) {
         let Some(home_job_id) = time_card
             .employee()
@@ -176,6 +177,7 @@ fn config_for(rule_class: RuleClass) -> &'static dyn RuleConfig {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -192,7 +194,7 @@ mod tests {
     use date_range_rs::DateRange;
     use std::rc::Rc;
 
-    const JOB: i32 = 10;
+    const JOB: JobId = JobId::from_u128(10);
 
     fn today() -> LocalDate {
         LocalDate::of(2014, 5, 6)
@@ -200,13 +202,13 @@ mod tests {
 
     struct Flag(Option<bool>);
     impl PropertyDataPort for Flag {
-        fn value(&self, _p: i32, _k: PropertyDataKey) -> Option<String> {
+        fn value(&self, _p: PropertyId, _k: PropertyDataKey) -> Option<String> {
             None
         }
-        fn value_as_double(&self, _p: i32, _k: PropertyDataKey) -> Option<f64> {
+        fn value_as_double(&self, _p: PropertyId, _k: PropertyDataKey) -> Option<f64> {
             None
         }
-        fn value_as_boolean(&self, _p: i32, _k: PropertyDataKey) -> Option<bool> {
+        fn value_as_boolean(&self, _p: PropertyId, _k: PropertyDataKey) -> Option<bool> {
             self.0
         }
     }
@@ -214,7 +216,7 @@ mod tests {
     /// Records `(date, rule item id)` for every call.
     #[derive(Default)]
     struct Recorder {
-        calls: RefCell<Vec<(LocalDate, i32)>>,
+        calls: RefCell<Vec<(LocalDate, RuleItemId)>>,
     }
     impl DailyEarningRule for Recorder {
         fn execute(&self, _tc: &mut dyn TimeCard, date: LocalDate, item: &RuleItem) {
@@ -234,12 +236,12 @@ mod tests {
     fn employee() -> Employee {
         let tomorrow = today().plus_days(1);
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 today().minus_years(1),
                 tomorrow,
@@ -257,20 +259,20 @@ mod tests {
 
     fn rule_set() -> RuleSet {
         RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "dd",
             RuleType::DailyDifferential,
             0,
             vec![
                 RuleItem::new(
-                    1,
-                    1,
+                    RuleItemId::from_u128(1),
+                    RuleSetId::from_u128(1),
                     "holiday",
                     RuleClass::HolidayDifDdf,
                     Default::default(),
                 ),
-                RuleItem::new(2, 1, "none", RuleClass::NoDdf, Default::default()),
+                RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "none", RuleClass::NoDdf, Default::default()),
             ],
         )
     }
@@ -278,24 +280,24 @@ mod tests {
     fn base_card(has_shifts: bool, has_earnings: bool) -> TimeCardData {
         let tomorrow = today().plus_days(1);
         let shift = |id| {
-            EmployeeShift::new(id, 1, JOB, tomorrow, ShiftType::Actual, Vec::new())
-                .with_hours_distributions(vec![HoursDistribution::new(1, tomorrow, None, 1.0, 0.0)])
+            EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, tomorrow, ShiftType::Actual, Vec::new())
+                .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), tomorrow, None, 1.0, 0.0)])
         };
         TimeCardData::new()
             .with_employee(employee())
             .with_calculation_start_date(today().minus_days(1))
             .with_current_pay_period(DateRange::new(today().minus_days(6), tomorrow))
             .with_shifts(if has_shifts {
-                vec![shift(2), shift(3)]
+                vec![shift(EmployeeShiftId::from_u128(2)), shift(EmployeeShiftId::from_u128(3))]
             } else {
                 Vec::new()
             })
             .with_earnings(if has_earnings {
                 vec![EmployeeEarning::new(
-                    0,
-                    1,
+                    EmployeeEarningId::from_u128(0),
+                    EmployeeId::from_u128(1),
                     JOB,
-                    1,
+                    EarningTypeId::from_u128(1),
                     today().minus_days(1),
                     0.0,
                     0.0,
@@ -306,7 +308,7 @@ mod tests {
             })
     }
 
-    fn no_rule_type(_: i32) -> Option<RuleType> {
+    fn no_rule_type(_: RuleItemId) -> Option<RuleType> {
         None
     }
 
@@ -338,7 +340,7 @@ mod tests {
             assert_eq!(
                 *registry.0.calls.borrow(),
                 if runs == 1 {
-                    vec![(tomorrow, 1), (tomorrow, 2)]
+                    vec![(tomorrow, RuleItemId::from_u128(1)), (tomorrow, RuleItemId::from_u128(2))]
                 } else {
                     Vec::new()
                 },
@@ -398,8 +400,8 @@ mod tests {
         assert!(registry.0.calls.borrow().is_empty());
     }
 
-    fn rule_earning(id: i32, source: EarningSource, rule_item: i32) -> EmployeeEarning {
-        let earning = EmployeeEarning::new(id, 1, JOB, 1, today(), 1.0, 1.0, source);
+    fn rule_earning(id: EmployeeEarningId, source: EarningSource, rule_item: RuleItemId) -> EmployeeEarning {
+        let earning = EmployeeEarning::new(id, EmployeeId::from_u128(1), JOB, EarningTypeId::from_u128(1), today(), 1.0, 1.0, source);
         // `from_rule` stamps the source RULE, so a non-rule earning has no item.
         if source == EarningSource::Rule {
             earning.from_rule(rule_item, None)
@@ -411,41 +413,41 @@ mod tests {
     #[test]
     fn clearing_removes_only_open_daily_differential_rule_earnings() {
         let removed = Rc::new(RefCell::new(Vec::new()));
-        struct Deleting(Rc<RefCell<Vec<i32>>>);
+        struct Deleting(Rc<RefCell<Vec<EmployeeEarningId>>>);
         impl EmployeeEarningPort for Deleting {
             fn save(&mut self, _e: EmployeeEarning) {}
-            fn remove(&mut self, id: i32) {
+            fn remove(&mut self, id: EmployeeEarningId) {
                 self.0.borrow_mut().push(id);
             }
             fn earning_hours_for_period_and_types(
                 &self,
-                _e: i32,
+                _e: EmployeeId,
                 _p: &DateRange,
-                _t: &[i32],
+                _t: &[EarningTypeId],
             ) -> Option<f64> {
                 None
             }
-            fn banked_rate_for_rule(&self, _e: i32, _h: i32, _c: i32) -> Option<f64> {
+            fn banked_rate_for_rule(&self, _e: EmployeeId, _h: EarningTypeId, _c: EarningTypeId) -> Option<f64> {
                 None
             }
         }
         let registry = Registry(Recorder::default());
         let runner = DailyDifferentialRunner::new(&registry, Deleting(removed.clone()), Flag(None));
         let mut card = base_card(false, false).with_earnings(vec![
-            rule_earning(11, EarningSource::Rule, 100), // daily differential: goes
-            rule_earning(12, EarningSource::Rule, 200), // another rule type: stays
-            rule_earning(13, EarningSource::Auto, 100), // not rule-sourced: stays
-            rule_earning(0, EarningSource::Rule, 100),  // never persisted: goes, no delete
+            rule_earning(EmployeeEarningId::from_u128(11), EarningSource::Rule, RuleItemId::from_u128(100)), // daily differential: goes
+            rule_earning(EmployeeEarningId::from_u128(12), EarningSource::Rule, RuleItemId::from_u128(200)), // another rule type: stays
+            rule_earning(EmployeeEarningId::from_u128(13), EarningSource::Auto, RuleItemId::from_u128(100)), // not rule-sourced: stays
+            rule_earning(EmployeeEarningId::from_u128(0), EarningSource::Rule, RuleItemId::from_u128(100)),  // never persisted: goes, and the port ignores its ID
         ]);
-        let type_of = |item: i32| match item {
-            100 => Some(RuleType::DailyDifferential),
-            200 => Some(RuleType::HoursDistribution),
+        let type_of = |item: RuleItemId| match item {
+            id if id == RuleItemId::from_u128(100) => Some(RuleType::DailyDifferential),
+            id if id == RuleItemId::from_u128(200) => Some(RuleType::HoursDistribution),
             _ => None,
         };
         runner.clear_earnings(&mut card, &type_of);
-        let kept: Vec<i32> = card.earnings().iter().map(|e| e.id()).collect();
-        assert_eq!(kept, vec![12, 13]);
-        assert_eq!(*removed.borrow(), vec![11]);
+        let kept: Vec<EmployeeEarningId> = card.earnings().iter().map(|e| e.id()).collect();
+        assert_eq!(kept, vec![EmployeeEarningId::from_u128(12), EmployeeEarningId::from_u128(13)]);
+        assert_eq!(*removed.borrow(), vec![EmployeeEarningId::from_u128(11), EmployeeEarningId::from_u128(0)]);
     }
 
     #[test]
@@ -454,7 +456,7 @@ mod tests {
         let runner = DailyDifferentialRunner::new(&registry, SavedEarnings::default(), Flag(None));
         let mut card = base_card(false, false)
             .with_calculation_start_date(today().plus_days(1))
-            .with_earnings(vec![rule_earning(11, EarningSource::Rule, 100)]);
+            .with_earnings(vec![rule_earning(EmployeeEarningId::from_u128(11), EarningSource::Rule, RuleItemId::from_u128(100))]);
         runner.clear_earnings(&mut card, &|_| Some(RuleType::DailyDifferential));
         assert_eq!(card.earnings().len(), 1);
     }

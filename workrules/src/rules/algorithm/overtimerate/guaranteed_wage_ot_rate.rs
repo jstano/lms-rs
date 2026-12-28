@@ -21,6 +21,7 @@
 //! Ported cases: `GuaranteedWageOTRateRuleImplTest.groovy` (two `where:`
 //! tables — one over shifts of varying weekly hours, one over earnings).
 
+use ids::PropertyId;
 use crate::common::enums::earn_type::EarnType;
 use crate::common::numbers::{round_currency, round_hours, safe_divide_default};
 use crate::entity::employee_earning::EmployeeEarning;
@@ -54,7 +55,7 @@ impl<P: PropertyPort, E: EarningTypePort> GuaranteedWageOTRateRule<P, E> {
         }
     }
 
-    fn work_week(&self, employee_property_id: i32, date: LocalDate) -> DateRange {
+    fn work_week(&self, employee_property_id: PropertyId, date: LocalDate) -> DateRange {
         let period_end_date = self.property.period_end_date(employee_property_id);
         WeeklyDateRange::with_end_date(period_end_date).range_containing_date(date)
     }
@@ -161,6 +162,7 @@ impl<P: PropertyPort, E: EarningTypePort> OvertimeRateRule for GuaranteedWageOTR
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -176,18 +178,18 @@ mod tests {
 
     struct FixedProperty(LocalDate);
     impl PropertyPort for FixedProperty {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             self.0
         }
     }
 
-    struct EarningTypes(HashMap<i32, EarnType>);
+    struct EarningTypes(HashMap<EarningTypeId, EarnType>);
     impl EarningTypePort for EarningTypes {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).map(|earn_type| {
                 EarningType::new(
                     id,
-                    1,
+                    PropertyId::from_u128(1),
                     "Type",
                     *earn_type,
                     crate::common::enums::uom::UOM::Hours,
@@ -196,10 +198,10 @@ mod tests {
         }
     }
 
-    fn rule_item(id: i32, params: RuleParams) -> RuleItem {
+    fn rule_item(id: RuleItemId, params: RuleParams) -> RuleItem {
         RuleItem::new(
             id,
-            1,
+            RuleSetId::from_u128(1),
             "Guaranteed wage OT rate",
             RuleClass::GuaranteedWageOrr,
             params,
@@ -208,9 +210,9 @@ mod tests {
 
     fn home_job_status(hourly_rate: f64, start: LocalDate, end: LocalDate) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
-            1,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             start,
             end,
             EmployeePayType::Hourly,
@@ -220,7 +222,7 @@ mod tests {
     }
 
     fn shift(date: LocalDate, net_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(1, 100, 1, date, ShiftType::Actual, Vec::new()).with_net_hours(net_hours)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), date, ShiftType::Actual, Vec::new()).with_net_hours(net_hours)
     }
 
     mod java_parity_tests {
@@ -232,8 +234,8 @@ mod tests {
         fn the_correct_ot_rate_is_set_for_shifts() {
             let shift_date = LocalDate::of(1999, 12, 31);
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![home_job_status(17.50, shift_date, shift_date)],
             );
@@ -309,10 +311,10 @@ mod tests {
                     .with_employee(employee.clone())
                     .with_shifts(shifts.clone());
                 let this_shift =
-                    EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Actual, Vec::new())
+                    EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                         .with_reg_rate(17.50);
-                let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
-                let item = rule_item(1, RuleParams::new());
+                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+                let item = rule_item(RuleItemId::from_u128(1), RuleParams::new());
                 let rule = GuaranteedWageOTRateRule::new(
                     FixedProperty(shift_date),
                     EarningTypes(HashMap::new()),
@@ -335,18 +337,18 @@ mod tests {
         fn the_correct_ot_rate_is_set_for_earnings() {
             let earning_date = LocalDate::of(2000, 12, 31);
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![home_job_status(17.50, earning_date, earning_date)],
             );
             let earnings = vec![
-                EmployeeEarning::new(1, 100, 1, 2, earning_date, 8.0, 0.0, EarningSource::Rule),
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(2), earning_date, 8.0, 0.0, EarningSource::Rule),
                 EmployeeEarning::new(
-                    2,
-                    100,
-                    1,
-                    2,
+                    EmployeeEarningId::from_u128(2),
+                    EmployeeId::from_u128(100),
+                    JobId::from_u128(1),
+                    EarningTypeId::from_u128(2),
                     earning_date.minus_days(3),
                     3.0,
                     0.0,
@@ -357,14 +359,14 @@ mod tests {
                 .with_employee(employee)
                 .with_earnings(earnings);
             let mut earning =
-                EmployeeEarning::new(3, 100, 1, 2, earning_date, 0.0, 17.50, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(3), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(2), earning_date, 0.0, 17.50, EarningSource::Rule);
             let item = rule_item(
-                1,
-                rule_params! { crate::rules::algorithm::overtimerate::config::PREMIUM_TYPES => "[2]" },
+                RuleItemId::from_u128(1),
+                rule_params! { crate::rules::algorithm::overtimerate::config::PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000002\"]" },
             );
             let rule = GuaranteedWageOTRateRule::new(
                 FixedProperty(earning_date),
-                EarningTypes(HashMap::from([(2, EarnType::Premium)])),
+                EarningTypes(HashMap::from([(EarningTypeId::from_u128(2), EarnType::Premium)])),
             );
 
             rule.execute_for_earning(&mut earning, &dataset, &item);

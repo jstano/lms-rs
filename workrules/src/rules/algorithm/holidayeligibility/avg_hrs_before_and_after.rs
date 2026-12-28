@@ -26,7 +26,7 @@ impl HolidayEligibilityRule for AvgHrsWithBeforeAndAfterRule {
     ) {
         let params = params.fixed(&AvgHrsWithBeforeAndAfterRuleConfig.default_values());
         let employee = employee_of(dataset);
-        eligibility.earning_type_id = Some(params.int_at(util::EARNING));
+        eligibility.earning_type_id = params.id_at(util::EARNING);
         eligibility.eligible_not_worked = params.bool_at(util::ELIGIBLE_NOT_WORKED);
         eligibility.eligible_worked = params.bool_at(util::ELIGIBLE_WORKED);
         eligibility.fixed_costs = 0.0;
@@ -77,6 +77,7 @@ impl HolidayEligibilityRule for AvgHrsWithBeforeAndAfterRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeShiftId, HolidayId, HolidayTypeId, JobId, PropertyId};
     use super::super::hours::HolidayEligibilityHours;
     use super::super::no_holiday::test_support::{Fakes, worker};
     use super::*;
@@ -86,7 +87,7 @@ mod tests {
     use joda_rs::LocalDate;
 
     fn holiday() -> Holiday {
-        Holiday::new(1, 1, LocalDate::of(2024, 3, 20), "h", 1)
+        Holiday::new(HolidayId::from_u128(1), PropertyId::from_u128(1), LocalDate::of(2024, 3, 20), "h", HolidayTypeId::from_u128(1))
     }
     fn params(pairs: &[(&str, &str)]) -> RuleParams {
         let mut p = RuleParams::new();
@@ -101,9 +102,9 @@ mod tests {
     /// A worker who put in `hours` on the holiday at the given regular rate.
     fn card(hours: f64) -> TimeCardData {
         let shift = EmployeeShift::new(
-            1,
-            7,
-            3,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 20),
             ShiftType::Actual,
             Vec::new(),
@@ -118,7 +119,7 @@ mod tests {
 
     fn base() -> Vec<(&'static str, &'static str)> {
         vec![
-            ("earning", "5"),
+            ("earning", "00000000-0000-0000-0000-000000000005"),
             ("factor", "1.5"),
             ("minHrsPaid", "2"),
             ("maxHrsPaid", "8"),
@@ -131,7 +132,7 @@ mod tests {
     fn other_earnings_hours_count_toward_the_average() {
         let mut fakes = Fakes::new();
         fakes.hours = vec![hrs(5, 20.0)];
-        fakes.other_hours = vec![(9, hrs(6, 20.0))];
+        fakes.other_hours = vec![(EarningTypeId::from_u128(9), hrs(6, 20.0))];
         let run = |others: &str, fakes: &Fakes| {
             let mut p = base();
             p.push(("otherEarnings", others));
@@ -147,9 +148,9 @@ mod tests {
         };
         // 14-day window = 2 weeks; 5-day weeks.
         assert_eq!(run("[]", &fakes).avg_day, 2.0);
-        assert_eq!(run("[9]", &fakes).avg_day, 4.0);
-        assert_eq!(run("[9]", &fakes).eligible_hours, 4.0);
-        assert_eq!(run("[9]", &fakes).rate, 30.0);
+        assert_eq!(run("[\"00000000-0000-0000-0000-000000000009\"]", &fakes).avg_day, 4.0);
+        assert_eq!(run("[\"00000000-0000-0000-0000-000000000009\"]", &fakes).eligible_hours, 4.0);
+        assert_eq!(run("[\"00000000-0000-0000-0000-000000000009\"]", &fakes).rate, 30.0);
     }
 
     #[test]
@@ -184,9 +185,9 @@ mod tests {
     fn a_missed_scheduled_shift_before_the_holiday_zeroes_the_pay() {
         let fakes = Fakes::new();
         let missed = EmployeeShift::new(
-            2,
-            7,
-            3,
+            EmployeeShiftId::from_u128(2),
+            EmployeeId::from_u128(7),
+            JobId::from_u128(3),
             LocalDate::of(2024, 3, 19),
             ShiftType::Schedule,
             Vec::new(),

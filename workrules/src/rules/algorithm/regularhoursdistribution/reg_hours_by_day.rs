@@ -72,6 +72,7 @@ fn shift_spans_day(shift: &EmployeeShift, day_start_and_end_time: LocalTime) -> 
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::rules::rule_class::RuleClass;
@@ -79,8 +80,8 @@ mod tests {
 
     fn rule_item(params: RuleParams) -> RuleItem {
         RuleItem::new(
-            9,
-            1,
+            RuleItemId::from_u128(9),
+            RuleSetId::from_u128(1),
             "Regular hours by day",
             RuleClass::RegHoursByDayRhd,
             params,
@@ -89,9 +90,9 @@ mod tests {
 
     fn shift_from_to(start: joda_rs::LocalDateTime, end: joda_rs::LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             start.to_local_date(),
             ShiftType::Actual,
             Vec::new(),
@@ -157,9 +158,9 @@ mod tests {
     #[test]
     fn a_shift_with_no_end_time_does_not_span_a_day() {
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 4),
             ShiftType::Actual,
             Vec::new(),
@@ -175,6 +176,7 @@ mod tests {
 /// `RegularHoursByDayRuleImplTest.groovy` — every case.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_type::PunchType;
     use crate::common::enums::shift_type::ShiftType;
@@ -195,7 +197,7 @@ mod java_parity_tests {
 
     fn punch(punch_type: PunchType, time: joda_rs::LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(
-            0,
+            EmployeeShiftPunchId::from_u128(0),
             punch_type,
             crate::common::enums::punch_source::PunchSource::Clock,
             time,
@@ -207,15 +209,15 @@ mod java_parity_tests {
         end: joda_rs::LocalDateTime,
         punches: Vec<EmployeeShiftPunch>,
     ) -> EmployeeShift {
-        EmployeeShift::new(1, 1, 1, today(), ShiftType::Actual, punches)
-            .with_property_id(1)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), today(), ShiftType::Actual, punches)
+            .with_property_id(PropertyId::from_u128(1))
             .with_times(Some(start), Some(end))
     }
 
     fn rule_item() -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "",
             RuleClass::RegHoursByDayRhd,
             RegularHoursByDayRuleConfig.default_values(),
@@ -232,13 +234,13 @@ mod java_parity_tests {
         assert_eq!(distribution.date(), date);
         assert_eq!(distribution.hours(), hours);
         assert_eq!(distribution.original_hours(), hours);
-        assert_eq!(distribution.hours_rule_item_id(), Some(1));
+        assert_eq!(distribution.hours_rule_item_id(), Some(RuleItemId::from_u128(1)));
         assert_eq!(
             distribution.hours_distribution_type_id(),
             Some(HoursDistributionType::REGULAR_ID)
         );
         assert_eq!(distribution.rate_rule_item_id(), None);
-        assert_eq!(distribution.property_id(), 1);
+        assert_eq!(distribution.property_id(), Some(PropertyId::from_u128(1)));
     }
 
     #[test]
@@ -322,9 +324,9 @@ mod java_parity_tests {
         let start = midnight_tomorrow().minus_hours(4).minus_minutes(2);
         let end = midnight_tomorrow().plus_hours(6);
         let mut shift = EmployeeShift::new(
-            1,
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
             today(),
             ShiftType::Schedule,
             vec![
@@ -334,7 +336,7 @@ mod java_parity_tests {
                 punch(PunchType::Out, end),
             ],
         )
-        .with_property_id(1)
+        .with_property_id(PropertyId::from_u128(1))
         .with_times(Some(start), Some(end));
         shift.calc_worked_hours();
 

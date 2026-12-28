@@ -16,6 +16,7 @@
 //!
 //! No Groovy spec; behaviour tests are written from the Java.
 
+use ids::EmployeeShiftPunchId;
 use crate::common::enums::punch_source::PunchSource;
 use crate::common::enums::punch_type::PunchType;
 use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -67,7 +68,7 @@ impl ShiftCorrectionRule for OutPunchCorrectionRule {
         let plus = |t: Option<joda_rs::LocalDateTime>| t.map(|t| t.plus_minutes(minutes));
 
         let mut out_punch = EmployeeShiftPunch::new(
-            0,
+            EmployeeShiftPunchId::new(),
             PunchType::Out,
             PunchSource::Manual,
             in_punch
@@ -93,6 +94,7 @@ impl ShiftCorrectionRule for OutPunchCorrectionRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -106,17 +108,17 @@ mod tests {
     }
 
     fn rule_item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, "out punch", RuleClass::OutPunchScr, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "out punch", RuleClass::OutPunchScr, params)
     }
 
     fn shift_with_in(errors: Vec<ShiftErrorType>) -> EmployeeShift {
-        let mut in_punch = EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(8, 0));
+        let mut in_punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(8, 0));
         in_punch.set_badge_no("B7");
         in_punch.set_rounded(true);
         EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             vec![in_punch],
@@ -180,9 +182,9 @@ mod tests {
     #[test]
     fn a_shift_with_no_in_punch_is_left_alone() {
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             Vec::new(),
@@ -196,7 +198,7 @@ mod tests {
     fn the_last_in_punch_is_the_one_used() {
         let mut shift = shift_with_in(vec![ShiftErrorType::MissingOut]);
         shift.add_punch(EmployeeShiftPunch::new(
-            2,
+            EmployeeShiftPunchId::from_u128(2),
             PunchType::In,
             PunchSource::Clock,
             at(10, 0),

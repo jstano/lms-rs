@@ -3,7 +3,8 @@
 //! Ground truth: `taps/taps/src/main/java/com/unifocus/watson/common/labor/rules/algorithm/timeoffdistribution/`.
 //! Names are the English `res_*` bundle strings.
 
-use crate::common::json_ids::ids_for_key;
+use ids::EarningTypeId;
+use crate::common::json_ids::ints_for_key;
 use crate::rules::algorithm::dailyearning::config::MAX_HRS_PAID;
 use crate::rules::algorithm::weeklyearning::config::DOW_PROP;
 use crate::rules::params::RuleParams;
@@ -20,10 +21,10 @@ const DAYS_OF_WEEK_DISPLAY: &str = "Days of Week";
 const SMALLEST_VALID_DOUBLE: f64 = 0.01;
 
 fn days_and_earning_problems(name: &str, p: &RuleParams, r: &mut ValidationResults) {
-    if ids_for_key(DOW_PROP, p).is_empty() {
+    if ints_for_key(DOW_PROP, p).is_empty() {
         r.push(format!("{name}: {DAYS_OF_WEEK_DISPLAY} must not be empty."));
     }
-    if p.int_at(DEFAULT_EARNING) <= 0 {
+    if p.try_id_at::<EarningTypeId>(DEFAULT_EARNING).is_none() {
         r.push(format!("{name}: Default Earning must be selected."));
     }
 }
@@ -55,7 +56,7 @@ impl RuleConfig for EvenSpreadTimeOffDistributionRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
         p.set(DOW_PROP, "[1,2,3,4,5,6,7]");
-        p.set(DEFAULT_EARNING, "0");
+        p.set(DEFAULT_EARNING, "");
         p
     }
     fn validate(&self, params: &RuleParams) -> ValidationResults {
@@ -81,7 +82,7 @@ impl RuleConfig for FrontLoadTimeOffDistributionRuleConfig {
         let mut p = RuleParams::new();
         p.set(DOW_PROP, "[1,2,3,4,5,6,7]");
         p.set(MAX_HRS_PAID, "8.0");
-        p.set(DEFAULT_EARNING, "0");
+        p.set(DEFAULT_EARNING, "");
         p
     }
     fn validate(&self, params: &RuleParams) -> ValidationResults {
@@ -107,7 +108,7 @@ mod tests {
         let es = EvenSpreadTimeOffDistributionRuleConfig.default_values();
         assert_eq!(
             (es.get(DOW_PROP), es.get(DEFAULT_EARNING), es.len()),
-            (Some("[1,2,3,4,5,6,7]"), Some("0"), 2)
+            (Some("[1,2,3,4,5,6,7]"), Some(""), 2)
         );
         let fl = FrontLoadTimeOffDistributionRuleConfig.default_values();
         assert_eq!((fl.get(MAX_HRS_PAID), fl.len()), (Some("8.0"), 3));
@@ -126,14 +127,14 @@ mod tests {
             &FrontLoadTimeOffDistributionRuleConfig,
         ] {
             assert_eq!(c.validate(&c.default_values()).len(), 1);
-            let no_days = rule_params! { DEFAULT_EARNING => "4", DOW_PROP => "[]" };
+            let no_days = rule_params! { DEFAULT_EARNING => "00000000-0000-0000-0000-000000000004", DOW_PROP => "[]" };
             assert_eq!(c.validate(&no_days).len(), 1);
             assert!(
-                c.validate(&rule_params! { DEFAULT_EARNING => "4" })
+                c.validate(&rule_params! { DEFAULT_EARNING => "00000000-0000-0000-0000-000000000004" })
                     .is_empty()
             );
         }
-        let zero = rule_params! { DEFAULT_EARNING => "4", MAX_HRS_PAID => "0" };
+        let zero = rule_params! { DEFAULT_EARNING => "00000000-0000-0000-0000-000000000004", MAX_HRS_PAID => "0" };
         assert_eq!(
             FrontLoadTimeOffDistributionRuleConfig.validate(&zero).len(),
             1

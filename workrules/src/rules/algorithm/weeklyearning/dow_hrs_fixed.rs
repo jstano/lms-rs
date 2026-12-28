@@ -19,7 +19,7 @@
 //! No Groovy spec; behaviour tests are written from the Java.
 
 use crate::common::dates::translate_dow_from_iso;
-use crate::common::json_ids::ids_for_key;
+use crate::common::json_ids::ints_for_key;
 use crate::common::numbers::round_to;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
@@ -65,7 +65,7 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for DOWHrsFixedRule<E> {
             params.double_at(MAX_HRS_PROP),
         );
         let use_actual = params.bool_at(ACTUAL_PUNCH_PROP);
-        let dows = ids_for_key(DOW_PROP, &params);
+        let dows = ints_for_key(DOW_PROP, &params);
 
         let mut daily_hours: BTreeMap<LocalDate, f64> = BTreeMap::new();
         for date in work_week.dates() {
@@ -91,10 +91,13 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for DOWHrsFixedRule<E> {
             let Some(home) = employee.home_employee_job_status(date) else {
                 continue;
             };
+            let Some(earning_type_id) = params.id_at(EARNING) else {
+                return;
+            };
             let mut earning = rule_earning(
                 employee.id(),
                 home.job_id(),
-                params.int_at(EARNING),
+                earning_type_id,
                 date,
                 rule_item,
                 None,
@@ -112,6 +115,7 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for DOWHrsFixedRule<E> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -125,7 +129,7 @@ mod tests {
     use crate::rules::params::RuleParams;
     use crate::rules::rule_class::RuleClass;
 
-    const JOB: i32 = 7;
+    const JOB: JobId = JobId::from_u128(7);
 
     fn week() -> DateRange {
         // Mon 2014-05-05 .. Sun 2014-05-11; Tuesday is database weekday 3.
@@ -134,12 +138,12 @@ mod tests {
 
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2014, 1, 1),
                 LocalDate::of(2015, 1, 1),
@@ -152,8 +156,8 @@ mod tests {
 
     fn shift(day: i32, hours: f64) -> EmployeeShift {
         EmployeeShift::new(
-            day,
-            1,
+            EmployeeShiftId::from_u128(day as u128),
+            EmployeeId::from_u128(1),
             JOB,
             LocalDate::of(2014, 5, day),
             ShiftType::Actual,
@@ -164,7 +168,7 @@ mod tests {
 
     fn params(dows: &str) -> RuleParams {
         rule_params! {
-            DOLLARS_PROP => "15", EARNING => "4", MIN_HRS_PROP => "4", MAX_HRS_PROP => "10",
+            DOLLARS_PROP => "15", EARNING => "00000000-0000-0000-0000-000000000004", MIN_HRS_PROP => "4", MAX_HRS_PROP => "10",
             ACTUAL_PUNCH_PROP => "false", DOW_PROP => dows
         }
     }
@@ -174,7 +178,7 @@ mod tests {
         DOWHrsFixedRule::new(saved.clone()).execute(
             card,
             &week(),
-            &RuleItem::new(3, 1, "DOW", RuleClass::DowHrsFixedWdf, p),
+            &RuleItem::new(RuleItemId::from_u128(3), RuleSetId::from_u128(1), "DOW", RuleClass::DowHrsFixedWdf, p),
             "desc",
         );
         saved

@@ -7,6 +7,7 @@
 //! type, the hours requested and the day-by-day distributions. The approval trail
 //! and the notes do not.
 
+use ids::{EarningTypeId, TimeOffTypeId};
 use crate::common::enums::time_off_status::TimeOffStatus;
 use crate::entity::tor_distribution::TorDistribution;
 use date_range_rs::datetimerange::date_time_range::DateTimeRange;
@@ -18,10 +19,10 @@ pub struct EmployeeTimeOff {
     start: LocalDateTime,
     end: LocalDateTime,
     status: TimeOffStatus,
-    time_off_type_id: i32,
+    time_off_type_id: TimeOffTypeId,
     full_day: bool,
     hours_requested: f64,
-    default_earning_type_id: Option<i32>,
+    default_earning_type_id: Option<EarningTypeId>,
     tor_distributions: Vec<TorDistribution>,
 }
 
@@ -31,7 +32,7 @@ impl EmployeeTimeOff {
         start: LocalDateTime,
         end: LocalDateTime,
         status: TimeOffStatus,
-        time_off_type_id: i32,
+        time_off_type_id: TimeOffTypeId,
     ) -> Self {
         Self {
             start,
@@ -63,7 +64,7 @@ impl EmployeeTimeOff {
     /// Set the id of the time-off type's default earning type.
     /// `getTimeOffType().getDefaultEarningType().getID()`.
     #[must_use]
-    pub fn with_default_earning_type_id(mut self, earning_type_id: Option<i32>) -> Self {
+    pub fn with_default_earning_type_id(mut self, earning_type_id: Option<EarningTypeId>) -> Self {
         self.default_earning_type_id = earning_type_id;
         self
     }
@@ -74,7 +75,7 @@ impl EmployeeTimeOff {
     }
 
     /// `getTimeOffType().getDefaultEarningType()`'s id, if the type has one.
-    pub fn default_earning_type_id(&self) -> Option<i32> {
+    pub fn default_earning_type_id(&self) -> Option<EarningTypeId> {
         self.default_earning_type_id
     }
 
@@ -109,7 +110,7 @@ impl EmployeeTimeOff {
     }
 
     /// `getTimeOffType().getID()`.
-    pub fn time_off_type_id(&self) -> i32 {
+    pub fn time_off_type_id(&self) -> TimeOffTypeId {
         self.time_off_type_id
     }
 

@@ -58,7 +58,10 @@ impl<E: EmployeeEarningPort> ShiftEarningRule for DOWFlatRule<E> {
         }
         let net_hours = shift.net_hours_using(params.bool_at(ACTUAL_PUNCH_PROP));
         if net_hours >= 0.0 {
-            let mut earning = new_shift_earning(shift, params.int_at(EARNING), rule_item, true);
+            let Some(earning_type_id) = params.id_at(EARNING) else {
+                return;
+            };
+            let mut earning = new_shift_earning(shift, earning_type_id, rule_item, true);
             earning.set_dollars(round_to(params.double_at(RATE_PROP) * net_hours, 2));
             earning.set_rate(0.0);
             earning.set_hours(0.0);
@@ -73,6 +76,7 @@ impl<E: EmployeeEarningPort> ShiftEarningRule for DOWFlatRule<E> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -84,9 +88,9 @@ mod tests {
     /// 2014-05-06 is a Tuesday: database weekday 3.
     fn shift(hours: f64) -> EmployeeShift {
         EmployeeShift::new(
-            4,
-            1,
-            9,
+            EmployeeShiftId::from_u128(4),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(9),
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             Vec::new(),
@@ -97,11 +101,11 @@ mod tests {
         let mut c = TimeCardData::new().with_shifts(vec![s.clone()]);
         let saved = SavedEarnings::default();
         let item = RuleItem::new(
-            2,
-            1,
+            RuleItemId::from_u128(2),
+            RuleSetId::from_u128(1),
             "Flat",
             RuleClass::DowFlatDif,
-            rule_params! { RATE_PROP => "2.5", EARNING => "3", DOW_PROP => dow, ACTUAL_PUNCH_PROP => "false" },
+            rule_params! { RATE_PROP => "2.5", EARNING => "00000000-0000-0000-0000-000000000003", DOW_PROP => dow, ACTUAL_PUNCH_PROP => "false" },
         );
         DOWFlatRule::new(saved.clone()).execute(s, &mut c, &item);
         (c, saved)
@@ -115,7 +119,7 @@ mod tests {
             (e.dollars(), e.hours(), e.rate(), e.total_dollars()),
             (18.75, 0.0, 0.0, 18.75)
         );
-        assert_eq!(e.shift_id(), Some(4));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(4)));
         assert_eq!(saved.0.borrow().len(), 1);
     }
 

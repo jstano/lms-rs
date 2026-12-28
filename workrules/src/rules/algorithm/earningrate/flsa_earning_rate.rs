@@ -93,6 +93,7 @@ impl<P: PropertyPort> EarningRateRule for FlsaEarningRateRule<P> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::schedule_mode::ScheduleMode;
@@ -104,7 +105,7 @@ mod tests {
 
     struct FixedPeriodEnd(LocalDate);
     impl PropertyPort for FixedPeriodEnd {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             self.0
         }
     }
@@ -130,7 +131,7 @@ mod tests {
     #[test]
     fn the_weekly_flsa_rate_is_scaled_by_the_factor() {
         let today = LocalDate::of(2020, 6, 5);
-        let employee = Employee::new(100, 1, "Alex Kim", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", Vec::new());
         let week_end = WeeklyDateRange::with_end_date(today)
             .range_containing_date(today)
             .end_date();
@@ -138,7 +139,7 @@ mod tests {
         let dataset = TimeCardData::new()
             .with_employee(employee)
             .with_flsa_data(flsa_data_map);
-        let mut earning = EmployeeEarning::new(1, 100, 1, 7, today, 5.0, 8.0, EarningSource::Rule);
+        let mut earning = EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), today, 5.0, 8.0, EarningSource::Rule);
         let mut rule = FlsaEarningRateRule::new(FixedPeriodEnd(today));
         let params = rule_params! { RATE_FACTOR => "1.0" };
 
@@ -157,7 +158,7 @@ mod tests {
         #[test]
         fn should_not_adjust_for_short_fall_rate_should_be_flsa_rate_times_factor() {
             let today = LocalDate::of(2020, 6, 5);
-            let employee = Employee::new(100, 6, "", Vec::new());
+            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(6), "", Vec::new());
             let week_end = WeeklyDateRange::with_end_date(today)
                 .range_containing_date(today)
                 .end_date();
@@ -167,7 +168,7 @@ mod tests {
                 .with_flsa_data(flsa_data_map)
                 .with_contract_periods(PayPeriodType::Weekly, ScheduleMode::Weekly);
             let mut earning =
-                EmployeeEarning::new(1, 100, 5, 22, today, 5.0, 8.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), EarningTypeId::from_u128(22), today, 5.0, 8.0, EarningSource::Rule);
             let mut rule = FlsaEarningRateRule::new(FixedPeriodEnd(today));
             let params = rule_params! {
                 USE_PAY_PERIOD => "false",
@@ -185,7 +186,7 @@ mod tests {
         #[test]
         fn use_the_pay_period_flsa_data_rate_should_be_flsa_pay_period_rate_times_factor() {
             let today = LocalDate::of(2020, 6, 5);
-            let employee = Employee::new(100, 6, "", Vec::new());
+            let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(6), "", Vec::new());
             let pay_period = date_range_rs::DateRange::new(
                 LocalDate::of(2020, 6, 1),
                 LocalDate::of(2020, 6, 30),
@@ -200,7 +201,7 @@ mod tests {
                 .with_current_pay_period(pay_period)
                 .with_contract_periods(PayPeriodType::Monthly, ScheduleMode::Monthly);
             let mut earning =
-                EmployeeEarning::new(1, 100, 5, 22, today, 5.0, 8.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), EarningTypeId::from_u128(22), today, 5.0, 8.0, EarningSource::Rule);
             let mut rule = FlsaEarningRateRule::new(FixedPeriodEnd(today));
             let params = rule_params! {
                 USE_PAY_PERIOD => "true",

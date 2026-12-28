@@ -55,6 +55,7 @@ impl<L: EmployeeScheduleLabelPort> ScheduleLabelRule for ApprovedTimeOffLabelRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, RuleItemId, TimeOffTypeId};
     use super::*;
     use crate::common::enums::label_source::LabelSource;
     use crate::entity::employee_schedule_label::EmployeeScheduleLabel;
@@ -65,17 +66,17 @@ mod tests {
     use crate::rules::params::RuleParams;
     use joda_rs::LocalDateTime;
 
-    const VALID: i32 = 1;
-    const INVALID: i32 = 11;
+    const VALID: TimeOffTypeId = TimeOffTypeId::from_u128(1);
+    const INVALID: TimeOffTypeId = TimeOffTypeId::from_u128(11);
 
     fn params() -> RuleParams {
-        rule_params! { SCHEDULE_LABEL => "test", TIME_OFF_TYPES => "[1,2,3,4]" }
+        rule_params! { SCHEDULE_LABEL => "test", TIME_OFF_TYPES => "[\"00000000-0000-0000-0000-000000000001\",\"00000000-0000-0000-0000-000000000002\",\"00000000-0000-0000-0000-000000000003\",\"00000000-0000-0000-0000-000000000004\"]" }
     }
     fn request(
         start: LocalDateTime,
         end: LocalDateTime,
         status: TimeOffStatus,
-        kind: i32,
+        kind: TimeOffTypeId,
     ) -> EmployeeTimeOff {
         EmployeeTimeOff::new(start, end, status, kind)
     }
@@ -102,10 +103,10 @@ mod tests {
         );
         assert_eq!(n, 1);
         let label = saved.saved.borrow()[0].clone();
-        assert_eq!(label.rule_item_id(), Some(1234));
+        assert_eq!(label.rule_item_id(), Some(RuleItemId::from_u128(1234)));
         assert_eq!(label.source(), LabelSource::Rule);
         assert_eq!(label.date(), today());
-        assert_eq!(label.employee_id(), 1111);
+        assert_eq!(label.employee_id(), EmployeeId::from_u128(1111));
         assert_eq!(label.label(), "test");
     }
 
@@ -130,7 +131,7 @@ mod tests {
 
     #[test]
     fn label_is_not_created_if_one_already_exists() {
-        let existing = EmployeeScheduleLabel::new(1111, today(), "x", LabelSource::Manual);
+        let existing = EmployeeScheduleLabel::new(EmployeeId::from_u128(1111), today(), "x", LabelSource::Manual);
         let (n, _) = run(
             vec![request(now(), now(), TimeOffStatus::Approved, VALID)],
             vec![existing],

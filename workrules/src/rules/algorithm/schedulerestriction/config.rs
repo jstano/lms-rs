@@ -9,7 +9,7 @@
 //! `NoRestrictionRuleImpl.isStrict` always answering `false` rather than
 //! reading a `strictMode` it never declares.
 
-use crate::common::json_ids::ids_for_key;
+use crate::common::json_ids::ints_for_key;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
 use crate::rules::rule_config::{RuleConfig, ValidationResults};
@@ -68,7 +68,7 @@ impl RuleConfig for EarliestStartLatestEndTimeRuleConfig {
 
     fn validate(&self, params: &RuleParams) -> ValidationResults {
         let mut results = ValidationResults::new();
-        if ids_for_key(DOW_MULTIPLE_PROP, params).is_empty() {
+        if ints_for_key(DOW_MULTIPLE_PROP, params).is_empty() {
             results.push("Must include at least one day of week".to_string());
         }
         results
@@ -150,7 +150,7 @@ impl RuleConfig for MaxHoursOnDayRuleConfig {
         if max_hours > 24.0 {
             results.push("max hours must be less than 24.0".to_string());
         }
-        if ids_for_key(MAX_HOURS_ON_DAY_DOW_MULTIPLE_PROP, params).is_empty() {
+        if ints_for_key(MAX_HOURS_ON_DAY_DOW_MULTIPLE_PROP, params).is_empty() {
             results.push("Must include at least one day of week".to_string());
         }
         results

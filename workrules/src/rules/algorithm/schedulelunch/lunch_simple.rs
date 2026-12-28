@@ -49,6 +49,7 @@ impl ScheduleLunchRule for LunchSimpleRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::punch_type::PunchType;
@@ -61,12 +62,12 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    fn punch(id: i32, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, punch_type: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, punch_type, PunchSource::Manual, time)
     }
 
     fn rule_item(params: RuleParams) -> RuleItem {
-        RuleItem::new(2, 1, "Lunch simple", RuleClass::LunchSimple, params)
+        RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "Lunch simple", RuleClass::LunchSimple, params)
     }
 
     fn shift_with(
@@ -78,7 +79,7 @@ mod tests {
     ) -> EmployeeShift {
         let shift_date = LocalDate::of(2014, 5, 6);
         let planned = end.map(|end_time| PlannedShift::new(end_time, planned_duration));
-        EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Schedule, punches)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, punches)
             .with_times(start, end)
             .with_planned_shift(planned)
             .with_worked_hours(net_hours)
@@ -90,14 +91,14 @@ mod tests {
 
         fn both_punches() -> Vec<EmployeeShiftPunch> {
             vec![
-                punch(1, PunchType::In, LocalDateTime::of(2014, 5, 6, 0, 0, 0)),
-                punch(2, PunchType::Out, LocalDateTime::of(2014, 5, 6, 8, 0, 0)),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, LocalDateTime::of(2014, 5, 6, 0, 0, 0)),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, LocalDateTime::of(2014, 5, 6, 8, 0, 0)),
             ]
         }
 
         fn one_punch() -> Vec<EmployeeShiftPunch> {
             vec![punch(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 PunchType::In,
                 LocalDateTime::of(2014, 5, 6, 0, 0, 0),
             )]

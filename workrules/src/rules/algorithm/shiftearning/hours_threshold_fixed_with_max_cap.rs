@@ -82,7 +82,10 @@ impl<E: EmployeeEarningPort, P: PropertyPort> ShiftEarningRule
             return;
         }
 
-        let mut earning = new_shift_earning(shift, params.int_at(EARNING), rule_item, true);
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
+        let mut earning = new_shift_earning(shift, earning_type_id, rule_item, true);
         earning.set_dollars(params.double_at(DOLLARS_PROP));
         earning.set_rate(0.0);
         earning.calc_and_set_total_dollars();
@@ -95,6 +98,7 @@ impl<E: EmployeeEarningPort, P: PropertyPort> ShiftEarningRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -109,7 +113,7 @@ mod tests {
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 27;
+    const JOB: JobId = JobId::from_u128(27);
     const NOTE: &str = "Rule: ruleSet - ruleItem";
 
     fn today() -> LocalDate {
@@ -120,26 +124,26 @@ mod tests {
     }
     struct WeekEnds(LocalDate);
     impl PropertyPort for WeekEnds {
-        fn period_end_date(&self, _p: i32) -> LocalDate {
+        fn period_end_date(&self, _p: PropertyId) -> LocalDate {
             self.0
         }
     }
 
     fn params() -> RuleParams {
         rule_params! {
-            EARNING => "22", DOLLARS_PROP => "10.0", MIN_HRS_PROP => "6.0",
+            EARNING => "00000000-0000-0000-0000-000000000016", DOLLARS_PROP => "10.0", MIN_HRS_PROP => "6.0",
             ACTUAL_PUNCH_PROP => "false", MAX_OCCURRENCES => "5"
         }
     }
     fn item(class: RuleClass) -> RuleItem {
-        RuleItem::new(15, 1, NOTE, class, params())
+        RuleItem::new(RuleItemId::from_u128(15), RuleSetId::from_u128(1), NOTE, class, params())
     }
     fn shift(date: LocalDate, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
     }
     fn card(s: &EmployeeShift, calc_start: LocalDate) -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(1, 1, "Pat", Vec::new()))
+            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(vec![s.clone()])
             .with_calculation_start_date(calc_start)
     }
@@ -158,8 +162,8 @@ mod tests {
         e.earning_date() == s.shift_date()
             && e.pay_date() == Some(s.shift_date())
             && e.source() == EarningSource::Rule
-            && e.earning_type_id() == 22
-            && e.rule_item_id() == Some(15)
+            && e.earning_type_id() == EarningTypeId::from_u128(22)
+            && e.rule_item_id() == Some(RuleItemId::from_u128(15))
             && e.note() == NOTE
             && e.employee_id() == s.employee_id()
             && e.job_id() == s.job_id()
@@ -169,8 +173,8 @@ mod tests {
             && e.shift_id() == Some(s.id())
     }
     fn prior(class: RuleClass, date: LocalDate) -> EmployeeEarning {
-        EmployeeEarning::new(0, 1, JOB, 22, date, 0.0, 0.0, EarningSource::Rule)
-            .from_rule_item(&RuleItem::new(15, 1, "x", class, RuleParams::new()), None)
+        EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(1), JOB, EarningTypeId::from_u128(22), date, 0.0, 0.0, EarningSource::Rule)
+            .from_rule_item(&RuleItem::new(RuleItemId::from_u128(15), RuleSetId::from_u128(1), "x", class, RuleParams::new()), None)
     }
 
     // ---- java_parity_tests: HoursThresholdFixedWithMaxCapRuleImplTest.groovy ----
@@ -231,10 +235,10 @@ mod tests {
         // Same rule item id (15), different class — and one with no rule item.
         earnings.push(prior(RuleClass::MinimumHoursWorkedShiftDif, today()));
         earnings.push(EmployeeEarning::new(
-            0,
-            1,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
             JOB,
-            22,
+            EarningTypeId::from_u128(22),
             today(),
             0.0,
             0.0,
@@ -278,11 +282,11 @@ mod tests {
             &s,
             &mut c,
             &RuleItem::new(
-                15,
-                1,
+                RuleItemId::from_u128(15),
+                RuleSetId::from_u128(1),
                 "x",
                 RuleClass::HrsThreshFixedWithMaxCapDif,
-                rule_params! { ACTUAL_PUNCH_PROP => "false" },
+                rule_params! { ACTUAL_PUNCH_PROP => "false" }.or_nil_id(EARNING),
             ),
         );
         assert_eq!(c.earnings()[0].dollars(), 10.0);

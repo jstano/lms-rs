@@ -42,6 +42,7 @@
 //!
 //! Ported cases: `CalculatedAccrualRateRuleImplTest.groovy` (three cases).
 
+use ids::{EarningTypeId, EmployeeId, JobId};
 use crate::common::numbers::{
     round_accrual_hours, round_currency, round_display_currency, safe_divide_default,
 };
@@ -79,7 +80,7 @@ pub struct CalculatedAccrualRateRule<A: AccrualTransactionPort, EE: EmployeeEarn
     accrual_transactions: A,
     employee_earnings: EE,
     /// `dateRateUnappliedByEmployeeId`.
-    buckets_by_employee: HashMap<i32, Vec<DateRateUnapplied>>,
+    buckets_by_employee: HashMap<EmployeeId, Vec<DateRateUnapplied>>,
 }
 
 impl<A: AccrualTransactionPort, EE: EmployeeEarningPort> CalculatedAccrualRateRule<A, EE> {
@@ -98,8 +99,8 @@ impl<A: AccrualTransactionPort, EE: EmployeeEarningPort> CalculatedAccrualRateRu
         &mut self,
         employee: &Employee,
         earning: &mut EmployeeEarning,
-        hours_accrual_id: i32,
-        cost_accrual_id: i32,
+        hours_accrual_id: EarningTypeId,
+        cost_accrual_id: EarningTypeId,
     ) {
         let employee_id = employee.id();
         let needs_refresh = self
@@ -125,8 +126,8 @@ impl<A: AccrualTransactionPort, EE: EmployeeEarningPort> CalculatedAccrualRateRu
         &self,
         employee: &Employee,
         earning: &EmployeeEarning,
-        hours_accrual_id: i32,
-        cost_accrual_id: i32,
+        hours_accrual_id: EarningTypeId,
+        cost_accrual_id: EarningTypeId,
     ) -> Vec<DateRateUnapplied> {
         let transactions = self
             .accrual_transactions
@@ -185,8 +186,8 @@ impl<A: AccrualTransactionPort, EE: EmployeeEarningPort> CalculatedAccrualRateRu
         hours_transaction: AccrualTransaction,
         cost_by_as_of_date: &HashMap<LocalDate, AccrualTransaction>,
         last_bucket_date: Option<LocalDate>,
-        hours_accrual_id: i32,
-        cost_accrual_id: i32,
+        hours_accrual_id: EarningTypeId,
+        cost_accrual_id: EarningTypeId,
     ) -> DateRateUnapplied {
         let transaction_date = hours_transaction.as_of_date();
         let matching_cost = cost_by_as_of_date.get(&transaction_date).copied();
@@ -323,8 +324,12 @@ impl<A: AccrualTransactionPort, EE: EmployeeEarningPort> EarningRateRule
         params: &RuleParams,
     ) {
         let params = params.fixed(&CalculatedAccrualRateRuleConfig.default_values());
-        let hours_accrual_id = params.int_at(CALC_ACCRUAL_HOURS_ACCRUAL);
-        let cost_accrual_id = params.int_at(COST_ACCRUAL);
+        let (Some(hours_accrual_id), Some(cost_accrual_id)) = (
+            params.id_at::<EarningTypeId>(CALC_ACCRUAL_HOURS_ACCRUAL),
+            params.id_at::<EarningTypeId>(COST_ACCRUAL),
+        ) else {
+            return;
+        };
 
         let employee = dataset
             .employee()
@@ -347,7 +352,7 @@ fn home_job_rate_at(employee: &Employee, date: LocalDate) -> f64 {
 }
 
 /// `employeeJobRateAtOnDate`.
-fn employee_job_rate_at(employee: &Employee, job_id: i32, date: LocalDate) -> f64 {
+fn employee_job_rate_at(employee: &Employee, job_id: JobId, date: LocalDate) -> f64 {
     employee
         .employee_job_status(job_id, date)
         .map_or(0.0, |status| round_display_currency(status.hourly_rate()))
@@ -402,6 +407,7 @@ fn original_note_without_rate_text(note: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
+    use ids::{AccrualTransactionId, EmployeeEarningId, EmployeeJobStatusId, PropertyId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::entity::time_card::TimeCardData;
@@ -411,14 +417,14 @@ mod tests {
     impl AccrualTransactionPort for FixedTransactions {
         fn transactions_for_employee_with_unapplied_hours(
             &self,
-            _employee_id: i32,
-            _earning_type_ids: &[i32],
+            _employee_id: EmployeeId,
+            _earning_type_ids: &[EarningTypeId],
         ) -> Vec<AccrualTransaction> {
             self.0.clone()
         }
         fn latest_transactions_prior_to_pay_period(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
         ) -> Vec<AccrualTransaction> {
             Vec::new()
         }
@@ -427,26 +433,26 @@ mod tests {
     struct FixedBankedRate(Option<f64>);
     impl EmployeeEarningPort for FixedBankedRate {
         fn save(&mut self, _earning: EmployeeEarning) {}
-        fn remove(&mut self, _earning_id: i32) {}
+        fn remove(&mut self, _earning_id: EmployeeEarningId) {}
         fn earning_hours_for_period_and_types(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _period: &date_range_rs::DateRange,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> Option<f64> {
             None
         }
         fn banked_rate_for_rule(
             &self,
-            _employee_id: i32,
-            _hours_earning_type_id: i32,
-            _cost_earning_type_id: i32,
+            _employee_id: EmployeeId,
+            _hours_earning_type_id: EarningTypeId,
+            _cost_earning_type_id: EarningTypeId,
         ) -> Option<f64> {
             self.0
         }
     }
 
-    fn params(hours_id: i32, cost_id: i32) -> RuleParams {
+    fn params(hours_id: EarningTypeId, cost_id: EarningTypeId) -> RuleParams {
         rule_params! {
             CALC_ACCRUAL_HOURS_ACCRUAL => hours_id.to_string(),
             COST_ACCRUAL => cost_id.to_string()
@@ -463,13 +469,13 @@ mod tests {
             let pay_period_end_date = LocalDate::of(2020, 6, 15);
             let home_job_rate = 18.75;
             let employee = Employee::new(
-                2,
-                1,
+                EmployeeId::from_u128(2),
+                PropertyId::from_u128(1),
                 "",
                 vec![crate::entity::employee_job_status::EmployeeJobStatus::new(
-                    1,
-                    2,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(2),
+                    JobId::from_u128(1),
                     pay_period_end_date,
                     pay_period_end_date,
                     crate::common::enums::employee_pay_type::EmployeePayType::Hourly,
@@ -478,13 +484,13 @@ mod tests {
                 )],
             );
             let dataset = TimeCardData::new().with_employee(employee.clone());
-            let hours_id = 3;
-            let cost_id = 4;
+            let hours_id = EarningTypeId::from_u128(3);
+            let cost_id = EarningTypeId::from_u128(4);
             let mut earning = EmployeeEarning::new(
-                1,
-                2,
-                1,
-                1,
+                EmployeeEarningId::from_u128(1),
+                EmployeeId::from_u128(2),
+                JobId::from_u128(1),
+                EarningTypeId::from_u128(1),
                 pay_period_end_date,
                 8.0,
                 0.0,
@@ -492,8 +498,8 @@ mod tests {
             );
             earning.set_note("some note");
 
-            let hours_txn = AccrualTransaction::new(1, hours_id, pay_period_end_date, 8.0, 0.0);
-            let cost_txn = AccrualTransaction::new(2, cost_id, pay_period_end_date, 150.0, 0.0);
+            let hours_txn = AccrualTransaction::new(AccrualTransactionId::from_u128(1), hours_id, pay_period_end_date, 8.0, 0.0);
+            let cost_txn = AccrualTransaction::new(AccrualTransactionId::from_u128(2), cost_id, pay_period_end_date, 150.0, 0.0);
 
             let mut rule = CalculatedAccrualRateRule::new(
                 FixedTransactions(vec![hours_txn, cost_txn]),
@@ -515,19 +521,19 @@ mod tests {
         fn blended_rates_are_properly_set() {
             let later = LocalDate::of(2020, 6, 15);
             let earlier = LocalDate::of(2020, 5, 15);
-            let employee = Employee::new(2, 1, "", Vec::new());
+            let employee = Employee::new(EmployeeId::from_u128(2), PropertyId::from_u128(1), "", Vec::new());
             let dataset = TimeCardData::new().with_employee(employee.clone());
-            let hours_id = 3;
-            let cost_id = 4;
+            let hours_id = EarningTypeId::from_u128(3);
+            let cost_id = EarningTypeId::from_u128(4);
             let mut earning =
-                EmployeeEarning::new(1, 2, 1, 1, later, 8.0, 0.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(2), JobId::from_u128(1), EarningTypeId::from_u128(1), later, 8.0, 0.0, EarningSource::Rule);
             earning.set_note("some note ");
 
             let transactions = vec![
-                AccrualTransaction::new(1, hours_id, earlier, 4.0, 0.0),
-                AccrualTransaction::new(2, cost_id, earlier, 40.0, 0.0),
-                AccrualTransaction::new(3, hours_id, later, 10.0, 0.0),
-                AccrualTransaction::new(4, cost_id, later, 150.0, 0.0),
+                AccrualTransaction::new(AccrualTransactionId::from_u128(1), hours_id, earlier, 4.0, 0.0),
+                AccrualTransaction::new(AccrualTransactionId::from_u128(2), cost_id, earlier, 40.0, 0.0),
+                AccrualTransaction::new(AccrualTransactionId::from_u128(3), hours_id, later, 10.0, 0.0),
+                AccrualTransaction::new(AccrualTransactionId::from_u128(4), cost_id, later, 150.0, 0.0),
             ];
 
             let mut rule = CalculatedAccrualRateRule::new(
@@ -549,18 +555,18 @@ mod tests {
         #[test]
         fn job_rate_on_earning_date_is_used_if_no_hours_cost_transaction_pairs_exist() {
             let pay_period_end_date = LocalDate::of(2020, 6, 15);
-            let home_job = 101;
-            let secondary_job = 102;
+            let home_job = JobId::from_u128(101);
+            let secondary_job = JobId::from_u128(102);
             let home_job_rate = 15.0;
             let secondary_job_rate = 10.0;
             let employee = Employee::new(
-                2,
-                1,
+                EmployeeId::from_u128(2),
+                PropertyId::from_u128(1),
                 "",
                 vec![
                     crate::entity::employee_job_status::EmployeeJobStatus::new(
-                        1,
-                        2,
+                        EmployeeJobStatusId::from_u128(1),
+                        EmployeeId::from_u128(2),
                         home_job,
                         pay_period_end_date,
                         pay_period_end_date,
@@ -569,8 +575,8 @@ mod tests {
                         false,
                     ),
                     crate::entity::employee_job_status::EmployeeJobStatus::new(
-                        2,
-                        2,
+                        EmployeeJobStatusId::from_u128(2),
+                        EmployeeId::from_u128(2),
                         secondary_job,
                         pay_period_end_date,
                         pay_period_end_date,
@@ -581,24 +587,24 @@ mod tests {
                 ],
             );
             let dataset = TimeCardData::new().with_employee(employee.clone());
-            let hours_id = 3;
-            let cost_id = 4;
+            let hours_id = EarningTypeId::from_u128(3);
+            let cost_id = EarningTypeId::from_u128(4);
 
             let mut earning = EmployeeEarning::new(
-                1,
-                2,
+                EmployeeEarningId::from_u128(1),
+                EmployeeId::from_u128(2),
                 home_job,
-                1,
+                EarningTypeId::from_u128(1),
                 pay_period_end_date,
                 8.0,
                 0.0,
                 EarningSource::Rule,
             );
             let mut secondary_earning = EmployeeEarning::new(
-                2,
-                2,
+                EmployeeEarningId::from_u128(2),
+                EmployeeId::from_u128(2),
                 secondary_job,
-                1,
+                EarningTypeId::from_u128(1),
                 pay_period_end_date,
                 8.0,
                 0.0,

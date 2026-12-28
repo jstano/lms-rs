@@ -61,6 +61,7 @@ impl<L: EmployeeScheduleLabelPort, P: PropertyPort> ScheduleLabelRule
 
 #[cfg(test)]
 mod tests {
+    use ids::EmployeeId;
     use super::*;
     use crate::common::enums::employee_avail_type::EmployeeAvailType;
     use crate::common::enums::label_source::LabelSource;
@@ -81,7 +82,7 @@ mod tests {
         )])
     }
     fn label(text: &str, day: i64) -> EmployeeScheduleLabel {
-        EmployeeScheduleLabel::new(1111, today().plus_days(day), text, LabelSource::Rule)
+        EmployeeScheduleLabel::new(EmployeeId::from_u128(1111), today().plus_days(day), text, LabelSource::Rule)
     }
     fn run(
         kind: EmployeeAvailType,

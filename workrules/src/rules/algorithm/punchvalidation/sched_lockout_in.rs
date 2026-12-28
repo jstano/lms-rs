@@ -19,6 +19,7 @@
 //! two of them; this subclass sets it on none. Reading only the base would get
 //! every job-mismatch rejection wrong.
 
+use ids::JobId;
 use crate::common::enums::schedule_lockout_level::ScheduleLockoutLevel;
 use crate::common::enums::uftc_punch_type::UFTCPunchType;
 use crate::entity::employee::Employee;
@@ -109,7 +110,7 @@ impl PunchValidationRule for SchedLockoutInPunchValidationRule {
         &self,
         employee: Option<&Employee>,
         punch_log: Option<&PunchLog>,
-        job_id: i32,
+        job_id: JobId,
         scheduled_shifts: &[ScheduleShiftForPunchValidation],
         params: &RuleParams,
     ) -> TimeClockServerResult {
@@ -195,9 +196,9 @@ fn within_grace_period(
 /// `getGracePeriodResult` — the punch is on time, so only the job can fail it.
 fn grace_period_result(
     params: &RuleParams,
-    job_id: i32,
+    job_id: JobId,
     job_lock_level: ScheduleLockoutLevel,
-    schedule_job_id: i32,
+    schedule_job_id: JobId,
 ) -> TimeClockServerResult {
     if job_id == schedule_job_id {
         return TimeClockServerResult::success();
@@ -214,12 +215,12 @@ fn grace_period_result(
 #[allow(clippy::too_many_arguments)]
 fn failure_result(
     params: &RuleParams,
-    job_id: i32,
+    job_id: JobId,
     lockout: bool,
     warn: bool,
     job_lock_level: ScheduleLockoutLevel,
     in_punch: LocalDateTime,
-    schedule_job_id: i32,
+    schedule_job_id: JobId,
     grace: &GracePeriods,
 ) -> TimeClockServerResult {
     if in_warning_period(lockout, warn, in_punch, grace) {
@@ -256,9 +257,9 @@ fn in_warning_period(
 /// `getWarningPeriodFailure`.
 fn warning_period_failure(
     params: &RuleParams,
-    job_id: i32,
+    job_id: JobId,
     job_lock_level: ScheduleLockoutLevel,
-    schedule_job_id: i32,
+    schedule_job_id: JobId,
 ) -> TimeClockServerResult {
     if job_id != schedule_job_id {
         match job_lock_level {
@@ -273,6 +274,7 @@ fn warning_period_failure(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -285,35 +287,35 @@ mod tests {
 
     fn employee() -> Employee {
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Alex Kim",
-            vec![job_status(1, 1), job_status(2, 2), job_status(3, 99)],
+            vec![job_status(EmployeeJobStatusId::from_u128(1), JobId::from_u128(1)), job_status(EmployeeJobStatusId::from_u128(2), JobId::from_u128(2)), job_status(EmployeeJobStatusId::from_u128(3), JobId::from_u128(99))],
         )
     }
 
-    fn job_status(id: i32, job_id: i32) -> EmployeeJobStatus {
+    fn job_status(id: EmployeeJobStatusId, job_id: JobId) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
             id,
-            100,
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(2010, 1, 1),
             LocalDate::of(2010, 12, 31),
             EmployeePayType::Hourly,
             12.50,
-            job_id == 1,
+            job_id == JobId::from_u128(1),
         )
     }
 
     /// Noon on job 1, and 9pm on job 2 — the Groovy fixture's two schedules.
     fn schedules() -> Vec<ScheduleShiftForPunchValidation> {
         vec![
-            ScheduleShiftForPunchValidation::new(1, at(12, 0), at(13, 0)),
-            ScheduleShiftForPunchValidation::new(2, at(21, 0), at(22, 0)),
+            ScheduleShiftForPunchValidation::new(JobId::from_u128(1), at(12, 0), at(13, 0)),
+            ScheduleShiftForPunchValidation::new(JobId::from_u128(2), at(21, 0), at(22, 0)),
         ]
     }
 
-    fn run(punch_at: LocalDateTime, job_id: i32, params: RuleParams) -> TimeClockServerResult {
+    fn run(punch_at: LocalDateTime, job_id: JobId, params: RuleParams) -> TimeClockServerResult {
         let punch = PunchLog::new(punch_at, UFTCPunchType::In);
         SchedLockoutInPunchValidationRule.execute(
             Some(&employee()),
@@ -326,19 +328,19 @@ mod tests {
 
     #[test]
     fn a_punch_on_time_and_on_the_right_job_passes() {
-        assert!(run(at(12, 0), 1, rule_params! { LOCKOUT => "true" }).is_success());
+        assert!(run(at(12, 0), JobId::from_u128(1), rule_params! { LOCKOUT => "true" }).is_success());
     }
 
     #[test]
     fn a_punch_inside_the_lockout_grace_passes() {
         // Lockout grace is 30 minutes either side by default.
-        assert!(run(at(11, 45), 1, rule_params! { LOCKOUT => "true" }).is_success());
-        assert!(run(at(12, 25), 1, rule_params! { LOCKOUT => "true" }).is_success());
+        assert!(run(at(11, 45), JobId::from_u128(1), rule_params! { LOCKOUT => "true" }).is_success());
+        assert!(run(at(12, 25), JobId::from_u128(1), rule_params! { LOCKOUT => "true" }).is_success());
     }
 
     #[test]
     fn a_punch_outside_the_lockout_grace_is_locked_out() {
-        let result = run(at(10, 0), 1, rule_params! { LOCKOUT => "true" });
+        let result = run(at(10, 0), JobId::from_u128(1), rule_params! { LOCKOUT => "true" });
 
         assert!(!result.is_success());
         assert_eq!(result.reject_resource_key(), Some("res_scheduleLockout"));
@@ -349,13 +351,13 @@ mod tests {
     #[test]
     fn the_grace_window_is_exclusive_at_its_bounds() {
         // Exactly 30 minutes before the schedule is *not* inside the window.
-        let result = run(at(11, 30), 1, rule_params! { LOCKOUT => "true" });
+        let result = run(at(11, 30), JobId::from_u128(1), rule_params! { LOCKOUT => "true" });
         assert!(!result.is_success());
     }
 
     #[test]
     fn with_warn_only_a_punch_outside_the_warn_grace_is_a_warning() {
-        let result = run(at(10, 0), 1, rule_params! { WARN => "true" });
+        let result = run(at(10, 0), JobId::from_u128(1), rule_params! { WARN => "true" });
 
         assert!(!result.is_success());
         assert_eq!(
@@ -370,7 +372,7 @@ mod tests {
         // Warn grace is 15 minutes, lockout 30. A punch 20 minutes early falls
         // between them.
         let params = rule_params! { LOCKOUT => "true", WARN => "true" };
-        let result = run(at(11, 40), 1, params);
+        let result = run(at(11, 40), JobId::from_u128(1), params);
 
         assert!(!result.is_success());
         assert_eq!(
@@ -382,7 +384,7 @@ mod tests {
     #[test]
     fn with_both_switches_outside_the_lockout_window_locks_out() {
         let params = rule_params! { LOCKOUT => "true", WARN => "true" };
-        let result = run(at(10, 0), 1, params);
+        let result = run(at(10, 0), JobId::from_u128(1), params);
 
         assert_eq!(result.reject_resource_key(), Some("res_scheduleLockout"));
     }
@@ -392,19 +394,19 @@ mod tests {
         // The asymmetry in withinGracePeriod: the lockout window is only
         // consulted when warn is off. Inside warn grace, the punch is clean.
         let params = rule_params! { LOCKOUT => "true", WARN => "true" };
-        assert!(run(at(12, 10), 1, params).is_success());
+        assert!(run(at(12, 10), JobId::from_u128(1), params).is_success());
     }
 
     #[test]
     fn a_job_mismatch_is_ignored_at_lock_level_none() {
         // The punch matches the noon schedule on job 1, but claims job 99.
-        assert!(run(at(12, 0), 99, rule_params! { LOCKOUT => "true" }).is_success());
+        assert!(run(at(12, 0), JobId::from_u128(99), rule_params! { LOCKOUT => "true" }).is_success());
     }
 
     #[test]
     fn a_job_mismatch_locks_out_at_lock_level_lock() {
         let params = rule_params! { LOCKOUT => "true", JOB_LOCK_LEVEL => "LOCK" };
-        let result = run(at(12, 0), 99, params);
+        let result = run(at(12, 0), JobId::from_u128(99), params);
 
         assert!(!result.is_success());
         assert_eq!(result.reject_resource_key(), Some("res_jobRestriction"));
@@ -418,7 +420,7 @@ mod tests {
     #[test]
     fn a_job_mismatch_is_overridable_at_lock_level_warn() {
         let params = rule_params! { LOCKOUT => "true", JOB_LOCK_LEVEL => "WARN" };
-        let result = run(at(12, 0), 99, params);
+        let result = run(at(12, 0), JobId::from_u128(99), params);
 
         assert_eq!(result.reject_resource_key(), Some("res_jobRestriction"));
         assert!(result.overridable());
@@ -428,7 +430,7 @@ mod tests {
     #[test]
     fn a_job_mismatch_in_the_warning_period_carries_both_messages() {
         let params = rule_params! { LOCKOUT => "true", WARN => "true", JOB_LOCK_LEVEL => "WARN" };
-        let result = run(at(11, 40), 99, params);
+        let result = run(at(11, 40), JobId::from_u128(99), params);
 
         assert_eq!(result.reject_resource_key(), Some("res_jobRestriction"));
         assert_eq!(result.messages().len(), 2);
@@ -442,7 +444,7 @@ mod tests {
             LOCKOUT => "true",
             crate::rules::algorithm::punchvalidation::config::LOCKOUT_MESSAGE => "Too early",
         };
-        let result = run(at(10, 0), 1, params);
+        let result = run(at(10, 0), JobId::from_u128(1), params);
 
         assert!(result.has_message("Too early"));
         assert!(!result.has_message("res_scheduleLockoutMessage"));
@@ -463,6 +465,7 @@ mod tests {
 /// key rather than resolved.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, PropertyId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -476,14 +479,14 @@ mod java_parity_tests {
 
     /// `employee = Mock(Employee) { getEmployeeJobStatus(_, today) >> new EmployeeJobStatus() }`
     /// — any job resolves, so the invalid-job branch is not taken.
-    fn employee_with_any_job(job_id: i32) -> Employee {
+    fn employee_with_any_job(job_id: JobId) -> Employee {
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Mock",
             vec![EmployeeJobStatus::new(
-                1,
-                100,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(100),
                 job_id,
                 LocalDate::of(2010, 1, 1),
                 LocalDate::of(2010, 12, 31),
@@ -497,9 +500,9 @@ mod java_parity_tests {
     /// The spec's `scheduledShifts` field.
     fn scheduled_shifts() -> Vec<ScheduleShiftForPunchValidation> {
         vec![
-            ScheduleShiftForPunchValidation::new(1, noon_today(), noon_today().plus_hours(1)),
+            ScheduleShiftForPunchValidation::new(JobId::from_u128(1), noon_today(), noon_today().plus_hours(1)),
             ScheduleShiftForPunchValidation::new(
-                2,
+                JobId::from_u128(2),
                 noon_today().plus_hours(9),
                 noon_today().plus_hours(10),
             ),
@@ -510,7 +513,7 @@ mod java_parity_tests {
     fn not_selecting_lockout_or_warn_always_returns_a_successful_result() {
         // execute(null, null, 0, [], params) with the config defaults.
         let result =
-            SchedLockoutInPunchValidationRule.execute(None, None, 0, &[], &RuleParams::new());
+            SchedLockoutInPunchValidationRule.execute(None, None, JobId::from_u128(0), &[], &RuleParams::new());
 
         assert!(result.is_success());
     }
@@ -537,7 +540,7 @@ mod java_parity_tests {
         let result = SchedLockoutInPunchValidationRule.execute(
             None,
             Some(&punch),
-            0,
+            JobId::from_u128(0),
             &[],
             &rule_params! { LOCKOUT => "true" },
         );
@@ -549,12 +552,12 @@ mod java_parity_tests {
     fn must_be_a_valid_active_employee_to_run_in_punch_validation() {
         // `getEmployeeJobStatus(jobID, today) >> null` for jobID 99.
         let punch = PunchLog::new(noon_today(), UFTCPunchType::In);
-        let employee = employee_with_any_job(1);
+        let employee = employee_with_any_job(JobId::from_u128(1));
 
         let result = SchedLockoutInPunchValidationRule.execute(
             Some(&employee),
             Some(&punch),
-            99,
+            JobId::from_u128(99),
             &[],
             &rule_params! { LOCKOUT => "true" },
         );
@@ -568,12 +571,12 @@ mod java_parity_tests {
     #[test]
     fn returns_a_lockout_failure_when_the_schedule_does_not_exist() {
         let punch = PunchLog::new(noon_today(), UFTCPunchType::In);
-        let employee = employee_with_any_job(1);
+        let employee = employee_with_any_job(JobId::from_u128(1));
 
         let result = SchedLockoutInPunchValidationRule.execute(
             Some(&employee),
             Some(&punch),
-            1,
+            JobId::from_u128(1),
             &[],
             &rule_params! { LOCKOUT => "true" },
         );
@@ -586,12 +589,12 @@ mod java_parity_tests {
     #[test]
     fn returns_a_warning_when_the_schedule_does_not_exist_and_only_warn_is_set() {
         let punch = PunchLog::new(noon_today(), UFTCPunchType::In);
-        let employee = employee_with_any_job(1);
+        let employee = employee_with_any_job(JobId::from_u128(1));
 
         let result = SchedLockoutInPunchValidationRule.execute(
             Some(&employee),
             Some(&punch),
-            1,
+            JobId::from_u128(1),
             &[],
             &rule_params! { WARN => "true" },
         );
@@ -609,12 +612,12 @@ mod java_parity_tests {
     fn the_closest_schedule_is_the_one_validated_against() {
         // The 9pm schedule on job 2 is nearer a 9pm punch than the noon one.
         let punch = PunchLog::new(noon_today().plus_hours(9), UFTCPunchType::In);
-        let employee = employee_with_any_job(2);
+        let employee = employee_with_any_job(JobId::from_u128(2));
 
         let result = SchedLockoutInPunchValidationRule.execute(
             Some(&employee),
             Some(&punch),
-            2,
+            JobId::from_u128(2),
             &scheduled_shifts(),
             &rule_params! { LOCKOUT => "true" },
         );

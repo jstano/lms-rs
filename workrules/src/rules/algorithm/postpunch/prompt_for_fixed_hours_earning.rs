@@ -34,6 +34,7 @@
 //! job (or, with none, the job of the latest rejected IN, else the home job). The shift is matched
 //! with `checkForShiftErrorsWhileMatching` (property setting, default **true**).
 
+use ids::{CertificationId, EmployeeId, LaborStructureId, PropertyId};
 use super::config::{
     CHECK_FOR_ONLY_ONE_EARNING, CHECK_FOR_REJECTED_PUNCHES, EARNING_TO_BE_ASSIGNED,
     HOURS_TO_ASSIGN_TO_EARNING, MAX_HOURS_WORKED_PROP, MIN_HOURS, NOTIFY_ON_BACK_PUNCH,
@@ -104,7 +105,7 @@ impl<
         }
     }
 
-    fn max_shift_ta(&self, property_id: i32) -> f64 {
+    fn max_shift_ta(&self, property_id: PropertyId) -> f64 {
         self.property_data
             .value_as_double(property_id, PropertyDataKey::MaxShiftTa)
             .unwrap_or(DEFAULT_MAX_SHIFT_TA)
@@ -113,8 +114,8 @@ impl<
     /// The latest rejected raw punch of a type in the look-back before the punch.
     fn latest_rejected(
         &self,
-        property_id: i32,
-        employee_id: i32,
+        property_id: PropertyId,
+        employee_id: EmployeeId,
         kind: PunchType,
         earliest: LocalDateTime,
         punch_time: LocalDateTime,
@@ -144,7 +145,7 @@ impl<
         punch_log: &PunchLog,
         time_card: &dyn TimeCard,
         params: &RuleParams,
-        property_id: i32,
+        property_id: PropertyId,
     ) -> bool {
         let min_hours = params.double_at(MIN_HOURS);
         let max_hours = params.double_at(MAX_HOURS_WORKED_PROP);
@@ -199,7 +200,7 @@ impl<
     fn pre_screen_survey_answered(
         &self,
         time_card: &dyn TimeCard,
-        property_id: i32,
+        property_id: PropertyId,
         use_pre_screen: bool,
     ) -> bool {
         if !use_pre_screen {
@@ -212,11 +213,10 @@ impl<
         let pre_screen_id = self
             .property_data
             .value(property_id, PropertyDataKey::PreScreenSurveyCertificationId)
-            .and_then(|v| v.trim().parse::<i32>().ok())
-            .unwrap_or(0);
+            .and_then(|v| v.trim().parse::<CertificationId>().ok());
         time_card.employee().is_some_and(|employee| {
             employee.certifications().iter().any(|c| {
-                c.certification_id() == pre_screen_id
+                Some(c.certification_id()) == pre_screen_id
                     && (c.start_date() == today || c.end_date() == today.minus_days(1))
             })
         })
@@ -234,7 +234,9 @@ impl<
             return false;
         };
         let date = punch_log.punch_date_time().to_local_date();
-        let mut job: Option<LaborStructure> = self.labor_structures.find_by_id(punch_log.labor_structure_id());
+        let mut job: Option<LaborStructure> = punch_log
+            .labor_structure_id()
+            .and_then(|id| self.labor_structures.find_by_id(id));
         if job.is_none()
             && find_matching_shift_for_punch(time_card, punch_log).is_none()
             && params.bool_at(CHECK_FOR_REJECTED_PUNCHES)
@@ -254,14 +256,14 @@ impl<
                 // Divergence 148: Java dereferences a null home job here.
                 None => employee
                     .home_employee_job_status(date)
-                    .and_then(|home| self.labor_structures.find_by_id(home.job_id())),
+                    .and_then(|home| self.labor_structures.find_by_id(home.job_id().into())),
             };
         }
         let Some(job) = job else {
             return false;
         };
         employee.is_active_on_date(date)
-            && employee.is_active_job_on_date(job.id(), date)
+            && employee.is_active_job_on_date(job.id().as_job_id(), date)
             && Self::punch_type_is_on(punch_log, params)
             && self.meets_hours_requirement(punch_log, time_card, params, job.property_id())
             && !self.pre_screen_survey_answered(time_card, job.property_id(), use_pre_screen)
@@ -282,7 +284,10 @@ impl<
         rule_item: &RuleItem,
         rule_set_name: &str,
         params: &RuleParams,
-    ) -> Result<TimekeepingEarning, PostPunchError> {
+    ) -> Result<Option<TimekeepingEarning>, PostPunchError> {
+        let Some(earning_type_id) = params.id_at(EARNING_TO_BE_ASSIGNED) else {
+            return Ok(None);
+        };
         let punch_log = request.punch_log();
         let employee = time_card
             .employee()
@@ -296,10 +301,12 @@ impl<
             .unwrap_or(DEFAULT_CHECK_FOR_SHIFT_ERRORS);
         let shift = find_matching_shift_for_punch_checking(time_card, punch_log, check_for_errors);
         let punch_date = punch_log.punch_date_time().to_local_date();
-        let mut labor_structure_id = punch_log.labor_structure_id();
+        let mut job_id = punch_log
+            .labor_structure_id()
+            .map(LaborStructureId::as_job_id);
         let mut earning_date = punch_date;
 
-        if labor_structure_id == 0 && params.bool_at(CHECK_FOR_REJECTED_PUNCHES) && shift.is_none() {
+        if job_id.is_none() && params.bool_at(CHECK_FOR_REJECTED_PUNCHES) && shift.is_none() {
             let earliest = punch_log
                 .punch_date_time()
                 .minus_minutes((params.double_at(MAX_HOURS_WORKED_PROP) * 60.0) as i64);
@@ -310,16 +317,26 @@ impl<
                 earliest,
                 punch_log.punch_date_time(),
             );
-            labor_structure_id = match rejected_in.as_ref().and_then(|raw| raw.labor_structure_id()) {
-                Some(id) => self.labor_structures.find_by_id(id).map_or(id, |job| job.id()),
-                None => employee
-                    .home_employee_job_status(punch_date)
-                    .map(|home| home.job_id())
-                    .ok_or(PostPunchError::LaborStructureNotDetermined {
-                        employee_id: employee.id(),
-                        date: punch_date,
-                    })?,
-            };
+            job_id = rejected_in
+                .as_ref()
+                .and_then(|raw| raw.labor_structure_id())
+                .map(|id| {
+                    self.labor_structures
+                        .find_by_id(id)
+                        .map_or(id, |job| job.id())
+                        .as_job_id()
+                })
+                .or_else(|| {
+                    employee
+                        .home_employee_job_status(punch_date)
+                        .map(|home| home.job_id())
+                });
+            if job_id.is_none() {
+                return Err(PostPunchError::LaborStructureNotDetermined {
+                    employee_id: employee.id(),
+                    date: punch_date,
+                });
+            }
             // Java reads the rejected IN's date unconditionally, so none is a null pointer.
             earning_date = rejected_in
                 .ok_or(PostPunchError::NoRejectedPunchFound)?
@@ -336,10 +353,14 @@ impl<
                 punch_date
             };
         }
-        Ok(TimekeepingEarning {
+        let job_id = job_id.ok_or(PostPunchError::LaborStructureNotDetermined {
             employee_id: employee.id(),
-            job_id: labor_structure_id,
-            earning_type_id: params.int_at(EARNING_TO_BE_ASSIGNED),
+            date: earning_date,
+        })?;
+        Ok(Some(TimekeepingEarning {
+            employee_id: employee.id(),
+            job_id,
+            earning_type_id,
             earning_date,
             pay_date: earning_date,
             hours: params.double_at(HOURS_TO_ASSIGN_TO_EARNING),
@@ -348,7 +369,7 @@ impl<
             source: EarningSource::Rule,
             note: format!("Rule: {rule_set_name} - {PROMPT_FIXED_HOURS_NAME}"),
             rule_item_id: Some(rule_item.id()),
-        })
+        }))
     }
 }
 
@@ -393,11 +414,11 @@ impl<
             .fixed(&PromptForFixedHoursEarningRuleConfig.default_values());
         if params.bool_at(CHECK_FOR_ONLY_ONE_EARNING) {
             let day = request.punch_log().punch_date_time().to_local_date();
-            let earning_id = params.int_at(EARNING_TO_BE_ASSIGNED);
+            let earning_id = params.id_at(EARNING_TO_BE_ASSIGNED);
             if time_card
                 .earnings()
                 .iter()
-                .any(|e| e.earning_date() == day && e.earning_type_id() == earning_id)
+                .any(|e| e.earning_date() == day && Some(e.earning_type_id()) == earning_id)
             {
                 return Ok(None);
             }
@@ -411,7 +432,6 @@ impl<
             return Ok(None);
         }
         self.create_earning_request(time_card, request, rule_item, rule_set_name, &params)
-            .map(Some)
     }
 
     fn offline_post_punch_rule_items(
@@ -433,6 +453,7 @@ impl<
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::super::config::{DEFAULT_MESSAGE, RESOURCE_MESSAGE_MAP};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -452,8 +473,8 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 4;
-    const PROPERTY: i32 = 1;
+    const JOB: LaborStructureId = LaborStructureId::from_u128(4);
+    const PROPERTY: PropertyId = PropertyId::from_u128(1);
 
     fn today() -> LocalDate {
         LocalDate::of(2014, 5, 6)
@@ -465,8 +486,8 @@ mod tests {
     // ---- ports ----
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
-            (id == JOB || id == 8 || id == 55)
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
+            (id == JOB || id == LaborStructureId::from_u128(8) || id == LaborStructureId::from_u128(55))
                 .then(|| LaborStructure::new(id, PROPERTY, "job", "J", None))
         }
     }
@@ -479,8 +500,8 @@ mod tests {
     impl RawPunchLogPort for Raw {
         fn latest_rejected_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             kind: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -508,17 +529,17 @@ mod tests {
         }
     }
     impl PropertyDataPort for Data {
-        fn value(&self, _: i32, key: PropertyDataKey) -> Option<String> {
+        fn value(&self, _: PropertyId, key: PropertyDataKey) -> Option<String> {
             (key == PropertyDataKey::PreScreenSurveyCertificationId)
                 .then(|| self.pre_screen_id.map(str::to_string))
                 .flatten()
         }
-        fn value_as_double(&self, _: i32, key: PropertyDataKey) -> Option<f64> {
+        fn value_as_double(&self, _: PropertyId, key: PropertyDataKey) -> Option<f64> {
             (key == PropertyDataKey::MaxShiftTa)
                 .then_some(self.max_shift)
                 .flatten()
         }
-        fn value_as_boolean(&self, _: i32, key: PropertyDataKey) -> Option<bool> {
+        fn value_as_boolean(&self, _: PropertyId, key: PropertyDataKey) -> Option<bool> {
             (key == PropertyDataKey::CheckForShiftErrorsWhileMatching)
                 .then_some(self.check_errors)
                 .flatten()
@@ -545,9 +566,9 @@ mod tests {
     fn employee(active: bool, job_active: bool) -> Employee {
         let jobs = if job_active {
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                JOB,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JOB.as_job_id(),
                 today().minus_years(1),
                 today().plus_years(1),
                 EmployeePayType::Hourly,
@@ -566,7 +587,7 @@ mod tests {
         } else {
             vec![]
         };
-        Employee::new(19, PROPERTY, "emp", jobs).with_statuses(statuses)
+        Employee::new(EmployeeId::from_u128(19), PROPERTY, "emp", jobs).with_statuses(statuses)
     }
     /// Groovy `shift(hoursWorked, dayOffset)`: 22:00 on the day to 02:00 the next, job 4.
     fn shift(hours: f64, day_offset: i64) -> EmployeeShift {
@@ -574,14 +595,14 @@ mod tests {
         let start = date.at_start_of_day().plus_hours(22);
         let end = date.plus_days(1).at_start_of_day().plus_hours(2);
         EmployeeShift::new(
-            1,
-            19,
-            JOB,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(19),
+            JOB.as_job_id(),
             date,
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, start),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, end),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, start),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, end),
             ],
         )
         .with_times(Some(start), Some(end))
@@ -599,7 +620,7 @@ mod tests {
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(19, 1, "pfhe", RuleClass::PromptFixedHrsEarnPpr, p)
+        RuleItem::new(RuleItemId::from_u128(19), RuleSetId::from_u128(1), "pfhe", RuleClass::PromptFixedHrsEarnPpr, p)
     }
     fn messages(r: &[RequestForPostPunchResponse]) -> Vec<String> {
         r.iter().map(|q| q.message().to_string()).collect()
@@ -712,7 +733,7 @@ mod tests {
                 Some(message) => {
                     assert_eq!(
                         (r[0].rule_item_id(), r[0].punch_log(), r[0].message()),
-                        (19, &punch, message),
+                        (RuleItemId::from_u128(19), &punch, message),
                         "row {i}"
                     );
                     let codes: Vec<_> = r[0].responses().iter().map(|d| d.code()).collect();
@@ -726,13 +747,13 @@ mod tests {
     fn empty_when_shift_hours_are_not_below_the_max_hours_worked() {
         let t = LocalDateTime::of(2017, 1, 1, 10, 30, 0);
         let matching = EmployeeShift::new(
-            1,
-            19,
-            JOB,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(19),
+            JOB.as_job_id(),
             t.to_local_date(),
             ShiftType::Actual,
             vec![EmployeeShiftPunch::new(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 PunchType::Out,
                 PunchSource::Clock,
                 t,
@@ -741,13 +762,13 @@ mod tests {
         .with_net_hours(6.0);
         // The groovy mocks the employee active on every date and job.
         let active = Employee::new(
-            19,
+            EmployeeId::from_u128(19),
             PROPERTY,
             "emp",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                JOB,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JOB.as_job_id(),
                 LocalDate::of(2016, 1, 1),
                 LocalDate::of(2020, 1, 1),
                 EmployeePayType::Hourly,
@@ -837,11 +858,11 @@ mod tests {
 
     fn handle_item(extra: &[(&str, &str)]) -> RuleItem {
         let mut p =
-            rule_params! { EARNING_TO_BE_ASSIGNED => "7", HOURS_TO_ASSIGN_TO_EARNING => "2" };
+            rule_params! { EARNING_TO_BE_ASSIGNED => "00000000-0000-0000-0000-000000000007", HOURS_TO_ASSIGN_TO_EARNING => "2" };
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(19, 1, "rule item name", RuleClass::PromptFixedHrsEarnPpr, p)
+        RuleItem::new(RuleItemId::from_u128(19), RuleSetId::from_u128(1), "rule item name", RuleClass::PromptFixedHrsEarnPpr, p)
     }
     fn request(
         kind: UFTCPunchType,
@@ -849,15 +870,15 @@ mod tests {
         answer: PostPunchResponse,
     ) -> RequestForPostPunchResponse {
         RequestForPostPunchResponse::new(
-            PunchLog::new(at, kind).with_labor_structure_id(8),
-            19,
+            PunchLog::new(at, kind).with_labor_structure_id(LaborStructureId::from_u128(8)),
+            RuleItemId::from_u128(19),
             vec![],
             "",
         )
         .with_selected_response(PostPunchResponseDto::from_response(answer))
     }
     fn plain_card() -> TimeCardData {
-        TimeCardData::new().with_employee(Employee::new(19, PROPERTY, "emp", vec![]))
+        TimeCardData::new().with_employee(Employee::new(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
     }
 
     #[test]
@@ -891,7 +912,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             (r.employee_id, r.job_id, r.earning_type_id, r.hours),
-            (19, 8, 7, 2.0)
+            (EmployeeId::from_u128(19), JobId::from_u128(8), EarningTypeId::from_u128(7), 2.0)
         );
         assert_eq!((r.earning_date, r.pay_date), (today(), today()));
         assert_eq!(r.source, EarningSource::Rule);
@@ -899,7 +920,7 @@ mod tests {
             r.note,
             "Rule: rule set name - Prompt For Fixed Hours Earning"
         );
-        assert_eq!(r.rule_item_id, Some(19));
+        assert_eq!(r.rule_item_id, Some(RuleItemId::from_u128(19)));
     }
 
     fn ld(m: i32, d: i32) -> LocalDate {
@@ -911,14 +932,14 @@ mod tests {
     /// The Groovy's shift: dated 30 April 2019, job 8, IN 23:00 and OUT 08:00 next day.
     fn dated_shift(errors: bool) -> EmployeeShift {
         let s = EmployeeShift::new(
-            1,
-            19,
-            8,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(19),
+            JobId::from_u128(8),
             ld(4, 30),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, ldt(4, 30, 23)),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, ldt(5, 1, 8)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, ldt(4, 30, 23)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, ldt(5, 1, 8)),
             ],
         );
         if errors {
@@ -934,7 +955,7 @@ mod tests {
     ) {
         for (use_shift_date, at, kind, expected) in rows {
             let c = TimeCardData::new()
-                .with_employee(Employee::new(19, PROPERTY, "emp", vec![]))
+                .with_employee(Employee::new(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
                 .with_shifts(vec![dated_shift(errors)])
                 .with_calculation_start_date(ld(1, 1));
             let data = Data {
@@ -1016,15 +1037,15 @@ mod tests {
     #[test]
     fn handle_response_with_a_rejected_punch_still_creates_the_earning() {
         let raw = Raw {
-            rejected_in: Some(RawPunchLog::new(ldt(4, 30, 23), PunchType::In, Some(8))),
+            rejected_in: Some(RawPunchLog::new(ldt(4, 30, 23), PunchType::In, Some(LaborStructureId::from_u128(8)))),
             ..Raw::default()
         };
         let c = TimeCardData::new()
-            .with_employee(Employee::new(19, PROPERTY, "emp", vec![]))
+            .with_employee(Employee::new(EmployeeId::from_u128(19), PROPERTY, "emp", vec![]))
             .with_shifts(vec![EmployeeShift::new(
-                1,
-                19,
-                8,
+                EmployeeShiftId::from_u128(1),
+                EmployeeId::from_u128(19),
+                JobId::from_u128(8),
                 ld(4, 30),
                 ShiftType::Actual,
                 vec![],
@@ -1048,14 +1069,14 @@ mod tests {
     // ---- behaviour from the Java ----
 
     fn jobless(at: LocalDateTime, kind: UFTCPunchType) -> RequestForPostPunchResponse {
-        RequestForPostPunchResponse::new(PunchLog::new(at, kind), 19, vec![], "")
+        RequestForPostPunchResponse::new(PunchLog::new(at, kind), RuleItemId::from_u128(19), vec![], "")
             .with_selected_response(PostPunchResponseDto::from_response(PostPunchResponse::No))
     }
 
     #[test]
     fn a_punch_with_no_job_takes_the_rejected_ins_job_and_date_when_the_check_is_on() {
         let raw = Raw {
-            rejected_in: Some(RawPunchLog::new(ldt(4, 30, 23), PunchType::In, Some(55))),
+            rejected_in: Some(RawPunchLog::new(ldt(4, 30, 23), PunchType::In, Some(LaborStructureId::from_u128(55)))),
             ..Raw::default()
         };
         let c = plain_card();
@@ -1068,20 +1089,20 @@ mod tests {
             )
             .unwrap()
             .unwrap();
-        assert_eq!((r.job_id, r.earning_date), (55, ld(4, 30)));
+        assert_eq!((r.job_id, r.earning_date), (JobId::from_u128(55), ld(4, 30)));
     }
 
     /// Java reads the rejected IN's date even when it found none: a null pointer.
     #[test]
     fn with_no_rejected_in_either_the_home_job_or_an_error() {
         let home = Employee::new(
-            19,
+            EmployeeId::from_u128(19),
             PROPERTY,
             "emp",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                77,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(77),
                 ld(1, 1),
                 ld(12, 31),
                 EmployeePayType::Hourly,
@@ -1102,7 +1123,7 @@ mod tests {
     #[test]
     fn only_one_earning_per_day_blocks_a_second_earning_of_the_type() {
         let mut existing =
-            EmployeeEarning::new(0, 19, 8, 7, today(), 1.0, 1.0, EarningSource::Manual);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(19), JobId::from_u128(8), EarningTypeId::from_u128(7), today(), 1.0, 1.0, EarningSource::Manual);
         existing.calc_and_set_total_dollars();
         let c = plain_card().with_earnings(vec![existing]);
         let item = handle_item(&[(CHECK_FOR_ONLY_ONE_EARNING, "true")]);
@@ -1114,7 +1135,7 @@ mod tests {
         );
         assert_eq!(r, Ok(None));
         // A different type does not block it.
-        let mut other = EmployeeEarning::new(0, 19, 8, 9, today(), 1.0, 1.0, EarningSource::Manual);
+        let mut other = EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(19), JobId::from_u128(8), EarningTypeId::from_u128(9), today(), 1.0, 1.0, EarningSource::Manual);
         other.calc_and_set_total_dollars();
         let c = plain_card().with_earnings(vec![other]);
         let r = rule("en", Raw::default(), Data::new()).handle_response(
@@ -1130,7 +1151,7 @@ mod tests {
     fn pre_screen_validation_suppresses_the_prompt_for_a_certification_started_today_or_ended_yesterday()
      {
         let cert =
-            |start: LocalDate, end: LocalDate| EmployeeCertification::new(9, "Survey", start, end);
+            |start: LocalDate, end: LocalDate| EmployeeCertification::new(CertificationId::from_u128(9), "Survey", start, end);
         let with = |certs| {
             card(
                 employee(true, true).with_certifications(certs),
@@ -1153,14 +1174,14 @@ mod tests {
         let started_today = with(vec![cert(today(), today().plus_days(30))]);
         let ended_yesterday = with(vec![cert(today().minus_days(30), today().minus_days(1))]);
         let old = with(vec![cert(today().minus_days(30), today().minus_days(2))]);
-        assert!(!prompt(&started_today, "true", Some("9")), "started today");
+        assert!(!prompt(&started_today, "true", Some("00000000-0000-0000-0000-000000000009")), "started today");
         assert!(
-            !prompt(&ended_yesterday, "true", Some("9")),
+            !prompt(&ended_yesterday, "true", Some("00000000-0000-0000-0000-000000000009")),
             "ended yesterday"
         );
-        assert!(prompt(&old, "true", Some("9")), "neither");
+        assert!(prompt(&old, "true", Some("00000000-0000-0000-0000-000000000009")), "neither");
         assert!(
-            prompt(&started_today, "false", Some("9")),
+            prompt(&started_today, "false", Some("00000000-0000-0000-0000-000000000009")),
             "the check is off"
         );
         assert!(
@@ -1177,7 +1198,7 @@ mod tests {
             rejected_in: Some(RawPunchLog::new(
                 now().minus_hours(5),
                 PunchType::In,
-                Some(8),
+                Some(LaborStructureId::from_u128(8)),
             )),
             ..Raw::default()
         };
@@ -1256,7 +1277,7 @@ mod tests {
                 items[0].punch_type(),
                 items[0].message()
             ),
-            (19, "OUT", "ABC")
+            (RuleItemId::from_u128(19), "OUT", "ABC")
         );
         assert_eq!(
             items[0].responses_json(),

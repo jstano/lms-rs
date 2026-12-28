@@ -43,6 +43,7 @@ pub mod config;
 pub mod remove_hours_penalty;
 pub mod shift_modification_penalty;
 
+use ids::EarningTypeId;
 use crate::common::dates::duration_in_fractional_hours;
 use crate::common::enums::earning_source::EarningSource;
 use crate::entity::earning_request::EarningRequest;
@@ -129,7 +130,7 @@ impl<T: EarningTypePort, C: CurrentDateTimePort> PenaltySupport<T, C> {
     }
 
     /// `getEarningTypeHoursAndCost`: `(hours, cost)` for an amount of the type.
-    fn hours_and_cost(&self, earning_type_id: i32, amount: f64) -> (f64, f64, Option<String>) {
+    fn hours_and_cost(&self, earning_type_id: EarningTypeId, amount: f64) -> (f64, f64, Option<String>) {
         let kind = self.earning_types.find_by_id(earning_type_id);
         let uom = kind
             .as_ref()
@@ -150,12 +151,12 @@ impl<T: EarningTypePort, C: CurrentDateTimePort> PenaltySupport<T, C> {
         penalty_description: Option<&str>,
     ) -> Option<EarningRequest> {
         let shift = original.or(updated)?;
-        let earning_type_id = params.int_at(EARNING_TYPE);
+        let earning_type_id = params.id_at(EARNING_TYPE)?;
         let (hours, cost, type_name) =
             self.hours_and_cost(earning_type_id, params.double_at(EARNING_AMOUNT));
         let date = shift.shift_date();
         Some(EarningRequest {
-            id: 0,
+            id: None,
             employee_id: shift.employee_id(),
             earning_type_id,
             job_id: shift.job_id(),
@@ -239,6 +240,7 @@ where
 /// Shared test scaffolding for the family.
 #[cfg(test)]
 pub(crate) mod fixtures {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::shift_type::ShiftType;
@@ -249,10 +251,10 @@ pub(crate) mod fixtures {
     #[derive(Clone)]
     pub struct Types(pub UOM);
     impl EarningTypePort for Types {
-        fn find_by_id(&self, _id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, _id: EarningTypeId) -> Option<EarningType> {
             Some(EarningType::new(
-                21,
-                1,
+                EarningTypeId::from_u128(21),
+                PropertyId::from_u128(1),
                 "Penalty",
                 EarnType::Earning,
                 self.0,
@@ -275,17 +277,17 @@ pub(crate) mod fixtures {
     /// A shift on 2021-01-01 with the given stored net hours and times, job 34, employee 11.
     pub fn shift(net: f64, from: (i32, i32), to: (i32, i32)) -> EmployeeShift {
         let at = |(h, m): (i32, i32)| LocalDateTime::of(2021, 1, 1, h, m, 0);
-        EmployeeShift::new(1, 11, 34, shift_date(), ShiftType::Schedule, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(11), JobId::from_u128(34), shift_date(), ShiftType::Schedule, Vec::new())
             .with_times(Some(at(from)), Some(at(to)))
             .with_net_hours(net)
     }
 
     pub fn expected(hours: f64) -> EarningRequest {
         EarningRequest {
-            id: 0,
-            employee_id: 11,
-            earning_type_id: 21,
-            job_id: 34,
+            id: None,
+            employee_id: EmployeeId::from_u128(11),
+            earning_type_id: EarningTypeId::from_u128(21),
+            job_id: JobId::from_u128(34),
             earning_date: shift_date(),
             pay_date: shift_date(),
             source: EarningSource::Manual,

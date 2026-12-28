@@ -66,7 +66,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> PostCalcRule for MinWageComplia
             time_card,
             work_week,
             rule_item,
-            params.int_at(EARNING),
+            params.id_at(EARNING),
             &self.earning_types,
             &mut *self.earnings.borrow_mut(),
             owed,
@@ -77,6 +77,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> PostCalcRule for MinWageComplia
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, JobId, RuleItemId};
     use super::super::tip_make_up::tests::{employee, flsa, item, typed, week};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -86,14 +87,14 @@ mod tests {
 
     fn run(make_up: f64, card: TimeCardData) -> (TimeCardData, SavedEarnings) {
         let saved = SavedEarnings::default();
-        let rule = MinWageComplianceRule::new(typed(5), saved.clone());
+        let rule = MinWageComplianceRule::new(typed(EarningTypeId::from_u128(5)), saved.clone());
         let mut card = card
             .with_employee(employee())
             .with_flsa_data(flsa(0.0, make_up));
         rule.execute_weekly(
             &mut card,
             &week(),
-            &item(RuleClass::MinWageCompliancePcr, "5"),
+            &item(RuleClass::MinWageCompliancePcr, "00000000-0000-0000-0000-000000000005"),
             "RS",
         );
         (card, saved)
@@ -104,12 +105,12 @@ mod tests {
     #[test]
     fn should_not_create_if_there_is_no_flsa_data() {
         let saved = SavedEarnings::default();
-        let rule = MinWageComplianceRule::new(typed(5), saved.clone());
+        let rule = MinWageComplianceRule::new(typed(EarningTypeId::from_u128(5)), saved.clone());
         let mut card = TimeCardData::new().with_employee(employee());
         rule.execute_weekly(
             &mut card,
             &week(),
-            &item(RuleClass::MinWageCompliancePcr, "5"),
+            &item(RuleClass::MinWageCompliancePcr, "00000000-0000-0000-0000-000000000005"),
             "RS",
         );
         assert!(saved.0.borrow().is_empty() && card.earnings().is_empty());
@@ -144,9 +145,9 @@ mod tests {
                 (e.earning_date(), e.pay_date()),
                 (week().end_date(), Some(week().end_date()))
             );
-            assert_eq!((e.earning_type_id(), e.job_id()), (5, 19));
+            assert_eq!((e.earning_type_id(), e.job_id()), (EarningTypeId::from_u128(5), JobId::from_u128(19)));
             assert_eq!(e.source(), EarningSource::Rule);
-            assert_eq!((e.rule_item_id(), e.shift_id()), (Some(9), None));
+            assert_eq!((e.rule_item_id(), e.shift_id()), (Some(RuleItemId::from_u128(9)), None));
             assert_eq!(e.note(), "Rule: RS - Minimum Wage Compliance");
         }
     }

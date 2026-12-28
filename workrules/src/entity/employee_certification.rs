@@ -6,12 +6,13 @@
 //! A certification an employee holds for a span of dates. Only what the post-punch
 //! rules read comes across: which certification (id and name) and the span.
 
+use ids::CertificationId;
 use joda_rs::LocalDate;
 
 /// A certification an employee holds. `EmployeeCertification`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmployeeCertification {
-    certification_id: i32,
+    certification_id: CertificationId,
     certification_name: String,
     start_date: LocalDate,
     end_date: LocalDate,
@@ -20,7 +21,7 @@ pub struct EmployeeCertification {
 impl EmployeeCertification {
     /// Build one.
     pub fn new(
-        certification_id: i32,
+        certification_id: CertificationId,
         certification_name: impl Into<String>,
         start_date: LocalDate,
         end_date: LocalDate,
@@ -34,7 +35,7 @@ impl EmployeeCertification {
     }
 
     /// `getCertification().getID()`.
-    pub fn certification_id(&self) -> i32 {
+    pub fn certification_id(&self) -> CertificationId {
         self.certification_id
     }
 

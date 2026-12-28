@@ -2,6 +2,7 @@
 //!
 //! Ground truth: `taps/src/java/com/unifocus/watson/common/labor/rules/algorithm/closepayperiod/`.
 
+use ids::EarningTypeId;
 use crate::rules::algorithm::dailyearning::config::EARNING;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
@@ -30,13 +31,13 @@ impl RuleConfig for PrepayContractCPRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p
     }
     fn validate(&self, p: &RuleParams) -> ValidationResults {
         let p = &p.fixed(&self.default_values());
         let mut r = ValidationResults::new();
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push("Prepay Contract Hours: Earning must be selected.".to_string());
         }
         r
@@ -58,7 +59,7 @@ mod tests {
         );
         assert!(
             PrepayContractCPRuleConfig
-                .validate(&rule_params! { EARNING => "4" })
+                .validate(&rule_params! { EARNING => "00000000-0000-0000-0000-000000000004" })
                 .is_empty()
         );
         assert!(NoCPRuleConfig.default_values().is_empty());

@@ -64,7 +64,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> PostCalcRule for TipMakeUpRule<
             time_card,
             work_week,
             rule_item,
-            params.int_at(EARNING),
+            params.id_at(EARNING),
             &self.earning_types,
             &mut *self.earnings.borrow_mut(),
             tip_make_up,
@@ -75,6 +75,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort> PostCalcRule for TipMakeUpRule<
 
 #[cfg(test)]
 pub(super) mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -98,13 +99,13 @@ pub(super) mod tests {
     }
     pub fn employee() -> Employee {
         Employee::new(
-            27,
-            1,
+            EmployeeId::from_u128(27),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                19,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(19),
                 d(2013, 1, 1),
                 d(2015, 1, 1),
                 EmployeePayType::Hourly,
@@ -133,12 +134,12 @@ pub(super) mod tests {
         )])
     }
     pub fn item(class: RuleClass, earning: &str) -> RuleItem {
-        RuleItem::new(9, 1, "RS item", class, rule_params! { EARNING => earning })
+        RuleItem::new(RuleItemId::from_u128(9), RuleSetId::from_u128(1), "RS item", class, rule_params! { EARNING => earning })
     }
-    pub fn typed(id: i32) -> FixedEarningType {
+    pub fn typed(id: EarningTypeId) -> FixedEarningType {
         FixedEarningType(EarningType::new(
             id,
-            1,
+            PropertyId::from_u128(1),
             "Tips",
             crate::common::enums::earn_type::EarnType::Earning,
             UOM::Dollars,
@@ -148,11 +149,11 @@ pub(super) mod tests {
     fn writes_the_positive_make_up_as_a_dollars_only_earning() {
         for amount in [0.01, 1.0, 55.34] {
             let saved = SavedEarnings::default();
-            let rule = TipMakeUpRule::new(typed(5), saved.clone());
+            let rule = TipMakeUpRule::new(typed(EarningTypeId::from_u128(5)), saved.clone());
             let mut card = TimeCardData::new()
                 .with_employee(employee())
                 .with_flsa_data(flsa(amount, 0.0));
-            let it = item(RuleClass::TipMakeUpPcr, "5");
+            let it = item(RuleClass::TipMakeUpPcr, "00000000-0000-0000-0000-000000000005");
             rule.execute_weekly(&mut card, &week(), &it, "RS");
 
             assert_eq!(saved.0.borrow().len(), 1);
@@ -165,9 +166,9 @@ pub(super) mod tests {
                 (e.earning_date(), e.pay_date()),
                 (week().end_date(), Some(week().end_date()))
             );
-            assert_eq!((e.earning_type_id(), e.job_id()), (5, 19));
+            assert_eq!((e.earning_type_id(), e.job_id()), (EarningTypeId::from_u128(5), JobId::from_u128(19)));
             assert_eq!(e.source(), EarningSource::Rule);
-            assert_eq!(e.rule_item_id(), Some(9));
+            assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(9)));
             assert_eq!(e.shift_id(), None);
             assert_eq!(e.note(), "Rule: RS - Tip Make Up");
         }
@@ -177,25 +178,25 @@ pub(super) mod tests {
     fn writes_nothing_for_zero_or_negative_make_up_or_no_data() {
         for amount in [0.0, -0.01, -1.0] {
             let saved = SavedEarnings::default();
-            let rule = TipMakeUpRule::new(typed(5), saved.clone());
+            let rule = TipMakeUpRule::new(typed(EarningTypeId::from_u128(5)), saved.clone());
             let mut card = TimeCardData::new()
                 .with_employee(employee())
                 .with_flsa_data(flsa(amount, 0.0));
             rule.execute_weekly(
                 &mut card,
                 &week(),
-                &item(RuleClass::TipMakeUpPcr, "5"),
+                &item(RuleClass::TipMakeUpPcr, "00000000-0000-0000-0000-000000000005"),
                 "RS",
             );
             assert!(saved.0.borrow().is_empty() && card.earnings().is_empty());
         }
         let saved = SavedEarnings::default();
-        let rule = TipMakeUpRule::new(typed(5), saved.clone());
+        let rule = TipMakeUpRule::new(typed(EarningTypeId::from_u128(5)), saved.clone());
         let mut card = TimeCardData::new().with_employee(employee());
         rule.execute_weekly(
             &mut card,
             &week(),
-            &item(RuleClass::TipMakeUpPcr, "5"),
+            &item(RuleClass::TipMakeUpPcr, "00000000-0000-0000-0000-000000000005"),
             "RS",
         );
         assert!(saved.0.borrow().is_empty());
@@ -204,7 +205,7 @@ pub(super) mod tests {
     #[test]
     fn a_closed_week_end_writes_nothing() {
         let saved = SavedEarnings::default();
-        let rule = TipMakeUpRule::new(typed(5), saved.clone());
+        let rule = TipMakeUpRule::new(typed(EarningTypeId::from_u128(5)), saved.clone());
         let mut card = TimeCardData::new()
             .with_employee(employee())
             .with_flsa_data(flsa(5.0, 0.0))
@@ -212,7 +213,7 @@ pub(super) mod tests {
         rule.execute_weekly(
             &mut card,
             &week(),
-            &item(RuleClass::TipMakeUpPcr, "5"),
+            &item(RuleClass::TipMakeUpPcr, "00000000-0000-0000-0000-000000000005"),
             "RS",
         );
         assert!(saved.0.borrow().is_empty() && card.earnings().is_empty());

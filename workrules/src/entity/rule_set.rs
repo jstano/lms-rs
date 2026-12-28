@@ -8,6 +8,7 @@
 //! a property: a [`RuleType`], a salience used to pick between competing sets,
 //! and the [`RuleItem`]s to run.
 
+use ids::{PropertyId, RuleSetId};
 use crate::entity::rule_item::RuleItem;
 use crate::rules::rule_type::RuleType;
 
@@ -28,8 +29,8 @@ pub enum RuleSetSource {
 /// A configured set of rules. `RuleSet`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuleSet {
-    id: i32,
-    property_id: i32,
+    id: RuleSetId,
+    property_id: PropertyId,
     name: String,
     description: String,
     rule_type: RuleType,
@@ -41,8 +42,8 @@ pub struct RuleSet {
 impl RuleSet {
     /// Build a rule set.
     pub fn new(
-        id: i32,
-        property_id: i32,
+        id: RuleSetId,
+        property_id: PropertyId,
         name: impl Into<String>,
         rule_type: RuleType,
         salience: i32,
@@ -72,12 +73,12 @@ impl RuleSet {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> RuleSetId {
         self.id
     }
 
     /// `getProperty().getID()`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -174,25 +175,26 @@ impl SourcedRuleSet {
 
 #[cfg(test)]
 mod tests {
+    use ids::RuleItemId;
     use super::*;
     use crate::rule_params;
     use crate::rules::params::RuleParams;
     use crate::rules::rule_class::RuleClass;
 
-    fn item(id: i32, rule_class: RuleClass) -> RuleItem {
-        RuleItem::new(id, 1, format!("item {id}"), rule_class, RuleParams::new())
+    fn item(id: RuleItemId, rule_class: RuleClass) -> RuleItem {
+        RuleItem::new(id, RuleSetId::from_u128(1), format!("item {id}"), rule_class, RuleParams::new())
     }
 
     fn rule_set(items: Vec<RuleItem>) -> RuleSet {
-        RuleSet::new(1, 11, "Rounding", RuleType::PunchRounding, 100, items)
+        RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(11), "Rounding", RuleType::PunchRounding, 100, items)
     }
 
     #[test]
     fn a_rule_set_carries_its_type_salience_and_items() {
-        let set = rule_set(vec![item(10, RuleClass::MinutePrr)]);
+        let set = rule_set(vec![item(RuleItemId::from_u128(10), RuleClass::MinutePrr)]);
 
-        assert_eq!(set.id(), 1);
-        assert_eq!(set.property_id(), 11);
+        assert_eq!(set.id(), RuleSetId::from_u128(1));
+        assert_eq!(set.property_id(), PropertyId::from_u128(11));
         assert_eq!(set.name(), "Rounding");
         assert_eq!(set.rule_type(), RuleType::PunchRounding);
         assert_eq!(set.salience(), 100);
@@ -211,12 +213,12 @@ mod tests {
     #[test]
     fn rule_items_keep_the_order_they_were_given() {
         let set = rule_set(vec![
-            item(10, RuleClass::MinutePrr),
-            item(20, RuleClass::WorkedHoursPrr),
+            item(RuleItemId::from_u128(10), RuleClass::MinutePrr),
+            item(RuleItemId::from_u128(20), RuleClass::WorkedHoursPrr),
         ]);
 
         let ids: Vec<_> = set.rule_items().iter().map(RuleItem::id).collect();
-        assert_eq!(ids, vec![10, 20]);
+        assert_eq!(ids, vec![RuleItemId::from_u128(10), RuleItemId::from_u128(20)]);
     }
 
     #[test]
@@ -255,7 +257,7 @@ mod tests {
 
     #[test]
     fn a_sourced_rule_set_unwraps_to_its_rule_set() {
-        let set = rule_set(vec![item(10, RuleClass::MinutePrr)]);
+        let set = rule_set(vec![item(RuleItemId::from_u128(10), RuleClass::MinutePrr)]);
         let sourced = SourcedRuleSet::new(set.clone(), RuleSetSource::Property, "");
         assert_eq!(sourced.into_rule_set(), set);
     }
@@ -263,8 +265,8 @@ mod tests {
     #[test]
     fn rule_items_carry_their_own_parameters() {
         let set = rule_set(vec![RuleItem::new(
-            10,
-            1,
+            RuleItemId::from_u128(10),
+            RuleSetId::from_u128(1),
             "Round to 5",
             RuleClass::MinutePrr,
             rule_params! { "inPunchRoundTo" => "5" },

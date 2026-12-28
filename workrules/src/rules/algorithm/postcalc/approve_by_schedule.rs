@@ -148,6 +148,7 @@ impl<U: CurrentUserPort> PostCalcRule for ApproveByScheduleRule<U> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId, UserId};
     use super::*;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
@@ -159,7 +160,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    const USER: i32 = 1;
+    const USER: UserId = UserId::from_u128(1);
     fn day() -> LocalDate {
         LocalDate::of(2014, 5, 6)
     }
@@ -171,7 +172,7 @@ mod tests {
     }
     struct User;
     impl CurrentUserPort for User {
-        fn watson_user_id(&self) -> i32 {
+        fn watson_user_id(&self) -> UserId {
             USER
         }
         fn client_local_date_time(&self) -> LocalDateTime {
@@ -179,7 +180,7 @@ mod tests {
         }
     }
     fn punch(
-        id: i32,
+        id: EmployeeShiftPunchId,
         kind: PunchType,
         source: PunchSource,
         when: LocalDateTime,
@@ -189,21 +190,21 @@ mod tests {
     /// A worked shift 09:00-16:00 (7h) on job 5 with AUTO punches.
     fn worked(start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            1,
-            5,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             day(),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, PunchSource::Auto, start),
-                punch(2, PunchType::Out, PunchSource::Auto, end),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Auto, start),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Auto, end),
             ],
         )
         .with_times(Some(start), Some(end))
         .with_net_hours(hours_between(start, end))
     }
-    fn schedule(start: LocalDateTime, end: LocalDateTime, job: i32) -> EmployeeShift {
-        EmployeeShift::new(2, 1, job, day(), ShiftType::Schedule, vec![])
+    fn schedule(start: LocalDateTime, end: LocalDateTime, job: JobId) -> EmployeeShift {
+        EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), job, day(), ShiftType::Schedule, vec![])
             .with_times(Some(start), Some(end))
             .with_net_hours(hours_between(start, end))
     }
@@ -216,7 +217,7 @@ mod tests {
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(1, 1, "abs", RuleClass::ApproveBySchedPcr, p)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "abs", RuleClass::ApproveBySchedPcr, p)
     }
     fn run(
         mut shift: EmployeeShift,
@@ -233,7 +234,7 @@ mod tests {
     fn exact() -> (EmployeeShift, Vec<EmployeeShift>) {
         (
             worked(at(9, 0), at(16, 0)),
-            vec![schedule(at(9, 0), at(16, 0), 5)],
+            vec![schedule(at(9, 0), at(16, 0), JobId::from_u128(5))],
         )
     }
 
@@ -252,7 +253,7 @@ mod tests {
         for (flag, expected) in [("false", None), ("true", Some(USER))] {
             let (s, sched) = exact();
             let s = s.with_hours_distributions(vec![HoursDistribution::new(
-                1,
+                PropertyId::from_u128(1),
                 day(),
                 Some(HoursDistributionType::OVERTIME_ID),
                 5.0,
@@ -285,8 +286,8 @@ mod tests {
     #[test]
     fn already_approved_shifts_keep_their_original_approver() {
         let (s, sched) = exact();
-        let out = run(s.with_mgr_approval(9, at(1, 0)), sched, &[]);
-        assert_eq!(out.mgr_approved_by(), Some(9));
+        let out = run(s.with_mgr_approval(UserId::from_u128(9), at(1, 0)), sched, &[]);
+        assert_eq!(out.mgr_approved_by(), Some(UserId::from_u128(9)));
     }
 
     #[test]
@@ -294,35 +295,35 @@ mod tests {
         let start = at(9, 0);
         let end = at(16, 0);
         let manual = EmployeeShift::new(
-            1,
-            1,
-            5,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             day(),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, PunchSource::Manual, start),
-                punch(2, PunchType::Out, PunchSource::Auto, end),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Manual, start),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Auto, end),
             ],
         )
         .with_times(Some(start), Some(end))
         .with_net_hours(7.0);
         assert!(
-            run(manual, vec![schedule(start, end, 5)], &[])
+            run(manual, vec![schedule(start, end, JobId::from_u128(5))], &[])
                 .mgr_approved_by()
                 .is_none()
         );
         let no_out = EmployeeShift::new(
-            1,
-            1,
-            5,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             day(),
             ShiftType::Actual,
-            vec![punch(1, PunchType::In, PunchSource::Auto, start)],
+            vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Auto, start)],
         )
         .with_times(Some(start), Some(end))
         .with_net_hours(7.0);
         assert!(
-            run(no_out, vec![schedule(start, end, 5)], &[])
+            run(no_out, vec![schedule(start, end, JobId::from_u128(5))], &[])
                 .mgr_approved_by()
                 .is_none()
         );
@@ -332,7 +333,7 @@ mod tests {
     fn graces_widen_the_start_and_end_windows_crosswise() {
         // Schedule starts 10 minutes before the punch: needs gracePostSchedStart (window opens before the punch).
         let s = worked(at(9, 0), at(16, 0));
-        let early = vec![schedule(at(8, 50), at(16, 0), 5)];
+        let early = vec![schedule(at(8, 50), at(16, 0), JobId::from_u128(5))];
         // Net hours differ (7h10 vs 7h) so allow the length through maxLengthOver / minLengthUnder.
         let loose = |extra: &[(&str, &str)]| {
             let mut v = vec![(MAX_LENGTH_OVER, "30"), (MIN_LENGTH_UNDER, "30")];
@@ -355,7 +356,7 @@ mod tests {
             "the POST grace looks before it"
         );
         // The same crosswise rule on the end: schedule ends 10 minutes after the OUT punch.
-        let late = vec![schedule(at(9, 0), at(16, 10), 5)];
+        let late = vec![schedule(at(9, 0), at(16, 10), JobId::from_u128(5))];
         let on_end = |k: &str| {
             run(
                 s.clone(),
@@ -371,14 +372,14 @@ mod tests {
     #[test]
     fn window_bounds_are_inclusive() {
         let s = worked(at(9, 0), at(16, 0));
-        let sched = vec![schedule(at(9, 10), at(16, 0), 5)];
+        let sched = vec![schedule(at(9, 10), at(16, 0), JobId::from_u128(5))];
         let extra = [(GRACE_PRE_START_PROP, "10"), (MAX_LENGTH_OVER, "10")];
         assert_eq!(run(s, sched, &extra).mgr_approved_by(), Some(USER));
     }
 
     #[test]
     fn length_must_fit_between_scheduled_minus_under_and_scheduled_plus_over() {
-        let sched = || vec![schedule(at(9, 0), at(16, 0), 5)]; // 420 minutes
+        let sched = || vec![schedule(at(9, 0), at(16, 0), JobId::from_u128(5))]; // 420 minutes
         let shift = |end_h, end_m| {
             // The same punches but a different stored net length.
             worked(at(9, 0), at(16, 0)).with_net_hours(f64::from(end_h) + f64::from(end_m) / 60.0)
@@ -406,7 +407,7 @@ mod tests {
     #[test]
     fn match_job_requires_the_same_job_and_the_first_fitting_schedule_wins() {
         let s = worked(at(9, 0), at(16, 0));
-        let other_job = vec![schedule(at(9, 0), at(16, 0), 6)];
+        let other_job = vec![schedule(at(9, 0), at(16, 0), JobId::from_u128(6))];
         assert_eq!(
             run(s.clone(), other_job.clone(), &[(MATCH_JOB, "true")]).mgr_approved_by(),
             None
@@ -417,8 +418,8 @@ mod tests {
         );
         // A non-fitting schedule first, a fitting one second: still approved.
         let two = vec![
-            schedule(at(9, 0), at(16, 0), 6),
-            schedule(at(9, 0), at(16, 0), 5),
+            schedule(at(9, 0), at(16, 0), JobId::from_u128(6)),
+            schedule(at(9, 0), at(16, 0), JobId::from_u128(5)),
         ];
         assert_eq!(
             run(s, two, &[(MATCH_JOB, "true")]).mgr_approved_by(),
@@ -430,14 +431,14 @@ mod tests {
     fn rounded_punch_times_are_used_unless_actual_is_set() {
         let start = at(9, 0);
         let end = at(16, 0);
-        let mut in_p = punch(1, PunchType::In, PunchSource::Auto, at(9, 20));
+        let mut in_p = punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Auto, at(9, 20));
         in_p.set_rounded_time(Some(start));
-        let mut out_p = punch(2, PunchType::Out, PunchSource::Auto, end);
+        let mut out_p = punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Auto, end);
         out_p.set_rounded_time(Some(end));
-        let s = EmployeeShift::new(1, 1, 5, day(), ShiftType::Actual, vec![in_p, out_p])
+        let s = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(5), day(), ShiftType::Actual, vec![in_p, out_p])
             .with_times(Some(start), Some(end))
             .with_net_hours(7.0);
-        let sched = vec![schedule(start, end, 5)];
+        let sched = vec![schedule(start, end, JobId::from_u128(5))];
         assert_eq!(
             run(
                 s.clone(),

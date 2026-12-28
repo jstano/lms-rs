@@ -26,6 +26,7 @@
 //!
 //! Both are ported, and the difference is preserved.
 
+use ids::{EmployeeId, JobId};
 use crate::entity::labor_structure::LaborStructure;
 use crate::entity::employee::Employee;
 use crate::entity::property::Property;
@@ -47,8 +48,8 @@ pub trait EmployeeSetProvider {
     /// and have a rule set of this type.
     fn employee_set_rule_sets(
         &self,
-        employee_id: i32,
-        job_id: i32,
+        employee_id: EmployeeId,
+        job_id: JobId,
         date: LocalDate,
         rule_type: RuleType,
     ) -> Vec<(&str, &RuleSet)>;
@@ -63,8 +64,8 @@ pub struct NoEmployeeSets;
 impl EmployeeSetProvider for NoEmployeeSets {
     fn employee_set_rule_sets(
         &self,
-        _employee_id: i32,
-        _job_id: i32,
+        _employee_id: EmployeeId,
+        _job_id: JobId,
         _date: LocalDate,
         _rule_type: RuleType,
     ) -> Vec<(&str, &RuleSet)> {
@@ -93,7 +94,7 @@ pub fn resolve_rule_set<'a>(
         return Some(rule_set);
     }
 
-    let candidates = employee_sets.employee_set_rule_sets(employee.id(), job.id(), date, rule_type);
+    let candidates = employee_sets.employee_set_rule_sets(employee.id(), job.id().as_job_id(), date, rule_type);
 
     let mut winner: Option<&RuleSet> = None;
     for (_, rule_set) in candidates {
@@ -134,7 +135,7 @@ pub fn resolve_sourced_rule_sets(
         )];
     }
 
-    let candidates = employee_sets.employee_set_rule_sets(employee.id(), job.id(), date, rule_type);
+    let candidates = employee_sets.employee_set_rule_sets(employee.id(), job.id().as_job_id(), date, rule_type);
 
     let mut best: Option<i32> = None;
     let mut winners: Vec<SourcedRuleSet> = Vec::new();
@@ -175,6 +176,7 @@ pub fn resolve_sourced_rule_sets(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeJobStatusId, LaborStructureId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -185,8 +187,8 @@ mod tests {
     impl EmployeeSetProvider for FixedEmployeeSets {
         fn employee_set_rule_sets(
             &self,
-            _employee_id: i32,
-            _job_id: i32,
+            _employee_id: EmployeeId,
+            _job_id: JobId,
             _date: LocalDate,
             rule_type: RuleType,
         ) -> Vec<(&str, &RuleSet)> {
@@ -198,8 +200,8 @@ mod tests {
         }
     }
 
-    fn rule_set(id: i32, name: &str, salience: i32) -> RuleSet {
-        RuleSet::new(id, 11, name, RuleType::PunchRounding, salience, Vec::new())
+    fn rule_set(id: RuleSetId, name: &str, salience: i32) -> RuleSet {
+        RuleSet::new(id, PropertyId::from_u128(11), name, RuleType::PunchRounding, salience, Vec::new())
     }
 
     fn date() -> LocalDate {
@@ -207,18 +209,18 @@ mod tests {
     }
 
     fn job() -> LaborStructure {
-        LaborStructure::new(200, 11, "Front Desk", "FD", None)
+        LaborStructure::new(LaborStructureId::from_u128(200), PropertyId::from_u128(11), "Front Desk", "FD", None)
     }
 
     fn employee(rule_sets: Vec<RuleSet>) -> Employee {
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Alex Kim",
             vec![EmployeeJobStatus::new(
-                1,
-                100,
-                200,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(200),
                 LocalDate::of(2010, 1, 1),
                 LocalDate::of(2010, 12, 31),
                 EmployeePayType::Hourly,
@@ -230,14 +232,14 @@ mod tests {
     }
 
     fn property(rule_sets: Vec<RuleSet>) -> Property {
-        Property::new(11, "Downtown", LocalDate::of(2010, 1, 15), 1, rule_sets)
+        Property::new(PropertyId::from_u128(11), "Downtown", LocalDate::of(2010, 1, 15), 1, rule_sets)
     }
 
     #[test]
     fn an_employee_level_rule_set_wins_outright() {
-        let employee = employee(vec![rule_set(1, "Employee", 0)]);
-        let property = property(vec![rule_set(3, "Property", 999)]);
-        let sets = FixedEmployeeSets(vec![("Night".into(), rule_set(2, "Set", 999))]);
+        let employee = employee(vec![rule_set(RuleSetId::from_u128(1), "Employee", 0)]);
+        let property = property(vec![rule_set(RuleSetId::from_u128(3), "Property", 999)]);
+        let sets = FixedEmployeeSets(vec![("Night".into(), rule_set(RuleSetId::from_u128(2), "Set", 999))]);
 
         let resolved = resolve_rule_set(
             &employee,
@@ -254,8 +256,8 @@ mod tests {
     #[test]
     fn an_employee_set_beats_the_property() {
         let employee = employee(Vec::new());
-        let property = property(vec![rule_set(3, "Property", 999)]);
-        let sets = FixedEmployeeSets(vec![("Night".into(), rule_set(2, "Set", 0))]);
+        let property = property(vec![rule_set(RuleSetId::from_u128(3), "Property", 999)]);
+        let sets = FixedEmployeeSets(vec![("Night".into(), rule_set(RuleSetId::from_u128(2), "Set", 0))]);
 
         let resolved = resolve_rule_set(
             &employee,
@@ -276,7 +278,7 @@ mod tests {
     #[test]
     fn the_property_is_the_last_resort() {
         let employee = employee(Vec::new());
-        let property = property(vec![rule_set(3, "Property", 0)]);
+        let property = property(vec![rule_set(RuleSetId::from_u128(3), "Property", 0)]);
 
         let resolved = resolve_rule_set(
             &employee,
@@ -311,8 +313,8 @@ mod tests {
     #[test]
     fn a_rule_set_of_another_type_is_not_resolved() {
         let employee = employee(vec![RuleSet::new(
-            1,
-            11,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(11),
             "Accruals",
             RuleType::BenefitAccrual,
             0,
@@ -336,9 +338,9 @@ mod tests {
     #[test]
     fn the_highest_salience_employee_set_wins() {
         let sets = FixedEmployeeSets(vec![
-            ("Low".into(), rule_set(1, "Low", 10)),
-            ("High".into(), rule_set(2, "High", 100)),
-            ("Mid".into(), rule_set(3, "Mid", 50)),
+            ("Low".into(), rule_set(RuleSetId::from_u128(1), "Low", 10)),
+            ("High".into(), rule_set(RuleSetId::from_u128(2), "High", 100)),
+            ("Mid".into(), rule_set(RuleSetId::from_u128(3), "Mid", 50)),
         ]);
 
         let employee = employee(Vec::new());
@@ -360,8 +362,8 @@ mod tests {
     fn a_salience_tie_keeps_the_first_seen() {
         // Java's test is `>`, so an equal salience never displaces.
         let sets = FixedEmployeeSets(vec![
-            ("First".into(), rule_set(1, "First", 50)),
-            ("Second".into(), rule_set(2, "Second", 50)),
+            ("First".into(), rule_set(RuleSetId::from_u128(1), "First", 50)),
+            ("Second".into(), rule_set(RuleSetId::from_u128(2), "Second", 50)),
         ]);
 
         let employee = employee(Vec::new());
@@ -383,9 +385,9 @@ mod tests {
     fn the_sourced_form_collects_every_tied_set() {
         // Where resolve_rule_set keeps one, this keeps both.
         let sets = FixedEmployeeSets(vec![
-            ("First".into(), rule_set(1, "First", 50)),
-            ("Second".into(), rule_set(2, "Second", 50)),
-            ("Loser".into(), rule_set(3, "Loser", 10)),
+            ("First".into(), rule_set(RuleSetId::from_u128(1), "First", 50)),
+            ("Second".into(), rule_set(RuleSetId::from_u128(2), "Second", 50)),
+            ("Loser".into(), rule_set(RuleSetId::from_u128(3), "Loser", 10)),
         ]);
 
         let resolved = resolve_sourced_rule_sets(
@@ -410,9 +412,9 @@ mod tests {
     #[test]
     fn a_later_higher_salience_resets_the_collected_sets() {
         let sets = FixedEmployeeSets(vec![
-            ("Low".into(), rule_set(1, "Low", 10)),
-            ("High".into(), rule_set(2, "High", 100)),
-            ("AlsoHigh".into(), rule_set(3, "AlsoHigh", 100)),
+            ("Low".into(), rule_set(RuleSetId::from_u128(1), "Low", 10)),
+            ("High".into(), rule_set(RuleSetId::from_u128(2), "High", 100)),
+            ("AlsoHigh".into(), rule_set(RuleSetId::from_u128(3), "AlsoHigh", 100)),
         ]);
 
         let resolved = resolve_sourced_rule_sets(
@@ -432,9 +434,9 @@ mod tests {
     #[test]
     fn the_sourced_form_tags_the_employee_level() {
         let resolved = resolve_sourced_rule_sets(
-            &employee(vec![rule_set(1, "Employee", 0)]),
+            &employee(vec![rule_set(RuleSetId::from_u128(1), "Employee", 0)]),
             &job(),
-            &property(vec![rule_set(3, "Property", 0)]),
+            &property(vec![rule_set(RuleSetId::from_u128(3), "Property", 0)]),
             date(),
             RuleType::PunchRounding,
             &NoEmployeeSets,
@@ -454,7 +456,7 @@ mod tests {
         let resolved = resolve_sourced_rule_sets(
             &employee(Vec::new()),
             &job(),
-            &property(vec![rule_set(3, "Property", 0)]),
+            &property(vec![rule_set(RuleSetId::from_u128(3), "Property", 0)]),
             date(),
             RuleType::PunchRounding,
             &NoEmployeeSets,
@@ -482,8 +484,8 @@ mod tests {
     #[test]
     fn both_forms_agree_when_there_is_no_tie() {
         let sets = FixedEmployeeSets(vec![
-            ("Low".into(), rule_set(1, "Low", 10)),
-            ("High".into(), rule_set(2, "High", 100)),
+            ("Low".into(), rule_set(RuleSetId::from_u128(1), "Low", 10)),
+            ("High".into(), rule_set(RuleSetId::from_u128(2), "High", 100)),
         ]);
         let employee = employee(Vec::new());
         let property = property(Vec::new());

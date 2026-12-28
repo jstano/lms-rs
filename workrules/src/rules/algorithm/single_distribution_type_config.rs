@@ -13,6 +13,8 @@
 //! impl. The l2fprod `getProperties` half is configuration UI and does not
 //! come across, matching every other config in this crate.
 
+use ids::HoursDistributionTypeId;
+use crate::entity::hours_distribution_type::HoursDistributionType;
 use crate::rule_params;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_config::ValidationResults;
@@ -23,23 +25,21 @@ pub const HOURS_DISTRIBUTION_TYPE_ID: &str = "hoursDistributionTypeID";
 
 /// Defaults to the regular bucket. `getDefaultValues()`.
 pub fn single_distribution_type_default_values() -> RuleParams {
-    rule_params! { HOURS_DISTRIBUTION_TYPE_ID => "1" }
+    rule_params! { HOURS_DISTRIBUTION_TYPE_ID => HoursDistributionType::REGULAR_ID.to_string() }
 }
 
-/// The configured type must be a real bucket id. `validateProperties()`.
-///
-/// Java reads the value off an l2fprod `Property` and treats a missing or
-/// non-numeric one as `null`; here an unparseable value already fails to
-/// parse as `RuleParams::int_at`'s caller expects, so the only case left to
-/// check is a value below 1.
+/// The configured type must be a distribution type ID. `validateProperties()`.
 pub fn single_distribution_type_validate(params: &RuleParams) -> ValidationResults {
-    let hours_distribution_type_id = params.try_int_at(HOURS_DISTRIBUTION_TYPE_ID);
-    match hours_distribution_type_id {
-        Some(id) if id >= 1 => ValidationResults::new(),
-        _ => vec![
+    if params
+        .try_id_at::<HoursDistributionTypeId>(HOURS_DISTRIBUTION_TYPE_ID)
+        .is_some()
+    {
+        ValidationResults::new()
+    } else {
+        vec![
             "Hours distribution type ID value is incorrect. Use Regular as a default value"
                 .to_string(),
-        ],
+        ]
     }
 }
 
@@ -50,19 +50,21 @@ mod tests {
     #[test]
     fn the_default_is_the_regular_bucket() {
         assert_eq!(
-            single_distribution_type_default_values().int_at(HOURS_DISTRIBUTION_TYPE_ID),
-            1
+            single_distribution_type_default_values().id_at(HOURS_DISTRIBUTION_TYPE_ID),
+            Some(HoursDistributionType::REGULAR_ID)
         );
     }
 
     #[test]
-    fn a_configured_type_of_one_or_more_is_valid() {
-        let params = rule_params! { HOURS_DISTRIBUTION_TYPE_ID => "3" };
+    fn a_configured_type_id_is_valid() {
+        let params = rule_params! {
+            HOURS_DISTRIBUTION_TYPE_ID => HoursDistributionType::DT_ID.to_string()
+        };
         assert!(single_distribution_type_validate(&params).is_empty());
     }
 
     #[test]
-    fn a_type_below_one_is_invalid() {
+    fn a_type_that_is_not_an_id_is_invalid() {
         let params = rule_params! { HOURS_DISTRIBUTION_TYPE_ID => "0" };
         assert_eq!(single_distribution_type_validate(&params).len(), 1);
     }

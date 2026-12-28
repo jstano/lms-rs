@@ -102,6 +102,7 @@ impl<E: EarningTypePort, M: MinWagePort> EarningRateRule for EarningFactorRateRu
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -114,9 +115,9 @@ mod tests {
     use joda_rs::LocalDate;
     use std::collections::HashMap;
 
-    struct EarningTypes(HashMap<i32, EarningType>);
+    struct EarningTypes(HashMap<EarningTypeId, EarningType>);
     impl EarningTypePort for EarningTypes {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).cloned()
         }
     }
@@ -125,18 +126,18 @@ mod tests {
     impl MinWagePort for FixedMinWage {
         fn min_wage(
             &self,
-            _property_id: i32,
-            _job_id: Option<i32>,
+            _property_id: PropertyId,
+            _job_id: Option<JobId>,
             _effective_date: LocalDate,
         ) -> f64 {
             self.0
         }
     }
 
-    fn job_status(job_id: i32, hourly_rate: f64, home: bool) -> EmployeeJobStatus {
+    fn job_status(job_id: JobId, hourly_rate: f64, home: bool) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(1999, 10, 10),
             LocalDate::of(3000, 10, 10),
@@ -149,13 +150,13 @@ mod tests {
     #[test]
     fn the_rate_factor_only_applies_to_selected_earning_types() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(1, 10.0, false)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 10.0, false)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
         let earning_types = EarningTypes(HashMap::from([(
-            7,
-            EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours),
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
         )]));
         let mut rule = EarningFactorRateRule::new(earning_types, FixedMinWage(0.0));
         let params = rule_params! { "selectedEarnings" => "[]", RATE_FACTOR => "2.0" };
@@ -165,11 +166,11 @@ mod tests {
         assert_eq!(earning.rate(), 10.0, "not selected, no factor applied");
 
         let earning_types = EarningTypes(HashMap::from([(
-            7,
-            EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours),
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
         )]));
         let mut rule = EarningFactorRateRule::new(earning_types, FixedMinWage(0.0));
-        let params = rule_params! { "selectedEarnings" => "[7]", RATE_FACTOR => "2.0" };
+        let params = rule_params! { "selectedEarnings" => "[\"00000000-0000-0000-0000-000000000007\"]", RATE_FACTOR => "2.0" };
 
         rule.execute(&dataset, &mut earning, &params);
 
@@ -180,17 +181,17 @@ mod tests {
     fn the_home_job_status_is_used_when_configured() {
         let earning_date = LocalDate::of(2016, 6, 1);
         let employee = Employee::new(
-            100,
-            1,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(1),
             "Alex Kim",
-            vec![job_status(1, 10.0, false), job_status(2, 20.0, true)],
+            vec![job_status(JobId::from_u128(1), 10.0, false), job_status(JobId::from_u128(2), 20.0, true)],
         );
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
         let earning_types = EarningTypes(HashMap::from([(
-            7,
-            EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours),
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
         )]));
         let mut rule = EarningFactorRateRule::new(earning_types, FixedMinWage(0.0));
         let params = rule_params! { HOME_AS_BASE_PROP => "true" };
@@ -203,13 +204,13 @@ mod tests {
     #[test]
     fn a_rate_below_minimum_wage_is_floored_when_the_earning_type_requires_it() {
         let earning_date = LocalDate::of(2016, 6, 1);
-        let employee = Employee::new(100, 1, "Alex Kim", vec![job_status(1, 5.0, false)]);
+        let employee = Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![job_status(JobId::from_u128(1), 5.0, false)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
-            EmployeeEarning::new(1, 100, 1, 7, earning_date, 4.0, 0.0, EarningSource::Rule);
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
         let earning_types = EarningTypes(HashMap::from([(
-            7,
-            EarningType::new(7, 1, "Regular", EarnType::Regular, UOM::Hours)
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours)
                 .with_flags(true, false, false, false),
         )]));
         let mut rule = EarningFactorRateRule::new(earning_types, FixedMinWage(7.25));

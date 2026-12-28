@@ -200,11 +200,11 @@ impl<R: RawPunchLogPort> PostPunchRule for ShortBreakPostPunchRule<R> {
         let params = rule_item.params();
         if params.bool_at(CHECK_FOR_ONLY_ONE_EARNING) {
             let day = request.punch_log().punch_date_time().to_local_date();
-            let earning_id = params.int_at(EARNING);
+            let earning_id = params.id_at(EARNING);
             if time_card
                 .earnings()
                 .iter()
-                .any(|e| e.earning_date() == day && e.earning_type_id() == earning_id)
+                .any(|e| e.earning_date() == day && Some(e.earning_type_id()) == earning_id)
             {
                 return Ok(None);
             }
@@ -261,6 +261,7 @@ pub(crate) fn responses_json(responses: &[PostPunchResponseDto]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::punch_source::PunchSource;
@@ -280,8 +281,8 @@ mod tests {
     impl RawPunchLogPort for NoRaw {
         fn latest_rejected_of_type_within(
             &self,
-            _p: i32,
-            _e: i32,
+            _p: PropertyId,
+            _e: EmployeeId,
             _t: PunchType,
             _from: LocalDateTime,
             _to: LocalDateTime,
@@ -296,14 +297,14 @@ mod tests {
         LocalDateTime::of(2017, 1, 1, h, m, s)
     }
     /// A punch with the same punch, rounded and adjusted time.
-    fn punch(id: i32, kind: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, kind: PunchType, time: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, kind, PunchSource::Clock, time)
     }
     fn card(punches: Vec<EmployeeShiftPunch>) -> TimeCardData {
         let shift = EmployeeShift::new(
-            1,
-            1,
-            5,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             LocalDate::of(2017, 1, 1),
             ShiftType::Actual,
             punches,
@@ -315,7 +316,7 @@ mod tests {
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(15, 1, "sb", RuleClass::ShortBreakPpr, p)
+        RuleItem::new(RuleItemId::from_u128(15), RuleSetId::from_u128(1), "sb", RuleClass::ShortBreakPpr, p)
     }
     fn log(kind: UFTCPunchType, time: LocalDateTime) -> PunchLog {
         PunchLog::new(time, kind)
@@ -351,7 +352,7 @@ mod tests {
 
     #[test]
     fn no_requests_if_a_prior_punch_cannot_be_found() {
-        let c = card(vec![punch(1, PunchType::In, at(0, 0, 0))]);
+        let c = card(vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(0, 0, 0))]);
         let out = rule().run_post_punch(&c, &log(UFTCPunchType::In, at(0, 0, 13)), &item(&[]));
         assert!(out.is_empty(), "the only punch is the match itself");
     }
@@ -359,9 +360,9 @@ mod tests {
     #[test]
     fn no_requests_if_the_prior_punch_is_of_the_same_time_because_that_signals_a_job_change() {
         let c = card(vec![
-            punch(1, PunchType::In, at(0, 0, 0)),
-            punch(2, PunchType::Out, at(12, 10, 0)),
-            punch(3, PunchType::In, at(12, 10, 0)),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(0, 0, 0)),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(12, 10, 0)),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::In, at(12, 10, 0)),
         ]);
         assert!(
             rule()
@@ -373,9 +374,9 @@ mod tests {
     #[test]
     fn no_requests_if_the_break_is_equal_to_or_longer_than_the_minimum() {
         let c = card(vec![
-            punch(1, PunchType::In, at(0, 0, 0)),
-            punch(2, PunchType::Out, at(5, 0, 0)),
-            punch(3, PunchType::In, at(5, 30, 0)),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(0, 0, 0)),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, at(5, 0, 0)),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::In, at(5, 30, 0)),
         ]);
         assert!(
             rule()
@@ -387,16 +388,16 @@ mod tests {
     #[test]
     fn a_request_is_created_if_the_break_is_shorter_than_the_minimum() {
         let c = card(vec![
-            punch(1, PunchType::In, at(0, 0, 0)),
-            punch(2, PunchType::Break, at(5, 15, 0)),
-            punch(3, PunchType::In, at(5, 30, 0)),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(0, 0, 0)),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, at(5, 15, 0)),
+            punch(EmployeeShiftPunchId::from_u128(3), PunchType::In, at(5, 30, 0)),
         ]);
         let punch_log = log(UFTCPunchType::In, at(5, 30, 0));
         let out = rule().run_post_punch(&c, &punch_log, &item(&[(MESSAGE_PROP, "message")]));
         assert_eq!(out.len(), 1);
         let r = &out[0];
         assert_eq!(r.punch_log(), &punch_log);
-        assert_eq!(r.rule_item_id(), 15);
+        assert_eq!(r.rule_item_id(), RuleItemId::from_u128(15));
         let codes: Vec<_> = r.responses().iter().map(|d| d.code()).collect();
         assert_eq!(codes, vec!["YES", "NO"]);
         assert_eq!(r.message(), "message");
@@ -404,14 +405,14 @@ mod tests {
     }
 
     fn request_for(day_time: LocalDateTime) -> RequestForPostPunchResponse {
-        RequestForPostPunchResponse::new(log(UFTCPunchType::Out, day_time), 15, vec![], "")
+        RequestForPostPunchResponse::new(log(UFTCPunchType::Out, day_time), RuleItemId::from_u128(15), vec![], "")
             .with_selected_response(PostPunchResponseDto::from_response(PostPunchResponse::No))
     }
-    fn earning_on(day: LocalDateTime, type_id: i32) -> EmployeeEarning {
+    fn earning_on(day: LocalDateTime, type_id: EarningTypeId) -> EmployeeEarning {
         EmployeeEarning::new(
-            0,
-            1,
-            5,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             type_id,
             day.to_local_date(),
             1.0,
@@ -421,13 +422,13 @@ mod tests {
     }
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
-                5,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
+                JobId::from_u128(5),
                 LocalDate::of(2016, 1, 1),
                 LocalDate::of(2018, 1, 1),
                 crate::common::enums::employee_pay_type::EmployeePayType::Hourly,
@@ -443,10 +444,10 @@ mod tests {
         let when = at(12, 0, 0);
         let c = TimeCardData::new()
             .with_employee(employee())
-            .with_earnings(vec![earning_on(when, 47)]);
+            .with_earnings(vec![earning_on(when, EarningTypeId::from_u128(47))]);
         let it = item(&[
             (CHECK_FOR_ONLY_ONE_EARNING, "false"),
-            (EARNING, "9"),
+            (EARNING, "00000000-0000-0000-0000-000000000009"),
             (EARNING_HOURS_PROP, "1"),
         ]);
         let out = rule()
@@ -460,10 +461,10 @@ mod tests {
         let when = at(12, 0, 0);
         let c = TimeCardData::new()
             .with_employee(employee())
-            .with_earnings(vec![earning_on(when, 15)]);
+            .with_earnings(vec![earning_on(when, EarningTypeId::from_u128(15))]);
         let it = item(&[
             (CHECK_FOR_ONLY_ONE_EARNING, "true"),
-            (EARNING, "15"),
+            (EARNING, "00000000-0000-0000-0000-00000000000f"),
             (EARNING_HOURS_PROP, "1"),
         ]);
         assert_eq!(
@@ -473,7 +474,7 @@ mod tests {
         // An earning of another type, or on another day, does not block it.
         let other_type = TimeCardData::new()
             .with_employee(employee())
-            .with_earnings(vec![earning_on(when, 16)]);
+            .with_earnings(vec![earning_on(when, EarningTypeId::from_u128(16))]);
         assert!(
             rule()
                 .handle_response(&other_type, &request_for(when), &it, "RS")
@@ -482,7 +483,7 @@ mod tests {
         );
         let other_day = TimeCardData::new()
             .with_employee(employee())
-            .with_earnings(vec![earning_on(when.plus_days(1), 15)]);
+            .with_earnings(vec![earning_on(when.plus_days(1), EarningTypeId::from_u128(15))]);
         assert!(
             rule()
                 .handle_response(&other_day, &request_for(when), &it, "RS")
@@ -500,9 +501,9 @@ mod tests {
             punch(id, kind, rounded).with_times(Some(rounded), Some(adj), Some(rounded))
         };
         let c = card(vec![
-            mk(1, PunchType::In, at(0, 0, 0), at(0, 0, 0)),
-            mk(2, PunchType::Break, at(5, 0, 0), at(5, 15, 0)),
-            mk(3, PunchType::In, at(5, 30, 0), at(5, 30, 0)),
+            mk(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(0, 0, 0), at(0, 0, 0)),
+            mk(EmployeeShiftPunchId::from_u128(2), PunchType::Break, at(5, 0, 0), at(5, 15, 0)),
+            mk(EmployeeShiftPunchId::from_u128(3), PunchType::In, at(5, 30, 0), at(5, 30, 0)),
         ]);
         let l = log(UFTCPunchType::In, at(5, 30, 0));
         assert_eq!(
@@ -521,8 +522,8 @@ mod tests {
     #[test]
     fn a_prior_punch_that_is_not_a_break_or_out_does_not_count() {
         let c = card(vec![
-            punch(1, PunchType::In, at(5, 20, 0)),
-            punch(2, PunchType::Back, at(5, 30, 0)),
+            punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(5, 20, 0)),
+            punch(EmployeeShiftPunchId::from_u128(2), PunchType::Back, at(5, 30, 0)),
         ]);
         assert!(
             rule()
@@ -535,24 +536,24 @@ mod tests {
     fn the_prior_punch_is_the_latest_other_punch_by_rounded_time_across_shifts() {
         // An OUT 10 minutes earlier on an earlier shift is the prior; BREAK further back is ignored.
         let first = EmployeeShift::new(
-            1,
-            1,
-            5,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             LocalDate::of(2017, 1, 1),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, at(0, 0, 0)),
-                punch(2, PunchType::Break, at(1, 0, 0)),
-                punch(3, PunchType::Out, at(5, 20, 0)),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(0, 0, 0)),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, at(1, 0, 0)),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Out, at(5, 20, 0)),
             ],
         );
         let second = EmployeeShift::new(
-            2,
-            1,
-            5,
+            EmployeeShiftId::from_u128(2),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(5),
             LocalDate::of(2017, 1, 1),
             ShiftType::Actual,
-            vec![punch(4, PunchType::In, at(5, 30, 0))],
+            vec![punch(EmployeeShiftPunchId::from_u128(4), PunchType::In, at(5, 30, 0))],
         );
         let c = TimeCardData::new().with_shifts(vec![first, second]);
         assert_eq!(
@@ -578,7 +579,7 @@ mod tests {
                 items[0].punch_type(),
                 items[0].message()
             ),
-            (15, "BACK", "Did you?")
+            (RuleItemId::from_u128(15), "BACK", "Did you?")
         );
         assert_eq!(
             items[0].responses_json(),

@@ -5,6 +5,7 @@
 //! `priority` parameter (`1` for `MissingSalaryDist`, `2` for `ManipulateAnnualRate`)
 //! that the employee-reconcile process reads to order them — the fill-in runs first.
 
+use ids::SalaryDistId;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
 use crate::rules::rule_config::{PRIORITY, RuleConfig, ValidationResults};
@@ -37,8 +38,8 @@ impl RuleConfig for MissingSalaryDistRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = RuleParams::new();
-        p.set(SALARY_DIST_ID, "0");
-        p.set(SECONDARY_SALARY_DIST_ID, "0");
+        p.set(SALARY_DIST_ID, "");
+        p.set(SECONDARY_SALARY_DIST_ID, "");
         p.set(PRIORITY, "1");
         p
     }
@@ -46,10 +47,10 @@ impl RuleConfig for MissingSalaryDistRuleConfig {
         let p = &p.fixed(&self.default_values());
         let name = "Fill Missing Salary Distribution";
         let mut r = ValidationResults::new();
-        if p.int_at(SALARY_DIST_ID) <= 0 {
+        if p.try_id_at::<SalaryDistId>(SALARY_DIST_ID).is_none() {
             r.push(format!("{name}: Salary Distribution must be selected."));
         }
-        if p.int_at(SECONDARY_SALARY_DIST_ID) <= 0 {
+        if p.try_id_at::<SalaryDistId>(SECONDARY_SALARY_DIST_ID).is_none() {
             r.push(format!(
                 "{name}: Secondary Salary Distribution must be selected."
             ));
@@ -85,7 +86,7 @@ mod tests {
                 .len(),
             2
         );
-        let ok = rule_params! { SALARY_DIST_ID => "1", SECONDARY_SALARY_DIST_ID => "2" };
+        let ok = rule_params! { SALARY_DIST_ID => "00000000-0000-0000-0000-000000000001", SECONDARY_SALARY_DIST_ID => "00000000-0000-0000-0000-000000000002" };
         assert!(MissingSalaryDistRuleConfig.validate(&ok).is_empty());
         assert!(
             ManipulateAnnualRateRuleConfig

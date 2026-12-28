@@ -53,7 +53,9 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for HoursThresholdFixedWeeklyRule
         let params = rule_item
             .params()
             .fixed(&HoursThresholdFixedWeeklyRuleConfig.default_values());
-        let earning_type_id = params.int_at(EARNING);
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let dollars = params.double_at(DOLLARS_PROP);
         let min_hours = params.double_at(MIN_HRS_PROP);
         let use_actual = params.bool_at(ACTUAL_PUNCH_PROP);
@@ -107,6 +109,7 @@ impl<E: EmployeeEarningPort> WeeklyEarningRule for HoursThresholdFixedWeeklyRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -121,7 +124,7 @@ mod tests {
     use date_range_rs::daterange::weekly_date_range::WeeklyDateRange;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 27;
+    const JOB: JobId = JobId::from_u128(27);
     const NOTE: &str = "Rule: ruleSet - ruleItem";
 
     fn week() -> DateRange {
@@ -130,22 +133,22 @@ mod tests {
 
     fn params() -> RuleParams {
         rule_params! {
-            EARNING => "22", DOLLARS_PROP => "10.0", MIN_HRS_PROP => "6.0",
+            EARNING => "00000000-0000-0000-0000-000000000016", DOLLARS_PROP => "10.0", MIN_HRS_PROP => "6.0",
             ACTUAL_PUNCH_PROP => "false", MAX_OCCURRENCES => "5"
         }
     }
 
     fn item() -> RuleItem {
-        RuleItem::new(15, 1, NOTE, RuleClass::HrsThreshFixedWdf, params())
+        RuleItem::new(RuleItemId::from_u128(15), RuleSetId::from_u128(1), NOTE, RuleClass::HrsThreshFixedWdf, params())
     }
 
-    fn shift(id: i32, date: LocalDate, hours: f64) -> EmployeeShift {
-        EmployeeShift::new(id, 1, JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
+    fn shift(id: EmployeeShiftId, date: LocalDate, hours: f64) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_net_hours(hours)
     }
 
     fn card(shifts: Vec<EmployeeShift>) -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(1, 1, "Pat", Vec::new()))
+            .with_employee(Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "Pat", Vec::new()))
             .with_shifts(shifts)
             .with_calculation_start_date(week().start_date())
     }
@@ -161,8 +164,8 @@ mod tests {
         e.earning_date() == shift.shift_date()
             && e.pay_date() == Some(shift.shift_date())
             && e.source() == EarningSource::Rule
-            && e.earning_type_id() == 22
-            && e.rule_item_id() == Some(15)
+            && e.earning_type_id() == EarningTypeId::from_u128(22)
+            && e.rule_item_id() == Some(RuleItemId::from_u128(15))
             && e.note() == NOTE
             && e.employee_id() == shift.employee_id()
             && e.job_id() == shift.job_id()
@@ -187,7 +190,7 @@ mod tests {
 
     #[test]
     fn should_ignore_shifts_with_errors() {
-        let bad = shift(1, day(0), 6.0).with_errors(vec![ShiftErrorType::MissingOut]);
+        let bad = shift(EmployeeShiftId::from_u128(1), day(0), 6.0).with_errors(vec![ShiftErrorType::MissingOut]);
         let mut c = card(vec![bad]);
         run(&mut c);
         assert!(c.earnings().is_empty());
@@ -195,7 +198,7 @@ mod tests {
 
     #[test]
     fn shifts_on_or_over_minimum_hours_should_get_earning() {
-        let s = shift(1, day(0), 6.0);
+        let s = shift(EmployeeShiftId::from_u128(1), day(0), 6.0);
         let mut c = card(vec![s.clone()]);
         let saved = run(&mut c);
         assert_eq!(c.earnings().len(), 1);
@@ -206,14 +209,14 @@ mod tests {
 
     #[test]
     fn shifts_under_minimum_hours_should_not_get_an_earning() {
-        let mut c = card(vec![shift(1, day(0), 5.0)]);
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(1), day(0), 5.0)]);
         run(&mut c);
         assert!(c.earnings().is_empty());
     }
 
     #[test]
     fn shifts_in_closed_pay_period_in_week_should_not_get_an_earning() {
-        let mut c = card(vec![shift(1, day(0), 6.0)]).with_calculation_start_date(day(3));
+        let mut c = card(vec![shift(EmployeeShiftId::from_u128(1), day(0), 6.0)]).with_calculation_start_date(day(3));
         run(&mut c);
         assert!(c.earnings().is_empty());
     }
@@ -221,8 +224,8 @@ mod tests {
     #[test]
     fn shifts_outside_the_work_week_in_open_pay_period_should_not_get_an_earning() {
         let mut c = card(vec![
-            shift(1, day(0).minus_days(1), 6.0),
-            shift(2, day(9), 6.0),
+            shift(EmployeeShiftId::from_u128(1), day(0).minus_days(1), 6.0),
+            shift(EmployeeShiftId::from_u128(2), day(9), 6.0),
         ])
         .with_calculation_start_date(day(3));
         run(&mut c);
@@ -231,7 +234,7 @@ mod tests {
 
     #[test]
     fn should_only_create_up_to_the_max_occurrence_earnings() {
-        let shifts: Vec<_> = (0..6).map(|n| shift(n as i32 + 1, day(n), 6.0)).collect();
+        let shifts: Vec<_> = (0..6).map(|n| shift(EmployeeShiftId::from_u128((n as i32 + 1) as u128), day(n), 6.0)).collect();
         let mut c = card(shifts.clone());
         let saved = run(&mut c);
         assert_eq!(c.earnings().len(), 5);
@@ -244,15 +247,15 @@ mod tests {
 
     #[test]
     fn earnings_in_the_week_in_a_closed_period_for_this_rule_count_toward_the_occurrences() {
-        let shifts: Vec<_> = (0..6).map(|n| shift(n as i32 + 1, day(n), 6.0)).collect();
-        let old = |date, rule_item: i32, shift_id: Option<i32>| {
-            EmployeeEarning::new(0, 1, JOB, 22, date, 0.0, 0.0, EarningSource::Rule)
-                .from_rule(rule_item, shift_id)
+        let shifts: Vec<_> = (0..6).map(|n| shift(EmployeeShiftId::from_u128((n as i32 + 1) as u128), day(n), 6.0)).collect();
+        let old = |date, rule_item: i32, shift_id: Option<EmployeeShiftId>| {
+            EmployeeEarning::new(EmployeeEarningId::from_u128(0), EmployeeId::from_u128(1), JOB, EarningTypeId::from_u128(22), date, 0.0, 0.0, EarningSource::Rule)
+                .from_rule(RuleItemId::from_u128((rule_item) as u128), shift_id)
         };
         let earnings = vec![
             old(day(0).minus_days(1), 15, None),
-            old(day(0), 15, Some(1)),
-            old(day(1), 15, Some(2)),
+            old(day(0), 15, Some(EmployeeShiftId::from_u128(1))),
+            old(day(1), 15, Some(EmployeeShiftId::from_u128(2))),
             old(day(1), 0, None),
         ];
         let mut c = card(shifts.clone())
@@ -272,7 +275,7 @@ mod tests {
     #[test]
     fn exactly_the_minimum_hours_qualifies_and_just_under_does_not() {
         for (hours, expected) in [(6.0, 1), (5.99, 0)] {
-            let mut c = card(vec![shift(1, day(0), hours)]);
+            let mut c = card(vec![shift(EmployeeShiftId::from_u128(1), day(0), hours)]);
             run(&mut c);
             assert_eq!(c.earnings().len(), expected, "{hours}");
         }

@@ -30,6 +30,7 @@
 //! Needs both times, no persisted errors and an open period. No Groovy spec;
 //! behaviour tests are written from the Java.
 
+use ids::EarningTypeId;
 use crate::common::dates::duration_in_fractional_hours;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::enums::punch_type::PunchType;
@@ -72,7 +73,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> BreakPeriodPena
         time_card: &mut dyn TimeCard,
         shift: &EmployeeShift,
         rule_item: &RuleItem,
-        earning_type_id: i32,
+        earning_type_id: EarningTypeId,
         hours: f64,
         suffix: &str,
     ) -> bool {
@@ -123,7 +124,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
         let params = rule_item
             .params()
             .fixed(&BreakPeriodPenaltyRuleConfig.default_values());
-        let earning_type_id = params.int_at(EARNING);
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let max_daily = params.int_at(MAX_DAILY_PENALTY);
         let hours_penalty = params.double_at(HOURS_PER_PENALTY);
         let min_break = params.double_at(MIN_BREAK_LENGTH);
@@ -192,6 +195,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::punch_source::PunchSource;
@@ -208,30 +212,30 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDate;
 
-    const JOB: i32 = 9;
+    const JOB: JobId = JobId::from_u128(9);
     const NOTE: &str = "Rule: set - Break Penalty";
 
     fn at(h: i32, m: i32) -> LocalDateTime {
         LocalDateTime::of(2014, 5, 6, h, m, 0)
     }
-    fn p(id: i32, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
+    fn p(id: EmployeeShiftPunchId, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, t, PunchSource::Clock, when)
     }
     /// IN 06:00, OUT at `out_hour`; breaks given as `(hours after the IN, minutes long)`.
     fn shift(out_hour: i32, breaks: &[(i64, i64)], net: f64) -> EmployeeShift {
         let start = at(6, 0);
-        let mut punches = vec![p(1, PunchType::In, start)];
+        let mut punches = vec![p(EmployeeShiftPunchId::from_u128(1), PunchType::In, start)];
         let mut id = 2;
         for (after_in, len) in breaks {
             let b = start.plus_hours(*after_in);
-            punches.push(p(id, PunchType::Break, b));
-            punches.push(p(id + 1, PunchType::Back, b.plus_minutes(*len)));
+            punches.push(p(EmployeeShiftPunchId::from_u128(id), PunchType::Break, b));
+            punches.push(p(EmployeeShiftPunchId::from_u128(id + 1), PunchType::Back, b.plus_minutes(*len)));
             id += 2;
         }
-        punches.push(p(id, PunchType::Out, at(out_hour, 0)));
+        punches.push(p(EmployeeShiftPunchId::from_u128(id), PunchType::Out, at(out_hour, 0)));
         EmployeeShift::new(
-            7,
-            1,
+            EmployeeShiftId::from_u128(7),
+            EmployeeId::from_u128(1),
             JOB,
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
@@ -242,23 +246,23 @@ mod tests {
     }
     fn item(extra: &[(&str, &str)]) -> RuleItem {
         let mut p = rule_params! {
-            EARNING => "3", FIRST_BREAK_LIMIT => "5", FIRST_MIN_SHIFT_LENGTH => "5", MIN_BREAK_LENGTH => "0.5",
+            EARNING => "00000000-0000-0000-0000-000000000003", FIRST_BREAK_LIMIT => "5", FIRST_MIN_SHIFT_LENGTH => "5", MIN_BREAK_LENGTH => "0.5",
             SEC_BREAK_LIMIT => "10", SEC_MIN_SHIFT_LENGTH => "10", MAX_DAILY_PENALTY => "1",
             HOURS_PER_PENALTY => "1", ACTUAL_PUNCH_PROP => "false"
         };
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(2, 1, NOTE, RuleClass::BreakPeriodPenaltyDif, p)
+        RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), NOTE, RuleClass::BreakPeriodPenaltyDif, p)
     }
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2014, 1, 1),
                 LocalDate::of(2015, 1, 1),
@@ -288,7 +292,7 @@ mod tests {
         let e = &c.earnings()[0];
         assert_eq!((e.hours(), e.rate(), e.total_dollars()), (1.0, 10.0, 10.0));
         assert_eq!(e.note(), NOTE);
-        assert_eq!(e.shift_id(), Some(7));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(7)));
     }
 
     #[test]
@@ -369,16 +373,16 @@ mod tests {
     #[test]
     fn penalties_already_given_that_day_by_this_rule_item_count_against_the_cap() {
         let earlier = EmployeeEarning::new(
-            0,
-            1,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
             JOB,
-            3,
+            EarningTypeId::from_u128(3),
             LocalDate::of(2014, 5, 6),
             1.0,
             10.0,
             crate::common::enums::earning_source::EarningSource::Rule,
         )
-        .from_rule_item(&item(&[]), Some(99));
+        .from_rule_item(&item(&[]), Some(EmployeeShiftId::from_u128(99)));
         let c = run(&shift(13, &[], 7.0), &[], vec![earlier]);
         assert_eq!(
             c.earnings().len(),
@@ -390,17 +394,17 @@ mod tests {
     #[test]
     fn another_rule_items_or_another_days_penalty_does_not_count() {
         let other_item = RuleItem::new(
-            8,
-            1,
+            RuleItemId::from_u128(8),
+            RuleSetId::from_u128(1),
             "other",
             RuleClass::BreakPeriodPenaltyDif,
             RuleParams::new(),
         );
         let a = EmployeeEarning::new(
-            0,
-            1,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
             JOB,
-            3,
+            EarningTypeId::from_u128(3),
             LocalDate::of(2014, 5, 6),
             1.0,
             10.0,
@@ -408,10 +412,10 @@ mod tests {
         )
         .from_rule_item(&other_item, None);
         let b = EmployeeEarning::new(
-            0,
-            1,
+            EmployeeEarningId::from_u128(0),
+            EmployeeId::from_u128(1),
             JOB,
-            3,
+            EarningTypeId::from_u128(3),
             LocalDate::of(2014, 5, 5),
             1.0,
             10.0,

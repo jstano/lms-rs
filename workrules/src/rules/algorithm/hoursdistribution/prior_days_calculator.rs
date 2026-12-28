@@ -40,6 +40,7 @@
 //! about to seed, so the two always agree — but the signature does not enforce
 //! that.
 
+use ids::EarningTypeId;
 use crate::entity::hours_distribution::HoursDistribution;
 use crate::entity::time_card::TimeCard;
 use crate::rules::ports::EmployeeShiftConsecutiveDaysPort;
@@ -53,7 +54,7 @@ pub fn calculate_prior_consecutive_days(
     time_card: &dyn TimeCard,
     consecutive_days: &dyn EmployeeShiftConsecutiveDaysPort,
     work_week: &DateRange,
-    configured_earning_type_ids: &[i32],
+    configured_earning_type_ids: &[EarningTypeId],
     consec_days_modifier: i32,
     include_configured_earning_types: bool,
 ) -> f64 {
@@ -125,7 +126,7 @@ fn extract_distribution_days(time_card: &dyn TimeCard, period: &DateRange) -> Ha
 /// calling `getEarningsForPeriod`; same answer.
 fn extract_earning_dates(
     time_card: &dyn TimeCard,
-    configured_earning_type_ids: &[i32],
+    configured_earning_type_ids: &[EarningTypeId],
     period: &DateRange,
 ) -> HashSet<LocalDate> {
     time_card
@@ -139,6 +140,8 @@ fn extract_earning_dates(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeShiftId, HoursDistributionTypeId, JobId, PropertyId};
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -148,9 +151,9 @@ mod tests {
     use crate::entity::time_card::TimeCardData;
     use std::cell::Cell;
 
-    const JOB: i32 = 200;
-    const REGULAR: i32 = 1;
-    const HOLIDAY_TYPE: i32 = 7;
+    const JOB: JobId = JobId::from_u128(200);
+    const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    const HOLIDAY_TYPE: EarningTypeId = EarningTypeId::from_u128(7);
     /// California's limit of 7 and max of 7.
     const MODIFIER: i32 = 13;
 
@@ -179,7 +182,7 @@ mod tests {
         fn prior_consecutive_days_worked_including_earnings(
             &self,
             _time_card: &dyn TimeCard,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> i32 {
             self.asked.set("including earnings");
             self.including_earnings
@@ -188,15 +191,15 @@ mod tests {
 
     fn shift(day: u32, date_of_hours: u32) -> EmployeeShift {
         EmployeeShift::new(
-            day as i32,
-            100,
+            EmployeeShiftId::from_u128((day as i32) as u128),
+            EmployeeId::from_u128(100),
             JOB,
             LocalDate::of(2010, 1, day.try_into().unwrap()),
             ShiftType::Actual,
             Vec::new(),
         )
         .with_hours_distributions(vec![HoursDistribution::new(
-            11,
+            PropertyId::from_u128(11),
             LocalDate::of(2010, 1, date_of_hours.try_into().unwrap()),
             Some(REGULAR),
             8.0,
@@ -208,10 +211,10 @@ mod tests {
         days.iter().map(|&day| shift(day, day)).collect()
     }
 
-    fn earning(id: i32, day: u32, type_id: i32) -> EmployeeEarning {
+    fn earning(id: EmployeeEarningId, day: u32, type_id: EarningTypeId) -> EmployeeEarning {
         EmployeeEarning::new(
             id,
-            100,
+            EmployeeId::from_u128(100),
             JOB,
             type_id,
             LocalDate::of(2010, 1, day.try_into().unwrap()),
@@ -278,7 +281,7 @@ mod tests {
     #[test]
     fn an_earning_does_not_count_unless_the_caller_asks() {
         // Worked the 9th; the 10th has only a holiday earning.
-        let card = card(worked(&[9])).with_earnings(vec![earning(1, 10, HOLIDAY_TYPE)]);
+        let card = card(worked(&[9])).with_earnings(vec![earning(EmployeeEarningId::from_u128(1), 10, HOLIDAY_TYPE)]);
 
         assert_eq!(
             count(&card, &PriorDays::new(99, 99)),
@@ -294,7 +297,7 @@ mod tests {
 
     #[test]
     fn only_configured_earning_types_count() {
-        let card = card(worked(&[9])).with_earnings(vec![earning(1, 10, 999)]);
+        let card = card(worked(&[9])).with_earnings(vec![earning(EmployeeEarningId::from_u128(1), 10, EarningTypeId::from_u128(999))]);
 
         assert_eq!(count_with_earnings(&card, &PriorDays::new(99, 99)), 0.0);
     }
@@ -374,6 +377,8 @@ mod tests {
 /// what the production code reads.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeShiftId, HoursDistributionTypeId, JobId, PropertyId};
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -383,9 +388,9 @@ mod java_parity_tests {
     use crate::entity::time_card::TimeCardData;
     use rstest::rstest;
 
-    const JOB: i32 = 1;
-    const EARNING_TYPE: i32 = 1;
-    const REGULAR: i32 = 1;
+    const JOB: JobId = JobId::from_u128(1);
+    const EARNING_TYPE: EarningTypeId = EarningTypeId::from_u128(1);
+    const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
 
     /// `static def shiftDate = new LocalDate(2010, 11, 20)`.
     fn shift_date() -> LocalDate {
@@ -406,7 +411,7 @@ mod java_parity_tests {
         fn prior_consecutive_days_worked_including_earnings(
             &self,
             _time_card: &dyn TimeCard,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> i32 {
             self.0
         }
@@ -417,16 +422,16 @@ mod java_parity_tests {
     fn shift(offset_days: i64) -> EmployeeShift {
         let date = shift_date().plus_days(offset_days);
 
-        EmployeeShift::new(1, 1, JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
-            vec![HoursDistribution::new(11, date, Some(REGULAR), 8.0, 0.0)],
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
+            vec![HoursDistribution::new(PropertyId::from_u128(11), date, Some(REGULAR), 8.0, 0.0)],
         )
     }
 
     /// `static def earning = ... earningDate: new LocalDate(2010, 11, 21)`.
     fn earning() -> EmployeeEarning {
         EmployeeEarning::new(
-            1,
-            1,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(1),
             JOB,
             EARNING_TYPE,
             LocalDate::of(2010, 11, 21),

@@ -54,7 +54,7 @@
 use crate::common::dates::{duration_in_seconds, translate_dow_from_iso};
 use crate::common::enums::punch_type::PunchType;
 use crate::common::enums::uom::UOM;
-use crate::common::json_ids::ids_for_key;
+use crate::common::json_ids::ints_for_key;
 use crate::common::numbers::{round_currency, round_hours, round_percent, round_raw_hours};
 use crate::common::rounding::RoundingOption;
 use crate::entity::employee_shift::EmployeeShift;
@@ -114,7 +114,7 @@ fn premium_periods(
     end: LocalTime,
     params: &RuleParams,
 ) -> Vec<DateTimeRange> {
-    let dows = ids_for_key(DOW_PROP, params);
+    let dows = ints_for_key(DOW_PROP, params);
     time_ranges_including_overlaps(shift_date, start, end)
         .into_iter()
         .filter(|p| {
@@ -214,7 +214,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort>
         hours: f64,
         params: &RuleParams,
     ) {
-        let earning_type_id = params.int_at(EARNING);
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let Some(earning_type) = self.earning_types.find_by_id(earning_type_id) else {
             return;
         };
@@ -442,6 +444,8 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::punch_source::PunchSource;
@@ -455,7 +459,7 @@ mod tests {
     use crate::rules::algorithm::dailyearning::fixtures::*;
     use crate::rules::rule_class::RuleClass;
 
-    const JOB: i32 = 1;
+    const JOB: JobId = JobId::from_u128(1);
 
     fn today() -> LocalDate {
         LocalDate::of(2014, 5, 6)
@@ -463,11 +467,11 @@ mod tests {
     fn midnight() -> LocalDateTime {
         today().at_start_of_day()
     }
-    fn punch(id: i32, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, t, PunchSource::Clock, when)
     }
     fn dist(date: LocalDate, hours: f64) -> HoursDistribution {
-        let mut d = HoursDistribution::new(1, date, Some(1), hours, 0.0);
+        let mut d = HoursDistribution::new(PropertyId::from_u128(1), date, Some(HoursDistributionType::REGULAR_ID), hours, 0.0);
         d.set_original_hours(hours);
         d
     }
@@ -487,18 +491,18 @@ mod tests {
         let net = hours_between(start_dt, end_dt) - hours_between(break_punch, back_punch);
         let punches = if break_minutes > 0 {
             vec![
-                punch(1, PunchType::In, in_punch),
-                punch(2, PunchType::Break, break_punch),
-                punch(3, PunchType::Back, back_punch),
-                punch(4, PunchType::Out, end_dt),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, in_punch),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, break_punch),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, back_punch),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, end_dt),
             ]
         } else {
             vec![
-                punch(1, PunchType::In, in_punch),
-                punch(4, PunchType::Out, end_dt),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, in_punch),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, end_dt),
             ]
         };
-        EmployeeShift::new(9, 1, JOB, today(), ShiftType::Actual, punches)
+        EmployeeShift::new(EmployeeShiftId::from_u128(9), EmployeeId::from_u128(1), JOB, today(), ShiftType::Actual, punches)
             .with_times(Some(start_dt), Some(end_dt))
             .with_net_hours(net)
             .with_hours_distributions(vec![dist(today(), net)])
@@ -509,14 +513,14 @@ mod tests {
         let end_dt = midnight().plus_hours(eh).plus_minutes(em);
         let net = hours_between(start_dt, end_dt);
         EmployeeShift::new(
-            9,
-            1,
+            EmployeeShiftId::from_u128(9),
+            EmployeeId::from_u128(1),
             JOB,
             today(),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, start_dt),
-                punch(2, PunchType::Out, end_dt),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, start_dt),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, end_dt),
             ],
         )
         .with_times(Some(start_dt), Some(end_dt))
@@ -531,16 +535,16 @@ mod tests {
         let back_punch = break_punch.plus_minutes(60);
         let net = hours_between(start_dt, end_dt) - hours_between(break_punch, back_punch);
         EmployeeShift::new(
-            9,
-            1,
+            EmployeeShiftId::from_u128(9),
+            EmployeeId::from_u128(1),
             JOB,
             today(),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, start_dt),
-                punch(2, PunchType::Break, break_punch),
-                punch(3, PunchType::Back, back_punch),
-                punch(4, PunchType::Out, end_dt),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, start_dt),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, break_punch),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, back_punch),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, end_dt),
             ],
         )
         .with_times(Some(start_dt), Some(end_dt))
@@ -564,7 +568,7 @@ mod tests {
         p.set(MIN_PCT_HRS_BETWEEN, min_pct);
         p.set(MAX_PCT_HRS_BETWEEN, max_pct);
         p.set(MAX_HRS_PAID, max_hrs);
-        RuleItem::new(1, 1, "Rule Name", RuleClass::TodPctDifRateDif, p)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "Rule Name", RuleClass::TodPctDifRateDif, p.or_nil_id("earning"))
     }
     fn default_item(option: RoundingOption) -> RuleItem {
         make_rule_item(option, "false", "0", "0", "1", "99")
@@ -574,22 +578,22 @@ mod tests {
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(item.id(), 1, item.name(), item.rule_class(), p)
+        RuleItem::new(item.id(), RuleSetId::from_u128(1), item.name(), item.rule_class(), p)
     }
 
     /// `makeDataSet`: rate 1 up to and including today, rate 2 from tomorrow;
     /// the pay period (and so the calculation start) four days back.
     fn data_set() -> TimeCardData {
         let status = |id, rate, from: LocalDate, to: LocalDate| {
-            EmployeeJobStatus::new(id, 1, JOB, from, to, EmployeePayType::Hourly, rate, true)
+            EmployeeJobStatus::new(id, EmployeeId::from_u128(1), JOB, from, to, EmployeePayType::Hourly, rate, true)
         };
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![
-                status(1, 1.0, today().minus_years(1), today()),
-                status(2, 2.0, today().plus_days(1), LocalDate::of(9999, 12, 31)),
+                status(EmployeeJobStatusId::from_u128(1), 1.0, today().minus_years(1), today()),
+                status(EmployeeJobStatusId::from_u128(2), 2.0, today().plus_days(1), LocalDate::of(9999, 12, 31)),
             ],
         );
         TimeCardData::new()

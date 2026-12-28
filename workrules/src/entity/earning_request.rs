@@ -4,20 +4,21 @@
 //! saved: the `schedulechangevalidation` rules return these so the scheduling UI
 //! can show the penalty and let a manager confirm or overwrite it.
 
+use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId};
 use crate::common::enums::earning_source::EarningSource;
 use joda_rs::LocalDate;
 
 /// An earning that has been asked for but not made. `EarningRequestDto`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EarningRequest {
-    /// `getId()`; 0 for a new request.
-    pub id: i32,
+    /// `getId()`; `None` for a new request.
+    pub id: Option<EmployeeEarningId>,
     /// `getEmployeeId()`.
-    pub employee_id: i32,
+    pub employee_id: EmployeeId,
     /// `getEarningTypeId()`.
-    pub earning_type_id: i32,
+    pub earning_type_id: EarningTypeId,
     /// `getJobId()`.
-    pub job_id: i32,
+    pub job_id: JobId,
     /// `getEarningDate()`.
     pub earning_date: LocalDate,
     /// `getPayDate()`.

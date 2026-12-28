@@ -7,6 +7,7 @@
 //! are shared by every config here through [`base_defaults`] and
 //! [`base_problems`].
 
+use ids::EarningTypeId;
 use super::util::{
     AVG_DAY_CALC_PERIOD, AVG_HRS_CAP, DAYS_IN_WORKWEEK, EARNING, ELIGIBLE_NOT_WORKED,
     ELIGIBLE_WORKED, INCLUDE_OT, LAST_X_VALUE, MAX_AVG_HRS, MAX_HRS_PAID, MIN_AVG_HRS,
@@ -132,7 +133,7 @@ pub(crate) fn base_problems(name: &str, p: &RuleParams, r: &mut ValidationResult
 
 /// The checks `AvgHrs`, `HolidayFixedHours` and `HrsFactor` share beyond the base.
 fn earning_selected(name: &str, key: &str, p: &RuleParams, r: &mut ValidationResults) {
-    if p.int_at(key) <= 0 {
+    if p.try_id_at::<EarningTypeId>(key).is_none() {
         r.push(format!("{name}: Earning must be selected."));
     }
 }
@@ -155,7 +156,7 @@ fn gt_zero_int(name: &str, display: &str, value: i32, r: &mut ValidationResults)
 fn rate_and_earning_problems(name: &str, p: &RuleParams, r: &mut ValidationResults) {
     gte_zero(name, "Factor", p.double_at(RATE_FACTOR), r);
     gte_zero(name, "Minimum Rate", p.double_at(MIN_RATE), r);
-    if p.int_at(EARNING) <= 0 {
+    if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
         r.push(format!("{name}: Earning must be selected."));
     }
 }
@@ -165,7 +166,7 @@ fn eligibility_defaults(p: &mut RuleParams) {
     p.set(MAX_AVG_HRS, "12");
     p.set(RATE_FACTOR, "0.5");
     p.set(MIN_RATE, "0");
-    p.set(EARNING, "0");
+    p.set(EARNING, "");
     p.set(ELIGIBLE_WORKED, "false");
     p.set(ELIGIBLE_NOT_WORKED, "false");
 }
@@ -347,7 +348,7 @@ impl RuleConfig for AvgWeeklyHoursRuleConfig {
     fn default_values(&self) -> RuleParams {
         let mut p = base_defaults();
         p.set(WEEKS_BACK, "13");
-        p.set(HOLIDAY_EARNING_PROP, "0");
+        p.set(HOLIDAY_EARNING_PROP, "");
         p.set(ELIGIBLE_WORKED, "true");
         p.set(ELIGIBLE_NOT_WORKED, "true");
         p.set(RATE_FACTOR, "1");
@@ -364,7 +365,7 @@ impl RuleConfig for AvgWeeklyHoursRuleConfig {
                 "{name}: Weeks Back must be greater than or equal to 0."
             ));
         }
-        if p.int_at(HOLIDAY_EARNING_PROP) <= 0 {
+        if p.try_id_at::<EarningTypeId>(HOLIDAY_EARNING_PROP).is_none() {
             r.push(format!("{name}: Earning must be selected."));
         }
         gte_zero(name, "Factor", p.double_at(RATE_FACTOR), &mut r);
@@ -389,7 +390,7 @@ impl RuleConfig for AvgHrsWithBeforeAndAfterRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = base_defaults();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ELIGIBLE_WORKED, "true");
         p.set(ELIGIBLE_NOT_WORKED, "true");
         p.set(FACTOR, "1");
@@ -404,7 +405,7 @@ impl RuleConfig for AvgHrsWithBeforeAndAfterRuleConfig {
         let p = params.fixed(&self.default_values());
         let mut r = ValidationResults::new();
         base_problems(AVG_HRS_BEFORE_AFTER_NAME, &p, &mut r);
-        if p.int_at(EARNING) <= 0 {
+        if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
             r.push("A valid earning type must be selected".to_string());
         }
         if p.double_at(FACTOR) <= 0.0 {
@@ -436,7 +437,7 @@ fn holiday_types_problem(name: &str, p: &RuleParams, r: &mut ValidationResults) 
 
 /// The checks the two min/max-hours-worked configs share after the base ones.
 fn min_max_problems(name: &str, p: &RuleParams, r: &mut ValidationResults) {
-    if p.int_at(EARNING) <= 0 {
+    if p.try_id_at::<EarningTypeId>(EARNING).is_none() {
         r.push(format!("{name}: Earning must be selected."));
     }
     gte_zero(name, "Primary Factor", p.double_at(PRIMARY_FACTOR), r);
@@ -459,7 +460,7 @@ fn min_max_problems(name: &str, p: &RuleParams, r: &mut ValidationResults) {
 }
 
 fn min_max_defaults(p: &mut RuleParams) {
-    p.set(EARNING, "0");
+    p.set(EARNING, "");
     p.set(PRIMARY_FACTOR, "0.5");
     p.set(MIN_HRS_PAID, "0.0");
     p.set(MAX_HRS_PAID, "8.0");
@@ -535,7 +536,7 @@ impl RuleConfig for MinDaysRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = base_defaults();
-        p.set(HOLIDAY_EARNING_PROP, "0");
+        p.set(HOLIDAY_EARNING_PROP, "");
         p.set(ELIGIBLE_WORKED, "true");
         p.set(ELIGIBLE_NOT_WORKED, "true");
         p.set(RATE_FACTOR, "1");
@@ -586,7 +587,7 @@ impl RuleConfig for MinDaysPaidRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = base_defaults();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ELIGIBLE_WORKED, "true");
         p.set(ELIGIBLE_NOT_WORKED, "true");
         p.set(OTHER_PAY, "[]");
@@ -649,7 +650,7 @@ impl RuleConfig for MinMonthlyHrsRuleConfig {
         p.set(MAX_HRS_PAID, "8");
         p.set(RATE_FACTOR, "0.5");
         p.set(MIN_RATE, "0");
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ELIGIBLE_WORKED, "false");
         p.set(ELIGIBLE_NOT_WORKED, "false");
         p.set(HOLIDAY_TYPES_PROP, "[]");
@@ -709,7 +710,7 @@ impl RuleConfig for PercentOfPayRuleConfig {
     }
     fn default_values(&self) -> RuleParams {
         let mut p = base_defaults();
-        p.set(EARNING, "0");
+        p.set(EARNING, "");
         p.set(ELIGIBLE_WORKED, "true");
         p.set(ELIGIBLE_NOT_WORKED, "true");
         p.set(RATE_FACTOR, ".05");
@@ -738,8 +739,8 @@ mod tests {
 
     fn valid(config: &dyn RuleConfig) -> RuleParams {
         let mut p = config.default_values();
-        p.set(EARNING, "3");
-        p.set(HOLIDAY_TYPES_PROP, "[1]");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000003");
+        p.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000001\"]");
         p
     }
 
@@ -765,7 +766,7 @@ mod tests {
             assert!(c.validate(&valid(c)).is_empty());
         }
         let mut no = NoHolidayRuleConfig.default_values();
-        no.set(HOLIDAY_TYPES_PROP, "[2]");
+        no.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000002\"]");
         assert!(NoHolidayRuleConfig.validate(&no).is_empty());
     }
 
@@ -820,8 +821,8 @@ mod tests {
     #[test]
     fn weekly_hours_skips_the_base_checks_and_reports_its_own() {
         let mut p = AvgWeeklyHoursRuleConfig.default_values();
-        p.set(HOLIDAY_EARNING_PROP, "4");
-        p.set(HOLIDAY_TYPES_PROP, "[1]");
+        p.set(HOLIDAY_EARNING_PROP, "00000000-0000-0000-0000-000000000004");
+        p.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000001\"]");
 
         assert!(
             AvgWeeklyHoursRuleConfig.validate(&p).is_empty(),
@@ -842,7 +843,7 @@ mod tests {
     #[test]
     fn before_and_after_messages_have_no_name_prefix() {
         let mut p = AvgHrsWithBeforeAndAfterRuleConfig.default_values();
-        p.set(HOLIDAY_TYPES_PROP, "[1]");
+        p.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000001\"]");
         p.set(MAX_HRS_PAID, "0");
         let r = AvgHrsWithBeforeAndAfterRuleConfig.validate(&p);
         assert_eq!(
@@ -864,8 +865,8 @@ mod tests {
             (&HolidayAvgHrsMinMaxHrsWorkedRuleConfig, AVG_MIN_MAX_NAME),
         ] {
             let mut p = config.default_values();
-            p.set(HOLIDAY_TYPES_PROP, "[1]");
-            p.set(EARNING, "2");
+            p.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000001\"]");
+            p.set(EARNING, "00000000-0000-0000-0000-000000000002");
             assert!(config.validate(&p).is_empty());
             p.set(MIN_HRS_PAID, "9");
             p.set(MIN_HRS_WORKED, "5");
@@ -899,8 +900,8 @@ mod tests {
     #[test]
     fn min_days_checks_the_range_against_the_days_and_the_max_paid() {
         let mut p = MinDaysRuleConfig.default_values();
-        p.set(HOLIDAY_TYPES_PROP, "[1]");
-        p.set(HOLIDAY_EARNING_PROP, "3");
+        p.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000001\"]");
+        p.set(HOLIDAY_EARNING_PROP, "00000000-0000-0000-0000-000000000003");
         assert!(MinDaysRuleConfig.validate(&p).is_empty());
         p.set(MIN_DAYS_PAID_DAY_RANGE, "10");
         p.set(MAX_HRS_PAID, "0");
@@ -916,8 +917,8 @@ mod tests {
     #[test]
     fn min_days_paid_and_percent_of_pay_validate() {
         let mut p = MinDaysPaidRuleConfig.default_values();
-        p.set(HOLIDAY_TYPES_PROP, "[1]");
-        p.set(EARNING, "3");
+        p.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000001\"]");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000003");
         assert!(MinDaysPaidRuleConfig.validate(&p).is_empty());
         p.set(SECONDARY_FACTOR_THRESHOLD, "-1");
         p.set(MIN_DAYS_PAID, "0");
@@ -930,8 +931,8 @@ mod tests {
             ]
         );
         let mut q = PercentOfPayRuleConfig.default_values();
-        q.set(HOLIDAY_TYPES_PROP, "[1]");
-        q.set(EARNING, "3");
+        q.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000001\"]");
+        q.set(EARNING, "00000000-0000-0000-0000-000000000003");
         assert!(PercentOfPayRuleConfig.validate(&q).is_empty());
         q.set(RATE_FACTOR, "0");
         assert_eq!(
@@ -946,8 +947,8 @@ mod tests {
         assert!(!d.contains(START_CALCULATION_FROM) && !d.contains(DAYS_IN_WORKWEEK));
         assert_eq!(d.get(MIN_MONTHLY_HRS), Some("90"));
         let mut p = d;
-        p.set(HOLIDAY_TYPES_PROP, "[1]");
-        p.set(EARNING, "3");
+        p.set(HOLIDAY_TYPES_PROP, "[\"00000000-0000-0000-0000-000000000001\"]");
+        p.set(EARNING, "00000000-0000-0000-0000-000000000003");
         assert!(MinMonthlyHrsRuleConfig.validate(&p).is_empty());
         p.set(LAST_X_MONTHS, "0");
         assert_eq!(

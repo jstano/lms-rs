@@ -44,6 +44,7 @@
 //! `CombinationJobsRegRateRuleImplSeparateJobTest.groovy` (11 cases),
 //! `CombinationJobsRegRateRuleImplSplitRateTest.groovy` (4 cases).
 
+use ids::{JobId, PropertyId};
 use crate::common::enums::shift_type::ShiftType;
 use crate::entity::employee::Employee;
 use crate::entity::employee_earning::EmployeeEarning;
@@ -81,7 +82,7 @@ impl<P: PropertyPort, E: EarningTypePort> CombinationJobsRegRateRule<P, E> {
     }
 
     /// `getTargetWeek(TimeCard, LocalDate)`.
-    fn target_week(&self, property_id: i32, target_date: LocalDate) -> DateRange {
+    fn target_week(&self, property_id: PropertyId, target_date: LocalDate) -> DateRange {
         let period_end_date = self.property.period_end_date(property_id);
         WeeklyDateRange::with_end_date(period_end_date).range_containing_date(target_date)
     }
@@ -139,7 +140,7 @@ impl<P: PropertyPort, E: EarningTypePort> CombinationJobsRegRateRule<P, E> {
                 && dataset.is_open_for_editing_on(date)
         };
         let resolve_status =
-            |job_id: i32| employee.effective_job_status(target_date, job_id).cloned();
+            |job_id: JobId| employee.effective_job_status(target_date, job_id).cloned();
 
         let groups = hours_by_job(dataset, &self.earning_types, valid_date, resolve_status);
 
@@ -163,7 +164,7 @@ impl<P: PropertyPort, E: EarningTypePort> CombinationJobsRegRateRule<P, E> {
         let valid_date = |date: LocalDate| {
             target_week.contains_date(date) && dataset.is_open_for_editing_on(date)
         };
-        let resolve_status = |job_id: i32| {
+        let resolve_status = |job_id: JobId| {
             employee
                 .last_effective_job_status_for_period(target_week, job_id)
                 .cloned()
@@ -276,7 +277,7 @@ fn hours_by_job(
     dataset: &dyn TimeCard,
     earning_types: &dyn EarningTypePort,
     valid_date: impl Fn(LocalDate) -> bool,
-    resolve_status: impl Fn(i32) -> Option<EmployeeJobStatus>,
+    resolve_status: impl Fn(JobId) -> Option<EmployeeJobStatus>,
 ) -> Vec<(EmployeeJobStatus, Vec<f64>)> {
     let mut groups: Vec<(EmployeeJobStatus, Vec<f64>)> = Vec::new();
 
@@ -335,6 +336,7 @@ fn rate_for_highest_paid(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::earning_source::EarningSource;
@@ -348,39 +350,39 @@ mod tests {
 
     struct FixedPeriodEnd(LocalDate);
     impl PropertyPort for FixedPeriodEnd {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             self.0
         }
     }
 
-    struct EarningTypes(HashMap<i32, EarningType>);
+    struct EarningTypes(HashMap<EarningTypeId, EarningType>);
     impl EarningTypePort for EarningTypes {
-        fn find_by_id(&self, id: i32) -> Option<EarningType> {
+        fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType> {
             self.0.get(&id).cloned()
         }
     }
 
     fn regular_earning_types() -> EarningTypes {
         EarningTypes(HashMap::from([(
-            5,
-            EarningType::new(5, 1, "Regular", EarnType::Regular, UOM::Hours),
+            EarningTypeId::from_u128(5),
+            EarningType::new(EarningTypeId::from_u128(5), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
         )]))
     }
 
-    fn rule_item(id: i32, params: RuleParams) -> RuleItem {
+    fn rule_item(id: RuleItemId, params: RuleParams) -> RuleItem {
         RuleItem::new(
             id,
-            1,
+            RuleSetId::from_u128(1),
             "Combination jobs rate",
             RuleClass::CombinationJobRrr,
             params,
         )
     }
 
-    fn job_status(job_id: i32, rate: f64, start: LocalDate, end: LocalDate) -> EmployeeJobStatus {
+    fn job_status(job_id: JobId, rate: f64, start: LocalDate, end: LocalDate) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
-            1,
-            100,
+            EmployeeJobStatusId::from_u128(1),
+            EmployeeId::from_u128(100),
             job_id,
             start,
             end,
@@ -390,8 +392,8 @@ mod tests {
         )
     }
 
-    fn shift(date: LocalDate, job_id: i32, worked_hours: f64) -> EmployeeShift {
-        EmployeeShift::new(1, 100, job_id, date, ShiftType::Actual, Vec::new())
+    fn shift(date: LocalDate, job_id: JobId, worked_hours: f64) -> EmployeeShift {
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), job_id, date, ShiftType::Actual, Vec::new())
             .with_worked_hours(worked_hours)
     }
 
@@ -401,20 +403,20 @@ mod tests {
     #[test]
     fn one_job_worked_all_week_pays_that_jobs_rate() {
         let employee = Employee::new(
-            100,
-            1,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(1),
             "Test Employee",
             vec![
-                job_status(1, 5.0, PERIOD_START(), LocalDate::of(2100, 12, 31)),
-                job_status(2, 10.0, PERIOD_START(), LocalDate::of(2100, 12, 31)),
+                job_status(JobId::from_u128(1), 5.0, PERIOD_START(), LocalDate::of(2100, 12, 31)),
+                job_status(JobId::from_u128(2), 10.0, PERIOD_START(), LocalDate::of(2100, 12, 31)),
             ],
         );
         let dataset = TimeCardData::new()
             .with_employee(employee)
-            .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), 2, 5.0)]);
-        let checked_shift = shift(LocalDate::of(2015, 10, 21), 2, 5.0);
+            .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0)]);
+        let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0);
         let mut distribution =
-            HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+            HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
         let rule =
             CombinationJobsRegRateRule::new(FixedPeriodEnd(PERIOD_END()), regular_earning_types());
 
@@ -422,7 +424,7 @@ mod tests {
             &checked_shift,
             &mut distribution,
             &dataset,
-            &rule_item(1, CombinationJobsRegRateRuleConfig.default_values()),
+            &rule_item(RuleItemId::from_u128(1), CombinationJobsRegRateRuleConfig.default_values()),
         );
 
         assert_eq!(distribution.base_rate(), 10.0);
@@ -434,19 +436,19 @@ mod tests {
         fn statuses() -> Vec<EmployeeJobStatus> {
             vec![
                 job_status(
-                    1,
+                    JobId::from_u128(1),
                     5.0,
                     PERIOD_END().minus_months(12),
                     LocalDate::of(2100, 12, 31),
                 ),
                 job_status(
-                    2,
+                    JobId::from_u128(2),
                     10.0,
                     PERIOD_END().minus_months(12),
                     LocalDate::of(2100, 12, 31),
                 ),
                 job_status(
-                    3,
+                    JobId::from_u128(3),
                     12.0,
                     PERIOD_END().minus_months(12),
                     LocalDate::of(2100, 12, 31),
@@ -455,12 +457,12 @@ mod tests {
         }
 
         fn employee() -> Employee {
-            Employee::new(100, 1, "Test Employee", statuses())
+            Employee::new(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Test Employee", statuses())
         }
 
         fn shift_with_errors(
             date: LocalDate,
-            job_id: i32,
+            job_id: JobId,
             worked_hours: f64,
             has_error: bool,
             shift_type: ShiftType,
@@ -470,7 +472,7 @@ mod tests {
             } else {
                 Vec::new()
             };
-            EmployeeShift::new(1, 100, job_id, date, shift_type, Vec::new())
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), job_id, date, shift_type, Vec::new())
                 .with_worked_hours(worked_hours)
                 .with_errors(errors)
         }
@@ -487,18 +489,18 @@ mod tests {
         /// that job's rate".
         #[test]
         fn when_employee_works_only_one_job_for_a_week_they_are_payed_at_that_jobs_rate() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 21), 2, 5.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
-                .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), 2, 5.0)]);
+                .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0)]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, default_params()),
+                &rule_item(RuleItemId::from_u128(1), default_params()),
             );
 
             assert_eq!(distribution.base_rate(), 10.0);
@@ -510,10 +512,10 @@ mod tests {
         fn when_employee_has_earnings_for_only_one_job_for_a_week_they_are_payed_at_that_jobs_rate()
         {
             let mut earning = EmployeeEarning::new(
-                1,
-                100,
-                2,
-                5,
+                EmployeeEarningId::from_u128(1),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(2),
+                EarningTypeId::from_u128(5),
                 LocalDate::of(2015, 10, 21),
                 5.0,
                 0.0,
@@ -522,17 +524,17 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_earnings(vec![EmployeeEarning::new(
-                    2,
-                    100,
-                    2,
-                    5,
+                    EmployeeEarningId::from_u128(2),
+                    EmployeeId::from_u128(100),
+                    JobId::from_u128(2),
+                    EarningTypeId::from_u128(5),
                     LocalDate::of(2015, 10, 21),
                     5.0,
                     0.0,
                     EarningSource::Rule,
                 )]);
 
-            rule().execute_for_earning(&mut earning, &dataset, &rule_item(1, default_params()));
+            rule().execute_for_earning(&mut earning, &dataset, &rule_item(RuleItemId::from_u128(1), default_params()));
 
             assert_eq!(earning.rate(), 10.0);
         }
@@ -540,19 +542,19 @@ mod tests {
         /// "Should not modify an shift in a closed period".
         #[test]
         fn should_not_modify_a_shift_in_a_closed_period() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 18), 1, 4.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 18), JobId::from_u128(1), 4.0);
             let mut dataset = TimeCardData::new()
                 .with_employee(employee())
-                .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), 2, 5.0)]);
+                .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0)]);
             dataset = dataset.with_calculation_start_date(LocalDate::of(2015, 10, 19));
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 18), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 18), None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, default_params()),
+                &rule_item(RuleItemId::from_u128(1), default_params()),
             );
 
             assert_eq!(
@@ -566,21 +568,21 @@ mod tests {
         #[test]
         fn shifts_with_errors_are_ignored() {
             let checked_shift =
-                shift_with_errors(LocalDate::of(2015, 10, 21), 1, 5.0, true, ShiftType::Actual);
+                shift_with_errors(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0, true, ShiftType::Actual);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 21), 1, 5.0),
-                    shift(LocalDate::of(2015, 10, 21), 2, 3.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 3.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, default_params()),
+                &rule_item(RuleItemId::from_u128(1), default_params()),
             );
 
             assert_eq!(
@@ -595,7 +597,7 @@ mod tests {
         fn scheduled_shifts_with_errors_are_not_ignored() {
             let checked_shift = shift_with_errors(
                 LocalDate::of(2015, 10, 21),
-                1,
+                JobId::from_u128(1),
                 5.0,
                 true,
                 ShiftType::Schedule,
@@ -603,11 +605,11 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 21), 1, 5.0),
-                    shift(LocalDate::of(2015, 10, 21), 2, 3.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 3.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
             let params = rule_params! {
                 HOURS_THRESHOLD => "4", DAYS_THRESHOLD => "2",
                 HIGHER_CLASSIFICATION_MUST_BE_SEPARATE_JOB => "false",
@@ -617,7 +619,7 @@ mod tests {
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, params),
+                &rule_item(RuleItemId::from_u128(1), params),
             );
 
             assert_eq!(
@@ -630,21 +632,21 @@ mod tests {
         /// "shifts during the week with errors are ignored".
         #[test]
         fn shifts_during_the_week_with_errors_are_ignored() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 21), 1, 0.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 0.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 21), 1, 5.0),
-                    shift_with_errors(LocalDate::of(2015, 10, 21), 2, 4.0, true, ShiftType::Actual),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0),
+                    shift_with_errors(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 4.0, true, ShiftType::Actual),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, default_params()),
+                &rule_item(RuleItemId::from_u128(1), default_params()),
             );
 
             assert_eq!(
@@ -658,27 +660,27 @@ mod tests {
         /// scheduled".
         #[test]
         fn shifts_during_the_week_with_errors_are_not_ignored_if_they_are_scheduled() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 21), 1, 0.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 0.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 21), 1, 5.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0),
                     shift_with_errors(
                         LocalDate::of(2015, 10, 21),
-                        2,
+                        JobId::from_u128(2),
                         4.0,
                         true,
                         ShiftType::Schedule,
                     ),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, default_params()),
+                &rule_item(RuleItemId::from_u128(1), default_params()),
             );
 
             assert_eq!(
@@ -692,10 +694,10 @@ mod tests {
         #[test]
         fn should_not_modify_an_earning_in_a_closed_period() {
             let mut checked_earning = EmployeeEarning::new(
-                1,
-                100,
-                1,
-                5,
+                EmployeeEarningId::from_u128(1),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(1),
+                EarningTypeId::from_u128(5),
                 LocalDate::of(2015, 10, 18),
                 5.0,
                 0.0,
@@ -704,10 +706,10 @@ mod tests {
             let mut dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_earnings(vec![EmployeeEarning::new(
-                    2,
-                    100,
-                    2,
-                    5,
+                    EmployeeEarningId::from_u128(2),
+                    EmployeeId::from_u128(100),
+                    JobId::from_u128(2),
+                    EarningTypeId::from_u128(5),
                     LocalDate::of(2015, 10, 18),
                     5.0,
                     0.0,
@@ -718,7 +720,7 @@ mod tests {
             rule().execute_for_earning(
                 &mut checked_earning,
                 &dataset,
-                &rule_item(1, default_params()),
+                &rule_item(RuleItemId::from_u128(1), default_params()),
             );
 
             assert_eq!(checked_earning.rate(), 0.0);
@@ -729,47 +731,47 @@ mod tests {
         fn only_earnings_of_regular_and_premium_types_are_accepted() {
             let earning_types = EarningTypes(HashMap::from([
                 (
-                    1,
-                    EarningType::new(1, 1, "Accrual", EarnType::Accrual, UOM::Hours),
+                    EarningTypeId::from_u128(1),
+                    EarningType::new(EarningTypeId::from_u128(1), PropertyId::from_u128(1), "Accrual", EarnType::Accrual, UOM::Hours),
                 ),
                 (
-                    2,
-                    EarningType::new(2, 1, "Memo", EarnType::Memo, UOM::Hours),
+                    EarningTypeId::from_u128(2),
+                    EarningType::new(EarningTypeId::from_u128(2), PropertyId::from_u128(1), "Memo", EarnType::Memo, UOM::Hours),
                 ),
                 (
-                    3,
-                    EarningType::new(3, 1, "Earning", EarnType::Earning, UOM::Hours),
+                    EarningTypeId::from_u128(3),
+                    EarningType::new(EarningTypeId::from_u128(3), PropertyId::from_u128(1), "Earning", EarnType::Earning, UOM::Hours),
                 ),
             ]));
-            let checked_shift = shift(LocalDate::of(2015, 10, 21), 1, 0.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 0.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_earnings(vec![
                     EmployeeEarning::new(
-                        1,
-                        100,
-                        2,
-                        1,
+                        EmployeeEarningId::from_u128(1),
+                        EmployeeId::from_u128(100),
+                        JobId::from_u128(2),
+                        EarningTypeId::from_u128(1),
                         LocalDate::of(2015, 10, 21),
                         5.0,
                         0.0,
                         EarningSource::Rule,
                     ),
                     EmployeeEarning::new(
-                        2,
-                        100,
-                        2,
-                        2,
+                        EmployeeEarningId::from_u128(2),
+                        EmployeeId::from_u128(100),
+                        JobId::from_u128(2),
+                        EarningTypeId::from_u128(2),
                         LocalDate::of(2015, 10, 21),
                         5.0,
                         0.0,
                         EarningSource::Rule,
                     ),
                     EmployeeEarning::new(
-                        3,
-                        100,
-                        2,
-                        3,
+                        EmployeeEarningId::from_u128(3),
+                        EmployeeId::from_u128(100),
+                        JobId::from_u128(2),
+                        EarningTypeId::from_u128(3),
                         LocalDate::of(2015, 10, 21),
                         5.0,
                         0.0,
@@ -777,14 +779,14 @@ mod tests {
                     ),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
             let rule = CombinationJobsRegRateRule::new(FixedPeriodEnd(PERIOD_END()), earning_types);
 
             rule.execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, default_params()),
+                &rule_item(RuleItemId::from_u128(1), default_params()),
             );
 
             assert_eq!(
@@ -799,22 +801,22 @@ mod tests {
         /// rate".
         #[test]
         fn a_higher_paid_job_under_the_daily_threshold_does_not_win() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 21), 1, 5.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 21), 1, 5.0),
-                    shift(LocalDate::of(2015, 10, 21), 2, 3.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 3.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, params),
+                &rule_item(RuleItemId::from_u128(1), params),
             );
 
             assert_eq!(distribution.base_rate(), 5.0);
@@ -824,22 +826,22 @@ mod tests {
         /// paid one is >= threshold hours, pay the shift at the higher rate".
         #[test]
         fn a_higher_paid_job_meeting_the_daily_threshold_wins() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 21), 1, 5.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 21), 1, 5.0),
-                    shift(LocalDate::of(2015, 10, 21), 2, 4.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 4.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, params),
+                &rule_item(RuleItemId::from_u128(1), params),
             );
 
             assert_eq!(distribution.base_rate(), 10.0);
@@ -850,23 +852,23 @@ mod tests {
         /// rate.".
         #[test]
         fn the_checked_shift_only_sees_its_own_days_daily_group() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 22), 1, 4.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 22), JobId::from_u128(1), 4.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 21), 1, 5.0),
-                    shift(LocalDate::of(2015, 10, 21), 2, 4.0),
-                    shift(LocalDate::of(2015, 10, 21), 1, 4.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 4.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 4.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, params),
+                &rule_item(RuleItemId::from_u128(1), params),
             );
 
             assert_eq!(distribution.base_rate(), 5.0);
@@ -877,22 +879,22 @@ mod tests {
         /// higher rate".
         #[test]
         fn the_checked_shift_can_win_on_its_own_status_even_under_threshold() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 21), 2, 3.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 3.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 21), 1, 5.0),
-                    shift(LocalDate::of(2015, 10, 22), 1, 5.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 5.0),
+                    shift(LocalDate::of(2015, 10, 22), JobId::from_u128(1), 5.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, params),
+                &rule_item(RuleItemId::from_u128(1), params),
             );
 
             assert_eq!(
@@ -906,22 +908,22 @@ mod tests {
         /// in a week, they should be paid for all shifts at that rate".
         #[test]
         fn a_higher_paid_job_meeting_the_weekly_days_threshold_wins() {
-            let checked_shift = shift(LocalDate::of(2015, 10, 22), 1, 4.0);
+            let checked_shift = shift(LocalDate::of(2015, 10, 22), JobId::from_u128(1), 4.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(vec![
-                    shift(LocalDate::of(2015, 10, 20), 2, 5.0),
-                    shift(LocalDate::of(2015, 10, 21), 2, 4.0),
-                    shift(LocalDate::of(2015, 10, 22), 1, 4.0),
+                    shift(LocalDate::of(2015, 10, 20), JobId::from_u128(2), 5.0),
+                    shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 4.0),
+                    shift(LocalDate::of(2015, 10, 22), JobId::from_u128(1), 4.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, default_params()),
+                &rule_item(RuleItemId::from_u128(1), default_params()),
             );
 
             assert_eq!(distribution.base_rate(), 10.0);
@@ -933,43 +935,43 @@ mod tests {
         #[test]
         fn three_jobs_in_one_week_each_priced_by_their_own_days_and_daily_thresholds() {
             let shifts = vec![
-                shift(LocalDate::of(2015, 10, 20), 1, 8.0),
-                shift(LocalDate::of(2015, 10, 21), 2, 8.0),
-                shift(LocalDate::of(2015, 10, 22), 2, 8.0),
-                shift(LocalDate::of(2015, 10, 23), 2, 8.0),
-                shift(LocalDate::of(2015, 10, 24), 3, 3.0),
+                shift(LocalDate::of(2015, 10, 20), JobId::from_u128(1), 8.0),
+                shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 8.0),
+                shift(LocalDate::of(2015, 10, 22), JobId::from_u128(2), 8.0),
+                shift(LocalDate::of(2015, 10, 23), JobId::from_u128(2), 8.0),
+                shift(LocalDate::of(2015, 10, 24), JobId::from_u128(3), 3.0),
             ];
             let dataset = TimeCardData::new()
                 .with_employee(employee())
                 .with_shifts(shifts);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
-            let mut checked = shift(LocalDate::of(2015, 10, 20), 1, 8.0);
+            let mut checked = shift(LocalDate::of(2015, 10, 20), JobId::from_u128(1), 8.0);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 20), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 20), None, 0.0, 0.0);
             rule().execute_for_shift(
                 &checked,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, params.clone()),
+                &rule_item(RuleItemId::from_u128(1), params.clone()),
             );
             assert_eq!(distribution.base_rate(), 10.0);
 
-            checked = shift(LocalDate::of(2015, 10, 22), 2, 8.0);
+            checked = shift(LocalDate::of(2015, 10, 22), JobId::from_u128(2), 8.0);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
             rule().execute_for_shift(
                 &checked,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, params.clone()),
+                &rule_item(RuleItemId::from_u128(1), params.clone()),
             );
             assert_eq!(distribution.base_rate(), 10.0);
 
-            checked = shift(LocalDate::of(2015, 10, 24), 3, 3.0);
+            checked = shift(LocalDate::of(2015, 10, 24), JobId::from_u128(3), 3.0);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2015, 10, 24), None, 0.0, 0.0);
-            rule().execute_for_shift(&checked, &mut distribution, &dataset, &rule_item(1, params));
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 24), None, 0.0, 0.0);
+            rule().execute_for_shift(&checked, &mut distribution, &dataset, &rule_item(RuleItemId::from_u128(1), params));
             assert_eq!(distribution.base_rate(), 12.0);
         }
     }
@@ -998,7 +1000,7 @@ mod tests {
                     params = rule_params! { HOURS_THRESHOLD => "4", DAYS_THRESHOLD => "2" };
                 }
             }
-            rule_item(1, params)
+            rule_item(RuleItemId::from_u128(1), params)
         }
 
         /// "flag false - same job rate increase mid-period updates shift to
@@ -1006,28 +1008,28 @@ mod tests {
         #[test]
         fn flag_false_same_job_rate_increase_mid_period_updates_shift() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
                     job_status(
-                        1,
+                        JobId::from_u128(1),
                         10.0,
                         PAY_PERIOD_START(),
                         RATE_CHANGE_DATE().minus_days(1),
                     ),
-                    job_status(1, 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
                 ],
             );
             let shift_date = LocalDate::of(2025, 12, 23);
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![
-                    shift(shift_date, 1, 8.0),
-                    shift(RATE_CHANGE_DATE(), 1, 8.0),
+                    shift(shift_date, JobId::from_u128(1), 8.0),
+                    shift(RATE_CHANGE_DATE(), JobId::from_u128(1), 8.0),
                 ]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1043,20 +1045,20 @@ mod tests {
         #[test]
         fn flag_false_different_job_with_higher_rate_updates_shift() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
-                    job_status(1, 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
-                    job_status(2, 18.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(2), 18.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
                 ],
             );
             let shift_date = LocalDate::of(2025, 12, 23);
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
-                .with_shifts(vec![shift(shift_date, 1, 8.0), shift(shift_date, 2, 4.0)]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1073,28 +1075,28 @@ mod tests {
         #[test]
         fn flag_true_same_job_rate_increase_mid_period_does_not_update_shift() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
                     job_status(
-                        1,
+                        JobId::from_u128(1),
                         10.0,
                         PAY_PERIOD_START(),
                         RATE_CHANGE_DATE().minus_days(1),
                     ),
-                    job_status(1, 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
                 ],
             );
             let shift_date = LocalDate::of(2025, 12, 23);
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![
-                    shift(shift_date, 1, 8.0),
-                    shift(RATE_CHANGE_DATE(), 1, 8.0),
+                    shift(shift_date, JobId::from_u128(1), 8.0),
+                    shift(RATE_CHANGE_DATE(), JobId::from_u128(1), 8.0),
                 ]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1111,20 +1113,20 @@ mod tests {
         #[test]
         fn flag_true_different_job_with_higher_rate_updates_shift() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
-                    job_status(1, 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
-                    job_status(2, 18.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(2), 18.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
                 ],
             );
             let shift_date = LocalDate::of(2025, 12, 23);
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
-                .with_shifts(vec![shift(shift_date, 1, 8.0), shift(shift_date, 2, 4.0)]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1140,25 +1142,25 @@ mod tests {
         #[test]
         fn flag_true_single_job_only_keeps_its_own_rate() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
                     job_status(
-                        1,
+                        JobId::from_u128(1),
                         10.0,
                         PAY_PERIOD_START(),
                         RATE_CHANGE_DATE().minus_days(1),
                     ),
-                    job_status(1, 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
                 ],
             );
             let shift_date = LocalDate::of(2025, 12, 23);
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
-                .with_shifts(vec![shift(shift_date, 1, 8.0)]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0)]);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1175,20 +1177,20 @@ mod tests {
         #[test]
         fn flag_true_target_already_highest_rate() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
-                    job_status(1, 20.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
-                    job_status(2, 12.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 20.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(2), 12.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
                 ],
             );
             let shift_date = LocalDate::of(2025, 12, 23);
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
-                .with_shifts(vec![shift(shift_date, 1, 8.0), shift(shift_date, 2, 4.0)]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1205,31 +1207,31 @@ mod tests {
         #[test]
         fn flag_true_earning_does_not_update_for_same_job_increase() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
                     job_status(
-                        1,
+                        JobId::from_u128(1),
                         10.0,
                         PAY_PERIOD_START(),
                         RATE_CHANGE_DATE().minus_days(1),
                     ),
-                    job_status(1, 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
                 ],
             );
             let earning_date = LocalDate::of(2025, 12, 23);
             let mut earning =
-                EmployeeEarning::new(1, 100, 1, 5, earning_date, 8.0, 0.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(5), earning_date, 8.0, 0.0, EarningSource::Rule);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_earnings(vec![
-                    EmployeeEarning::new(1, 100, 1, 5, earning_date, 8.0, 0.0, EarningSource::Rule),
+                    EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(5), earning_date, 8.0, 0.0, EarningSource::Rule),
                     EmployeeEarning::new(
-                        2,
-                        100,
-                        1,
-                        5,
+                        EmployeeEarningId::from_u128(2),
+                        EmployeeId::from_u128(100),
+                        JobId::from_u128(1),
+                        EarningTypeId::from_u128(5),
                         RATE_CHANGE_DATE(),
                         8.0,
                         0.0,
@@ -1247,22 +1249,22 @@ mod tests {
         #[test]
         fn flag_true_earning_updates_for_different_job_with_higher_rate() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
-                    job_status(1, 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
-                    job_status(2, 18.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(2), 18.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
                 ],
             );
             let earning_date = LocalDate::of(2025, 12, 23);
             let mut earning =
-                EmployeeEarning::new(1, 100, 1, 5, earning_date, 8.0, 0.0, EarningSource::Rule);
+                EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(5), earning_date, 8.0, 0.0, EarningSource::Rule);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_earnings(vec![
-                    EmployeeEarning::new(1, 100, 1, 5, earning_date, 8.0, 0.0, EarningSource::Rule),
-                    EmployeeEarning::new(2, 100, 2, 5, earning_date, 4.0, 0.0, EarningSource::Rule),
+                    EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(5), earning_date, 8.0, 0.0, EarningSource::Rule),
+                    EmployeeEarning::new(EmployeeEarningId::from_u128(2), EmployeeId::from_u128(100), JobId::from_u128(2), EarningTypeId::from_u128(5), earning_date, 4.0, 0.0, EarningSource::Rule),
                 ]);
 
             rule().execute_for_earning(&mut earning, &dataset, &item(Some("true")));
@@ -1275,28 +1277,28 @@ mod tests {
         #[test]
         fn absent_parameter_behaves_like_flag_false() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
                     job_status(
-                        1,
+                        JobId::from_u128(1),
                         10.0,
                         PAY_PERIOD_START(),
                         RATE_CHANGE_DATE().minus_days(1),
                     ),
-                    job_status(1, 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
                 ],
             );
             let shift_date = LocalDate::of(2025, 12, 23);
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![
-                    shift(shift_date, 1, 8.0),
-                    shift(RATE_CHANGE_DATE(), 1, 8.0),
+                    shift(shift_date, JobId::from_u128(1), 8.0),
+                    shift(RATE_CHANGE_DATE(), JobId::from_u128(1), 8.0),
                 ]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(&checked_shift, &mut distribution, &dataset, &item(None));
 
@@ -1308,24 +1310,24 @@ mod tests {
         #[test]
         fn flag_true_weekly_path_with_different_job_updates_shift() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
-                    job_status(1, 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
-                    job_status(2, 18.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(2), 18.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
                 ],
             );
-            let checked_shift = shift(LocalDate::of(2025, 12, 24), 1, 8.0);
+            let checked_shift = shift(LocalDate::of(2025, 12, 24), JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![
-                    shift(LocalDate::of(2025, 12, 22), 2, 8.0),
-                    shift(LocalDate::of(2025, 12, 23), 2, 8.0),
-                    shift(LocalDate::of(2025, 12, 24), 1, 8.0),
+                    shift(LocalDate::of(2025, 12, 22), JobId::from_u128(2), 8.0),
+                    shift(LocalDate::of(2025, 12, 23), JobId::from_u128(2), 8.0),
+                    shift(LocalDate::of(2025, 12, 24), JobId::from_u128(1), 8.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2025, 12, 24), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2025, 12, 24), None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1342,30 +1344,30 @@ mod tests {
         #[test]
         fn flag_true_weekly_path_with_same_job_split_rate_does_not_update() {
             let employee = Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
                     job_status(
-                        1,
+                        JobId::from_u128(1),
                         10.0,
                         PAY_PERIOD_START(),
                         RATE_CHANGE_DATE().minus_days(1),
                     ),
-                    job_status(1, 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), 15.0, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
                 ],
             );
-            let checked_shift = shift(LocalDate::of(2025, 12, 23), 1, 8.0);
+            let checked_shift = shift(LocalDate::of(2025, 12, 23), JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![
-                    shift(LocalDate::of(2025, 12, 22), 1, 8.0),
-                    shift(LocalDate::of(2025, 12, 23), 1, 8.0),
-                    shift(LocalDate::of(2025, 12, 25), 1, 8.0),
-                    shift(LocalDate::of(2025, 12, 26), 1, 8.0),
+                    shift(LocalDate::of(2025, 12, 22), JobId::from_u128(1), 8.0),
+                    shift(LocalDate::of(2025, 12, 23), JobId::from_u128(1), 8.0),
+                    shift(LocalDate::of(2025, 12, 25), JobId::from_u128(1), 8.0),
+                    shift(LocalDate::of(2025, 12, 26), JobId::from_u128(1), 8.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(1, LocalDate::of(2025, 12, 23), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2025, 12, 23), None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1394,18 +1396,18 @@ mod tests {
 
         fn split_employee(job1_new_rate: f64) -> Employee {
             Employee::new(
-                100,
-                1,
+                EmployeeId::from_u128(100),
+                PropertyId::from_u128(1),
                 "",
                 vec![
                     job_status(
-                        1,
+                        JobId::from_u128(1),
                         10.0,
                         PAY_PERIOD_START(),
                         RATE_CHANGE_DATE().minus_days(1),
                     ),
-                    job_status(1, job1_new_rate, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
-                    job_status(2, 15.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(1), job1_new_rate, RATE_CHANGE_DATE(), PAY_PERIOD_END()),
+                    job_status(JobId::from_u128(2), 15.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
                 ],
             )
         }
@@ -1415,17 +1417,17 @@ mod tests {
         #[test]
         fn resolves_old_rate_for_shift_before_rate_change_date() {
             let shift_date = LocalDate::of(2025, 12, 23);
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(split_employee(12.0))
-                .with_shifts(vec![shift(shift_date, 1, 8.0), shift(shift_date, 2, 4.0)]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, CombinationJobsRegRateRuleConfig.default_values()),
+                &rule_item(RuleItemId::from_u128(1), CombinationJobsRegRateRuleConfig.default_values()),
             );
 
             assert_eq!(distribution.base_rate(), 15.0);
@@ -1436,17 +1438,17 @@ mod tests {
         #[test]
         fn resolves_new_rate_for_shift_on_or_after_rate_change_date() {
             let shift_date = RATE_CHANGE_DATE();
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(split_employee(12.0))
-                .with_shifts(vec![shift(shift_date, 1, 8.0), shift(shift_date, 2, 4.0)]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, CombinationJobsRegRateRuleConfig.default_values()),
+                &rule_item(RuleItemId::from_u128(1), CombinationJobsRegRateRuleConfig.default_values()),
             );
 
             assert_eq!(distribution.base_rate(), 15.0);
@@ -1457,17 +1459,17 @@ mod tests {
         #[test]
         fn uses_correct_split_rate_when_target_job_has_higher_rate_after_change() {
             let shift_date = RATE_CHANGE_DATE();
-            let checked_shift = shift(shift_date, 1, 8.0);
+            let checked_shift = shift(shift_date, JobId::from_u128(1), 8.0);
             let dataset = TimeCardData::new()
                 .with_employee(split_employee(20.0))
-                .with_shifts(vec![shift(shift_date, 1, 8.0), shift(shift_date, 2, 4.0)]);
-            let mut distribution = HoursDistribution::new(1, shift_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
                 &mut distribution,
                 &dataset,
-                &rule_item(1, CombinationJobsRegRateRuleConfig.default_values()),
+                &rule_item(RuleItemId::from_u128(1), CombinationJobsRegRateRuleConfig.default_values()),
             );
 
             assert_eq!(distribution.base_rate(), 20.0);
@@ -1478,40 +1480,40 @@ mod tests {
         fn no_split_produces_identical_results_regardless_of_date() {
             let flat_employee = || {
                 Employee::new(
-                    100,
-                    1,
+                    EmployeeId::from_u128(100),
+                    PropertyId::from_u128(1),
                     "",
                     vec![
-                        job_status(1, 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
-                        job_status(2, 15.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                        job_status(JobId::from_u128(1), 10.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
+                        job_status(JobId::from_u128(2), 15.0, PAY_PERIOD_START(), PAY_PERIOD_END()),
                     ],
                 )
             };
 
             let early_date = LocalDate::of(2025, 12, 23);
-            let checked_early = shift(early_date, 1, 8.0);
+            let checked_early = shift(early_date, JobId::from_u128(1), 8.0);
             let dataset_early = TimeCardData::new()
                 .with_employee(flat_employee())
-                .with_shifts(vec![shift(early_date, 1, 8.0), shift(early_date, 2, 4.0)]);
-            let mut distribution_early = HoursDistribution::new(1, early_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(early_date, JobId::from_u128(1), 8.0), shift(early_date, JobId::from_u128(2), 4.0)]);
+            let mut distribution_early = HoursDistribution::new(PropertyId::from_u128(1), early_date, None, 0.0, 0.0);
             rule().execute_for_shift(
                 &checked_early,
                 &mut distribution_early,
                 &dataset_early,
-                &rule_item(1, CombinationJobsRegRateRuleConfig.default_values()),
+                &rule_item(RuleItemId::from_u128(1), CombinationJobsRegRateRuleConfig.default_values()),
             );
 
             let late_date = LocalDate::of(2025, 12, 27);
-            let checked_late = shift(late_date, 1, 8.0);
+            let checked_late = shift(late_date, JobId::from_u128(1), 8.0);
             let dataset_late = TimeCardData::new()
                 .with_employee(flat_employee())
-                .with_shifts(vec![shift(late_date, 1, 8.0), shift(late_date, 2, 4.0)]);
-            let mut distribution_late = HoursDistribution::new(1, late_date, None, 0.0, 0.0);
+                .with_shifts(vec![shift(late_date, JobId::from_u128(1), 8.0), shift(late_date, JobId::from_u128(2), 4.0)]);
+            let mut distribution_late = HoursDistribution::new(PropertyId::from_u128(1), late_date, None, 0.0, 0.0);
             rule().execute_for_shift(
                 &checked_late,
                 &mut distribution_late,
                 &dataset_late,
-                &rule_item(1, CombinationJobsRegRateRuleConfig.default_values()),
+                &rule_item(RuleItemId::from_u128(1), CombinationJobsRegRateRuleConfig.default_values()),
             );
 
             assert_eq!(

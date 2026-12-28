@@ -104,6 +104,7 @@ impl<L: EmployeeScheduleLabelPort> ScheduleLabelAddendumRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, PropertyId, RuleItemId, RuleSetId, ScheduleLabelId};
     use super::*;
     use crate::common::enums::label_source::LabelSource;
     use crate::rule_params;
@@ -114,11 +115,11 @@ mod tests {
     fn date() -> LocalDate {
         LocalDate::of(2017, 4, 1)
     }
-    fn label(id: i32, d: LocalDate, text: &str) -> EmployeeScheduleLabel {
-        EmployeeScheduleLabel::new(102, d, text, LabelSource::Rule).with_id(id)
+    fn label(id: ScheduleLabelId, d: LocalDate, text: &str) -> EmployeeScheduleLabel {
+        EmployeeScheduleLabel::new(EmployeeId::from_u128(102), d, text, LabelSource::Rule).with_id(id)
     }
     fn item(params: crate::rules::params::RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, "x", RuleClass::BtwnDtsLblCntSchAddnm, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "x", RuleClass::BtwnDtsLblCntSchAddnm, params)
     }
 
     // ---- java_parity_tests: BetweenDatesScheduleLabelCountRuleImplTest.groovy ----
@@ -126,7 +127,7 @@ mod tests {
     #[test]
     fn execute_returns_an_empty_map_if_no_labels_are_passed_in() {
         let rule = BetweenDatesScheduleLabelCountRule::new(CountingLabels::default());
-        let employee = Employee::new(0, 1, "x", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(0), PropertyId::from_u128(1), "x", Vec::new());
         let out = rule.execute(
             &employee,
             &DateRange::new(date(), date()),
@@ -143,14 +144,14 @@ mod tests {
             REFERENCE_DATE_START_PROP => "2017-04-15",
             REFERENCE_DATE_END_PROP => "2018-04-12"
         };
-        let employee = Employee::new(102, 1, "x", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(102), PropertyId::from_u128(1), "x", Vec::new());
         let period = DateRange::new(date(), LocalDate::of(2017, 4, 30));
         let labels = vec![
-            label(2, date(), "label"),
-            label(3, date().plus_days(1), "label"),
-            label(4, date().plus_days(2), "otherLabel"),
-            label(5, date().plus_weeks(3), "label"),
-            label(6, LocalDate::of(2017, 4, 13), "label"),
+            label(ScheduleLabelId::from_u128(2), date(), "label"),
+            label(ScheduleLabelId::from_u128(3), date().plus_days(1), "label"),
+            label(ScheduleLabelId::from_u128(4), date().plus_days(2), "otherLabel"),
+            label(ScheduleLabelId::from_u128(5), date().plus_weeks(3), "label"),
+            label(ScheduleLabelId::from_u128(6), LocalDate::of(2017, 4, 13), "label"),
         ];
         let stored = CountingLabels {
             count: 10,
@@ -166,7 +167,7 @@ mod tests {
         assert_eq!(out.len(), 3);
         let by_id = |id: i32| {
             out.iter()
-                .find(|(i, _)| labels[*i].id() == id)
+                .find(|(i, _)| labels[*i].id() == ScheduleLabelId::from_u128((id) as u128))
                 .map(|(_, t)| t.as_str())
         };
         // After the first reference range ends the count restarts at 1.
@@ -179,7 +180,7 @@ mod tests {
         // The stored count was asked once, for the first range up to the day before the period.
         let queries = stored.queries.borrow();
         assert_eq!(queries.len(), 1);
-        assert_eq!(queries[0].0, 102);
+        assert_eq!(queries[0].0, EmployeeId::from_u128((102) as u128));
         assert_eq!(
             queries[0].2,
             DateRange::new(LocalDate::of(2016, 4, 15), LocalDate::of(2017, 3, 31))
@@ -194,11 +195,11 @@ mod tests {
             SCHEDULE_LABEL_PROP => "VAC", REFERENCE_DATE_START_PROP => "2017-04-01",
             REFERENCE_DATE_END_PROP => "2018-03-31"
         };
-        let employee = Employee::new(102, 1, "x", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(102), PropertyId::from_u128(1), "x", Vec::new());
         let period = DateRange::new(date(), LocalDate::of(2017, 4, 30));
         let labels = vec![
-            label(1, date().plus_days(5), "vac"),
-            label(2, date().plus_days(1), "Vac"),
+            label(ScheduleLabelId::from_u128(1), date().plus_days(5), "vac"),
+            label(ScheduleLabelId::from_u128(2), date().plus_days(1), "Vac"),
         ];
         let out = BetweenDatesScheduleLabelCountRule::new(CountingLabels::default()).execute(
             &employee,

@@ -13,6 +13,7 @@
 //! (none, no earning), unattached to any shift. The note is
 //! `"<rule set> - <rule item> <punch date and time>"`.
 
+use ids::EmployeeEarningId;
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::enums::meal_punch_permission::MealPunchPermission;
 use crate::entity::employee::Employee;
@@ -103,10 +104,10 @@ impl<T: EarningTypePort, S: SchedulePresencePort, C: OnClockPort> MealPunchRule
         let status = temp_punch
             .employee()
             .employee_job_status(temp_punch.job_id(), date)?;
-        let earning_type = self.earning_types.find_by_id(params.int_at(EARNING))?;
+        let earning_type = params.id_at(EARNING).and_then(|id| self.earning_types.find_by_id(id))?;
 
         let mut earning = EmployeeEarning::new(
-            0,
+            EmployeeEarningId::new(),
             temp_punch.employee().id(),
             status.job_id(),
             earning_type.id(),
@@ -132,6 +133,7 @@ impl<T: EarningTypePort, S: SchedulePresencePort, C: OnClockPort> MealPunchRule
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::uom::UOM;
@@ -165,13 +167,13 @@ mod tests {
     fn employee() -> Employee {
         let d = LocalDate::of(2014, 5, 6);
         Employee::new(
-            7,
-            1,
+            EmployeeId::from_u128(7),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                7,
-                10,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(7),
+                JobId::from_u128(10),
                 d.minus_years(1),
                 d.plus_years(1),
                 EmployeePayType::Hourly,
@@ -248,13 +250,13 @@ mod tests {
 
     #[test]
     fn a_meal_punch_earns_the_fixed_dollars_unattached_to_a_shift() {
-        let punch = TempPunch::new(employee(), 10, at());
+        let punch = TempPunch::new(employee(), JobId::from_u128(10), at());
         let item = RuleItem::new(
-            5,
-            1,
+            RuleItemId::from_u128(5),
+            RuleSetId::from_u128(1),
             "Meal",
             RuleClass::FixedEarningMpr,
-            rule_params! { EARNING => "3", DOLLARS => "7.50" },
+            rule_params! { EARNING => "00000000-0000-0000-0000-000000000003", DOLLARS => "7.50" },
         );
         let earning = rule(true, true)
             .process_meal_punch(&punch, &TimeCardData::new(), &item, "Cafe set")
@@ -266,19 +268,19 @@ mod tests {
         assert_eq!(earning.total_dollars(), 7.5);
         assert_eq!(earning.earning_date(), LocalDate::of(2014, 5, 6));
         assert_eq!(earning.pay_date(), Some(LocalDate::of(2014, 5, 6)));
-        assert_eq!((earning.employee_id(), earning.job_id()), (7, 10));
+        assert_eq!((earning.employee_id(), earning.job_id()), (EmployeeId::from_u128(7), JobId::from_u128(10)));
         assert_eq!(earning.source(), EarningSource::Rule);
         assert_eq!(
             (earning.rule_item_id(), earning.shift_id()),
-            (Some(5), None)
+            (Some(RuleItemId::from_u128(5)), None)
         );
         assert!(earning.note().starts_with("Cafe set - Meal "));
     }
 
     #[test]
     fn no_job_status_for_the_punch_means_no_earning() {
-        let punch = TempPunch::new(employee(), 99, at());
-        let item = RuleItem::new(5, 1, "Meal", RuleClass::FixedEarningMpr, Default::default());
+        let punch = TempPunch::new(employee(), JobId::from_u128(99), at());
+        let item = RuleItem::new(RuleItemId::from_u128(5), RuleSetId::from_u128(1), "Meal", RuleClass::FixedEarningMpr, Default::default());
         assert!(
             rule(true, true)
                 .process_meal_punch(&punch, &TimeCardData::new(), &item, "s")
@@ -292,8 +294,8 @@ mod tests {
             NoMealPunchRule.execute(&employee(), at(), &RuleParams::new()),
             MealPunchPermission::Disallow
         );
-        let punch = TempPunch::new(employee(), 10, at());
-        let item = RuleItem::new(5, 1, "Meal", RuleClass::NoMpr, Default::default());
+        let punch = TempPunch::new(employee(), JobId::from_u128(10), at());
+        let item = RuleItem::new(RuleItemId::from_u128(5), RuleSetId::from_u128(1), "Meal", RuleClass::NoMpr, Default::default());
         assert!(
             NoMealPunchRule
                 .process_meal_punch(&punch, &TimeCardData::new(), &item, "s")

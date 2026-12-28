@@ -27,6 +27,7 @@
 //!
 //! [`find_matching_shift_for_punch`]: super::shift_matcher::find_matching_shift_for_punch
 
+use ids::JobId;
 use super::shift_matcher::find_matching_shift_for_punch;
 use super::{PostPunchError, PostPunchResponse, RequestForPostPunchResponse, TimekeepingEarning};
 use crate::common::enums::earning_source::EarningSource;
@@ -104,7 +105,6 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
             request.punch_log(),
             &params,
         )
-        .map(Some)
     }
 
     fn build_earning(
@@ -114,22 +114,25 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
         rule_set_name: &str,
         punch_log: &PunchLog,
         params: &RuleParams,
-    ) -> Result<TimekeepingEarning, PostPunchError> {
+    ) -> Result<Option<TimekeepingEarning>, PostPunchError> {
         // A spec with no earning (it generates none) has no such parameters.
         let hours = self
             .spec
             .earning_hours_prop()
             .map_or(0.0, |prop| params.double_at(prop));
-        let earning_type_id = self
+        let Some(earning_type_id) = self
             .spec
             .earning_prop()
-            .map_or(0, |prop| params.int_at(prop));
+            .and_then(|prop| params.id_at(prop))
+        else {
+            return Ok(None);
+        };
         let employee = time_card
             .employee()
             .ok_or(PostPunchError::NoResponseSelected)?;
         let earning_date = self.earning_date(time_card, punch_log, params);
         let job_id = self.labor_structure_id(time_card, punch_log, earning_date, params)?;
-        Ok(TimekeepingEarning {
+        Ok(Some(TimekeepingEarning {
             employee_id: employee.id(),
             job_id,
             earning_type_id,
@@ -141,7 +144,7 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
             source: EarningSource::Rule,
             note: format!("Rule: {rule_set_name} - {}", self.spec.config_name()),
             rule_item_id: Some(rule_item.id()),
-        })
+        }))
     }
 
     /// The rejected IN within `maxHoursWorked` before the punch, when the spec's
@@ -202,9 +205,9 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
         punch_log: &PunchLog,
         earning_date: LocalDate,
         params: &RuleParams,
-    ) -> Result<i32, PostPunchError> {
-        if punch_log.labor_structure_id() != 0 {
-            return Ok(punch_log.labor_structure_id());
+    ) -> Result<JobId, PostPunchError> {
+        if let Some(id) = punch_log.labor_structure_id() {
+            return Ok(id.as_job_id());
         }
         let from_rejected = if self.check_is_on(params) {
             self.spec
@@ -215,7 +218,7 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
             None
         };
         if let Some(id) = from_rejected {
-            return Ok(id);
+            return Ok(id.as_job_id());
         }
         let employee = time_card
             .employee()
@@ -232,6 +235,7 @@ impl<S: ResponseHandlerSpec, R: RawPunchLogPort> PostPunchResponseHandler<S, R> 
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::punch_source::PunchSource;
@@ -255,8 +259,8 @@ mod tests {
     impl RawPunchLogPort for NoRaw {
         fn latest_rejected_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             _: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -269,8 +273,8 @@ mod tests {
     impl RawPunchLogPort for RejectedIn {
         fn latest_rejected_of_type_within(
             &self,
-            _: i32,
-            _: i32,
+            _: PropertyId,
+            _: EmployeeId,
             _: PunchType,
             _: LocalDateTime,
             _: LocalDateTime,
@@ -309,13 +313,13 @@ mod tests {
     }
     fn employee() -> Employee {
         Employee::new(
-            15,
-            1,
+            EmployeeId::from_u128(15),
+            PropertyId::from_u128(1),
             "emp",
             vec![EmployeeJobStatus::new(
-                1,
-                15,
-                77,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(15),
+                JobId::from_u128(77),
                 LocalDateTime::of(2012, 1, 1, 0, 0, 0).to_local_date(),
                 LocalDateTime::of(2014, 1, 1, 0, 0, 0).to_local_date(),
                 EmployeePayType::Hourly,
@@ -325,20 +329,23 @@ mod tests {
         )
     }
     fn item(extra: &[(&str, &str)]) -> RuleItem {
-        let mut p = rule_params! { EARNING => "9498492", EARNING_HOURS_PROP => "8.0" };
+        let mut p = rule_params! { EARNING => "00000000-0000-0000-0000-00000090ef7c", EARNING_HOURS_PROP => "8.0" };
         for (k, v) in extra {
             p.set(*k, *v);
         }
-        RuleItem::new(15, 12, "item", RuleClass::ShortBreakPpr, p)
+        RuleItem::new(RuleItemId::from_u128(15), RuleSetId::from_u128(12), "item", RuleClass::ShortBreakPpr, p)
     }
     fn request(
         kind: UFTCPunchType,
-        job: i32,
+        job: impl Into<Option<LaborStructureId>>,
         answer: PostPunchResponse,
     ) -> RequestForPostPunchResponse {
         RequestForPostPunchResponse::new(
-            PunchLog::new(now(), kind).with_labor_structure_id(job),
-            15,
+            job.into().map_or_else(
+                || PunchLog::new(now(), kind),
+                |id| PunchLog::new(now(), kind).with_labor_structure_id(id),
+            ),
+            RuleItemId::from_u128(15),
             vec![],
             "",
         )
@@ -355,7 +362,7 @@ mod tests {
         let c = TimeCardData::new();
         let r = short_break().handle_response(
             &c,
-            &request(UFTCPunchType::Out, 0, PostPunchResponse::Yes),
+            &request(UFTCPunchType::Out, None, PostPunchResponse::Yes),
             &item(&[]),
             "set",
         );
@@ -368,15 +375,15 @@ mod tests {
         let r = short_break()
             .handle_response(
                 &c,
-                &request(UFTCPunchType::Out, 1020391, PostPunchResponse::No),
+                &request(UFTCPunchType::Out, LaborStructureId::from_u128(1020391), PostPunchResponse::No),
                 &item(&[]),
                 "ruleSet",
             )
             .unwrap()
             .expect("an earning");
-        assert_eq!(r.employee_id, 15);
-        assert_eq!(r.job_id, 1020391);
-        assert_eq!(r.earning_type_id, 9498492);
+        assert_eq!(r.employee_id, EmployeeId::from_u128(15));
+        assert_eq!(r.job_id, JobId::from_u128(1020391));
+        assert_eq!(r.earning_type_id, EarningTypeId::from_u128(9498492));
         assert_eq!(
             (r.earning_date, r.pay_date),
             (now().to_local_date(), now().to_local_date())
@@ -384,7 +391,7 @@ mod tests {
         assert_eq!(r.hours, 8.0);
         assert_eq!(r.source, EarningSource::Rule);
         assert_eq!(r.note, format!("Rule: ruleSet - {SHORT_BREAK_NAME}"));
-        assert_eq!(r.rule_item_id, Some(15));
+        assert_eq!(r.rule_item_id, Some(RuleItemId::from_u128(15)));
     }
 
     // ---- java_parity_tests: ShortBreakPostPunchRuleResponseHandlerTest.groovy ----
@@ -413,17 +420,16 @@ mod tests {
     #[test]
     fn missing_parameters_take_the_configs_defaults() {
         let c = TimeCardData::new().with_employee(employee());
-        let bare = RuleItem::new(15, 12, "item", RuleClass::ShortBreakPpr, RuleParams::new());
+        let bare = RuleItem::new(RuleItemId::from_u128(15), RuleSetId::from_u128(12), "item", RuleClass::ShortBreakPpr, RuleParams::new());
         let r = short_break()
             .handle_response(
                 &c,
-                &request(UFTCPunchType::In, 3, PostPunchResponse::No),
+                &request(UFTCPunchType::In, LaborStructureId::from_u128(3), PostPunchResponse::No),
                 &bare,
                 "s",
             )
-            .unwrap()
             .unwrap();
-        assert_eq!((r.earning_type_id, r.hours), (0, 0.0));
+        assert!(r.is_none(), "the default configures no earning type");
     }
 
     #[test]
@@ -431,7 +437,7 @@ mod tests {
         let c = TimeCardData::new();
         let unanswered = RequestForPostPunchResponse::new(
             PunchLog::new(now(), UFTCPunchType::In),
-            15,
+            RuleItemId::from_u128(15),
             vec![],
             "",
         );
@@ -441,7 +447,7 @@ mod tests {
         );
         let junk = RequestForPostPunchResponse::new(
             PunchLog::new(now(), UFTCPunchType::In),
-            15,
+            RuleItemId::from_u128(15),
             vec![],
             "",
         )
@@ -458,24 +464,24 @@ mod tests {
         let r = short_break()
             .handle_response(
                 &c,
-                &request(UFTCPunchType::In, 0, PostPunchResponse::No),
+                &request(UFTCPunchType::In, None, PostPunchResponse::No),
                 &item(&[]),
                 "s",
             )
             .unwrap()
             .unwrap();
-        assert_eq!(r.job_id, 77);
+        assert_eq!(r.job_id, JobId::from_u128(77));
         // No home job on the date is an error.
-        let nobody = TimeCardData::new().with_employee(Employee::new(15, 1, "emp", vec![]));
+        let nobody = TimeCardData::new().with_employee(Employee::new(EmployeeId::from_u128(15), PropertyId::from_u128(1), "emp", vec![]));
         assert_eq!(
             short_break().handle_response(
                 &nobody,
-                &request(UFTCPunchType::In, 0, PostPunchResponse::No),
+                &request(UFTCPunchType::In, None, PostPunchResponse::No),
                 &item(&[]),
                 "s"
             ),
             Err(PostPunchError::LaborStructureNotDetermined {
-                employee_id: 15,
+                employee_id: EmployeeId::from_u128(15),
                 date: now().to_local_date()
             })
         );
@@ -486,13 +492,13 @@ mod tests {
         // The shift began the day before; its OUT is the punch.
         let out_time = now();
         let shift = EmployeeShift::new(
-            1,
-            15,
-            3,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(15),
+            JobId::from_u128(3),
             out_time.to_local_date().minus_days(1),
             ShiftType::Actual,
             vec![EmployeeShiftPunch::new(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 PunchType::Out,
                 PunchSource::Clock,
                 out_time,
@@ -504,7 +510,7 @@ mod tests {
         let r = short_break()
             .handle_response(
                 &c,
-                &request(UFTCPunchType::Out, 3, PostPunchResponse::No),
+                &request(UFTCPunchType::Out, LaborStructureId::from_u128(3), PostPunchResponse::No),
                 &item(&[]),
                 "s",
             )
@@ -515,7 +521,7 @@ mod tests {
         let r = short_break()
             .handle_response(
                 &c,
-                &request(UFTCPunchType::In, 3, PostPunchResponse::No),
+                &request(UFTCPunchType::In, LaborStructureId::from_u128(3), PostPunchResponse::No),
                 &item(&[]),
                 "s",
             )
@@ -526,14 +532,14 @@ mod tests {
 
     #[test]
     fn with_no_matching_shift_the_rejected_in_dates_and_assigns_the_earning_when_the_check_is_on() {
-        let rejected = RawPunchLog::new(now().minus_days(1), PunchType::In, Some(55));
+        let rejected = RawPunchLog::new(now().minus_days(1), PunchType::In, Some(LaborStructureId::from_u128(55)));
         let handler = PostPunchResponseHandler::new(CheckingSpec, RejectedIn(rejected));
         let c = TimeCardData::new().with_employee(employee());
         let on = item(&[("check", "true"), ("maxHours", "16")]);
         let r = handler
             .handle_response(
                 &c,
-                &request(UFTCPunchType::Out, 0, PostPunchResponse::No),
+                &request(UFTCPunchType::Out, None, PostPunchResponse::No),
                 &on,
                 "s",
             )
@@ -545,7 +551,7 @@ mod tests {
             "dated by the rejected IN"
         );
         assert_eq!(
-            r.job_id, 55,
+            r.job_id, JobId::from_u128(55),
             "and its job is used when the punch named none"
         );
         // Switched off: the punch's own date, and the home job.
@@ -553,13 +559,13 @@ mod tests {
         let r = handler
             .handle_response(
                 &c,
-                &request(UFTCPunchType::Out, 0, PostPunchResponse::No),
+                &request(UFTCPunchType::Out, None, PostPunchResponse::No),
                 &off,
                 "s",
             )
             .unwrap()
             .unwrap();
-        assert_eq!((r.earning_date, r.job_id), (now().to_local_date(), 77));
+        assert_eq!((r.earning_date, r.job_id), (now().to_local_date(), JobId::from_u128(77)));
     }
 
     #[test]
@@ -569,8 +575,8 @@ mod tests {
         impl RawPunchLogPort for &Spy {
             fn latest_rejected_of_type_within(
                 &self,
-                _: i32,
-                _: i32,
+                _: PropertyId,
+                _: EmployeeId,
                 kind: PunchType,
                 from: LocalDateTime,
                 to: LocalDateTime,
@@ -587,7 +593,7 @@ mod tests {
         handler
             .handle_response(
                 &c,
-                &request(UFTCPunchType::Out, 0, PostPunchResponse::No),
+                &request(UFTCPunchType::Out, None, PostPunchResponse::No),
                 &on,
                 "s",
             )

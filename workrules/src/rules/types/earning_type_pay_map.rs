@@ -17,19 +17,20 @@
 //! [`EarningTypePaySet::premium_earning_type_id`](super::earning_type_pay_set::EarningTypePaySet::premium_earning_type_id)
 //! for what this port does instead.
 
+use ids::EarningTypeId;
 use serde_json::{Map, Value};
 
 /// A regular earning type and its premium escalations. `EarningTypePayMap`.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EarningTypePayMap {
-    regular_earning_type_id: i32,
-    premium_earning_type_ids: Vec<i32>,
+    regular_earning_type_id: EarningTypeId,
+    premium_earning_type_ids: Vec<EarningTypeId>,
     code: Option<String>,
 }
 
 impl EarningTypePayMap {
     /// Map a regular earning type onto its premium types, lowest level first.
-    pub fn new(regular_earning_type_id: i32, premium_earning_type_ids: Vec<i32>) -> Self {
+    pub fn new(regular_earning_type_id: EarningTypeId, premium_earning_type_ids: Vec<EarningTypeId>) -> Self {
         Self {
             regular_earning_type_id,
             premium_earning_type_ids,
@@ -45,13 +46,13 @@ impl EarningTypePayMap {
     }
 
     /// `getRegularEarningTypeID()`.
-    pub fn regular_earning_type_id(&self) -> i32 {
+    pub fn regular_earning_type_id(&self) -> EarningTypeId {
         self.regular_earning_type_id
     }
 
     /// The premium types by level — index 0 overtime, index 1 double time.
     /// `getPremiumEarningTypeIDs()`.
-    pub fn premium_earning_type_ids(&self) -> &[i32] {
+    pub fn premium_earning_type_ids(&self) -> &[EarningTypeId] {
         &self.premium_earning_type_ids
     }
 
@@ -66,11 +67,11 @@ impl EarningTypePayMap {
     /// reports the failure instead, and the set's parser turns it into the same
     /// refusal to read the parameter at all.
     pub fn from_json(object: &Value) -> Option<Self> {
-        let regular_earning_type_id = json_int(object.get("regularEarningTypeID")?)?;
+        let regular_earning_type_id = json_id(object.get("regularEarningTypeID")?)?;
 
         let mut premium_earning_type_ids = Vec::new();
         for element in object.get("premiumEarningTypeIDs")?.as_array()? {
-            premium_earning_type_ids.push(json_int(element)?);
+            premium_earning_type_ids.push(json_id(element)?);
         }
 
         Some(Self {
@@ -92,11 +93,16 @@ impl EarningTypePayMap {
         let mut object = Map::new();
         object.insert(
             "regularEarningTypeID".to_string(),
-            Value::from(self.regular_earning_type_id),
+            Value::from(self.regular_earning_type_id.to_string()),
         );
         object.insert(
             "premiumEarningTypeIDs".to_string(),
-            Value::from(self.premium_earning_type_ids.clone()),
+            Value::from(
+                self.premium_earning_type_ids
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>(),
+            ),
         );
         if let Some(code) = &self.code {
             object.insert("code".to_string(), Value::from(code.clone()));
@@ -105,18 +111,9 @@ impl EarningTypePayMap {
     }
 }
 
-/// `JSONArray.getInt`/`JSONObject.getInt`: a number truncated toward zero, or a
-/// string that parses as one. The same coercions
-/// [`json_ids`](crate::common::json_ids) reproduces.
-fn json_int(value: &Value) -> Option<i32> {
-    match value {
-        Value::Number(number) => number.as_f64().map(|value| value as i32),
-        Value::String(text) => text
-            .parse::<i32>()
-            .ok()
-            .or_else(|| text.parse::<f64>().ok().map(|value| value as i32)),
-        _ => None,
-    }
+/// An earning type ID, stored as a UUID string.
+fn json_id(value: &Value) -> Option<EarningTypeId> {
+    value.as_str()?.parse().ok()
 }
 
 #[cfg(test)]
@@ -129,46 +126,46 @@ mod tests {
 
     #[test]
     fn a_pay_map_reads_its_regular_type_and_premium_levels() {
-        let map = parse(r#"{"regularEarningTypeID":1,"premiumEarningTypeIDs":[2,3]}"#).unwrap();
+        let map = parse(r#"{"regularEarningTypeID":"00000000-0000-0000-0000-000000000001","premiumEarningTypeIDs":["00000000-0000-0000-0000-000000000002","00000000-0000-0000-0000-000000000003"]}"#).unwrap();
 
-        assert_eq!(map.regular_earning_type_id(), 1);
-        assert_eq!(map.premium_earning_type_ids(), &[2, 3]);
+        assert_eq!(map.regular_earning_type_id(), EarningTypeId::from_u128(1));
+        assert_eq!(map.premium_earning_type_ids(), &[EarningTypeId::from_u128(2), EarningTypeId::from_u128(3)]);
         assert_eq!(map.code(), None);
     }
 
     #[test]
     fn the_code_is_optional() {
         let map =
-            parse(r#"{"regularEarningTypeID":1,"premiumEarningTypeIDs":[],"code":"OT"}"#).unwrap();
+            parse(r#"{"regularEarningTypeID":"00000000-0000-0000-0000-000000000001","premiumEarningTypeIDs":[],"code":"OT"}"#).unwrap();
 
         assert_eq!(map.code(), Some("OT"));
     }
 
     #[test]
     fn a_missing_required_key_does_not_parse() {
-        assert!(parse(r#"{"premiumEarningTypeIDs":[2]}"#).is_none());
-        assert!(parse(r#"{"regularEarningTypeID":1}"#).is_none());
-        assert!(parse(r#"{"regularEarningTypeID":1,"premiumEarningTypeIDs":2}"#).is_none());
+        assert!(parse(r#"{"premiumEarningTypeIDs":["00000000-0000-0000-0000-000000000002"]}"#).is_none());
+        assert!(parse(r#"{"regularEarningTypeID":"00000000-0000-0000-0000-000000000001"}"#).is_none());
+        assert!(parse(r#"{"regularEarningTypeID":"00000000-0000-0000-0000-000000000001","premiumEarningTypeIDs":2}"#).is_none());
     }
 
     #[test]
-    fn getint_coerces_strings_and_decimals() {
-        let map = parse(r#"{"regularEarningTypeID":"1","premiumEarningTypeIDs":[2.0]}"#).unwrap();
-
-        assert_eq!(map.regular_earning_type_id(), 1);
-        assert_eq!(map.premium_earning_type_ids(), &[2]);
+    fn a_number_is_not_an_id() {
+        assert!(parse(r#"{"regularEarningTypeID":1,"premiumEarningTypeIDs":[]}"#).is_none());
+        assert!(
+            parse(r#"{"regularEarningTypeID":"00000000-0000-0000-0000-000000000001","premiumEarningTypeIDs":[2]}"#).is_none()
+        );
     }
 
     #[test]
     fn a_pay_map_round_trips_through_json() {
-        let map = EarningTypePayMap::new(1, vec![2, 3]).with_code("OT");
+        let map = EarningTypePayMap::new(EarningTypeId::from_u128(1), vec![EarningTypeId::from_u128(2), EarningTypeId::from_u128(3)]).with_code("OT");
 
         assert_eq!(EarningTypePayMap::from_json(&map.to_json()), Some(map));
     }
 
     #[test]
     fn a_null_code_is_left_out_of_the_json() {
-        let json = EarningTypePayMap::new(1, vec![2, 3]).to_json();
+        let json = EarningTypePayMap::new(EarningTypeId::from_u128(1), vec![EarningTypeId::from_u128(2), EarningTypeId::from_u128(3)]).to_json();
 
         assert!(json.get("code").is_none());
     }

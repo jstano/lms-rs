@@ -81,6 +81,7 @@ fn java_round(value: f64) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -102,14 +103,14 @@ mod tests {
     /// since its reset loop fires no callback when nothing actually changes.
     fn shift(in_at: LocalDateTime, out_at: LocalDateTime) -> EmployeeShift {
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, in_at),
-                EmployeeShiftPunch::new(2, PunchType::Out, PunchSource::Clock, out_at),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, in_at),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Out, PunchSource::Clock, out_at),
             ],
         )
         .with_times(Some(in_at), Some(out_at));
@@ -223,16 +224,16 @@ mod tests {
     fn a_shift_with_a_break_rounds_its_net_worked_hours() {
         // 8h08m elapsed less a 30 minute break is 7h38m, rounding to 7h45m.
         let mut shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![
-                EmployeeShiftPunch::new(1, PunchType::In, PunchSource::Clock, at(8, 0)),
-                EmployeeShiftPunch::new(2, PunchType::Break, PunchSource::Clock, at(12, 0)),
-                EmployeeShiftPunch::new(3, PunchType::Back, PunchSource::Clock, at(12, 30)),
-                EmployeeShiftPunch::new(4, PunchType::Out, PunchSource::Clock, at(16, 8)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(8, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(2), PunchType::Break, PunchSource::Clock, at(12, 0)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(3), PunchType::Back, PunchSource::Clock, at(12, 30)),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(4), PunchType::Out, PunchSource::Clock, at(16, 8)),
             ],
         );
         shift.calc_worked_hours();

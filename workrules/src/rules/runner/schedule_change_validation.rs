@@ -72,12 +72,10 @@ impl<'r, P: SchedulingPermissionPort> ScheduleChangeValidationRunner<'r, P> {
     ) -> ScheduleChangeValidationResult {
         let property_id = updated
             .or(original)
-            .map(|s| s.property_id())
-            .or_else(|| time_card.employee().map(|e| e.property_id()))
-            .unwrap_or_default();
-        let has_permission = self
-            .permission
-            .can_overwrite_fair_work_week_changes(property_id);
+            .and_then(|s| s.property_id())
+            .or_else(|| time_card.employee().map(|e| e.property_id()));
+        let has_permission = property_id
+            .is_some_and(|id| self.permission.can_overwrite_fair_work_week_changes(id));
 
         let mut earning_requests = Vec::new();
         if let Some(edited) = updated.or(original)
@@ -113,6 +111,7 @@ fn config_for(rule_class: RuleClass) -> &'static dyn RuleConfig {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::common::enums::uom::UOM;
@@ -126,9 +125,9 @@ mod tests {
     use joda_rs::{LocalDate, LocalDateTime};
     use std::cell::RefCell;
 
-    struct Permission(bool, RefCell<Vec<i32>>);
+    struct Permission(bool, RefCell<Vec<PropertyId>>);
     impl SchedulingPermissionPort for Permission {
-        fn can_overwrite_fair_work_week_changes(&self, property_id: i32) -> bool {
+        fn can_overwrite_fair_work_week_changes(&self, property_id: PropertyId) -> bool {
             self.1.borrow_mut().push(property_id);
             self.0
         }
@@ -140,24 +139,24 @@ mod tests {
             Now(LocalDateTime::of(2020, 12, 30, 0, 0, 0)),
         )
     }
-    fn set(classes: &[(i32, RuleClass)]) -> RuleSet {
+    fn set(classes: &[(RuleItemId, RuleClass)]) -> RuleSet {
         RuleSet::new(
-            1,
-            1,
+            RuleSetId::from_u128(1),
+            PropertyId::from_u128(1),
             "s",
             RuleType::ScheduleChangeValidation,
             0,
             classes
                 .iter()
                 .map(|(id, c)| {
-                    RuleItem::new(*id, 1, "x", *c, rule_params! { EARNING_TYPE => "21" })
+                    RuleItem::new(*id, RuleSetId::from_u128(1), "x", *c, rule_params! { EARNING_TYPE => "00000000-0000-0000-0000-000000000015" })
                 })
                 .collect(),
         )
     }
     fn card() -> TimeCardData {
         TimeCardData::new()
-            .with_employee(Employee::new(11, 7, "Pat", Vec::new()))
+            .with_employee(Employee::new(EmployeeId::from_u128(11), PropertyId::from_u128(7), "Pat", Vec::new()))
             .with_calculation_start_date(LocalDate::of(2020, 12, 1))
     }
 
@@ -165,9 +164,9 @@ mod tests {
     fn every_rule_that_produces_a_request_contributes_one() {
         let (original, updated) = (shift(6.0, (9, 0), (15, 0)), shift(8.0, (9, 0), (17, 0)));
         let rule_set = set(&[
-            (1, RuleClass::AddHoursSchedValidation),
-            (2, RuleClass::RemoveHoursSchedValidation),
-            (3, RuleClass::ShiftModificationSchedValidation),
+            (RuleItemId::from_u128(1), RuleClass::AddHoursSchedValidation),
+            (RuleItemId::from_u128(2), RuleClass::RemoveHoursSchedValidation),
+            (RuleItemId::from_u128(3), RuleClass::ShiftModificationSchedValidation),
         ]);
         let registry = registry();
         let result =
@@ -189,14 +188,14 @@ mod tests {
         let registry = registry();
         let permission = Permission(false, RefCell::default());
         let runner = ScheduleChangeValidationRunner::new(&registry, permission);
-        let original = shift(8.0, (9, 0), (17, 0)).with_property_id(3);
-        let updated = shift(8.0, (9, 0), (17, 0)).with_property_id(4);
+        let original = shift(8.0, (9, 0), (17, 0)).with_property_id(PropertyId::from_u128(3));
+        let updated = shift(8.0, (9, 0), (17, 0)).with_property_id(PropertyId::from_u128(4));
         let c = card();
         let r = runner.run_rules(&c, Some(&original), Some(&updated), None, |_| None);
         assert!(!r.has_overwrite_permission && r.earning_requests.is_empty());
         runner.run_rules(&c, Some(&original), None, None, |_| None);
         runner.run_rules(&c, None, None, None, |_| None);
-        assert_eq!(*runner.permission.1.borrow(), vec![4, 3, 7]);
+        assert_eq!(*runner.permission.1.borrow(), vec![PropertyId::from_u128(4), PropertyId::from_u128(3), PropertyId::from_u128(7)]);
     }
 
     #[test]
@@ -205,17 +204,17 @@ mod tests {
         let runner =
             ScheduleChangeValidationRunner::new(&registry, Permission(true, RefCell::default()));
         let original = EmployeeShift::new(
-            1,
-            11,
-            34,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(11),
+            JobId::from_u128(34),
             LocalDate::of(2021, 1, 1),
             ShiftType::Schedule,
             Vec::new(),
         );
         let updated = EmployeeShift::new(
-            2,
-            11,
-            35,
+            EmployeeShiftId::from_u128(2),
+            EmployeeId::from_u128(11),
+            JobId::from_u128(35),
             LocalDate::of(2021, 1, 2),
             ShiftType::Schedule,
             Vec::new(),
@@ -225,7 +224,7 @@ mod tests {
             asked.borrow_mut().push((s.job_id(), s.shift_date()));
             None
         });
-        assert_eq!(*asked.borrow(), vec![(34, LocalDate::of(2021, 1, 1))]);
+        assert_eq!(*asked.borrow(), vec![(JobId::from_u128(34), LocalDate::of(2021, 1, 1))]);
     }
 
     #[test]
@@ -233,7 +232,7 @@ mod tests {
         let registry = registry();
         let runner =
             ScheduleChangeValidationRunner::new(&registry, Permission(true, RefCell::default()));
-        let rule_set = set(&[(1, RuleClass::AddHoursSchedValidation)]);
+        let rule_set = set(&[(RuleItemId::from_u128(1), RuleClass::AddHoursSchedValidation)]);
         let updated = shift(8.0, (9, 0), (17, 0));
         let closed = card().with_calculation_start_date(LocalDate::of(2021, 2, 1));
         let r = runner.run_rules(&closed, None, Some(&updated), None, |_| Some(&rule_set));

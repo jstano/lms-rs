@@ -36,6 +36,7 @@
 //! that as a `shift_id` here, so the id is the key. Within one time card the
 //! two agree.
 
+use ids::{EarningTypeId, EmployeeShiftId};
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::time_card::TimeCard;
 use date_range_rs::DateRange;
@@ -49,13 +50,13 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Default)]
 pub struct EarningMapper {
     daily_earning_map: HashMap<LocalDate, Vec<usize>>,
-    shift_earning_map: HashMap<i32, Vec<usize>>,
+    shift_earning_map: HashMap<EmployeeShiftId, Vec<usize>>,
 }
 
 impl EarningMapper {
     /// Index the time card's earnings over `period`, keeping only the
     /// configured earning types. `EarningMapper(TimeCard, DateRange, Set)`.
-    pub fn new(time_card: &dyn TimeCard, period: &DateRange, selected_type_ids: &[i32]) -> Self {
+    pub fn new(time_card: &dyn TimeCard, period: &DateRange, selected_type_ids: &[EarningTypeId]) -> Self {
         let mut mapper = Self::default();
 
         // Java seeds an empty list for every date in the range first, so a
@@ -84,7 +85,7 @@ impl EarningMapper {
     }
 
     /// The earnings attached to this shift. `getEarningsForShift()`.
-    pub fn earnings_for_shift(&self, shift_id: i32) -> &[usize] {
+    pub fn earnings_for_shift(&self, shift_id: EmployeeShiftId) -> &[usize] {
         self.shift_earning_map
             .get(&shift_id)
             .map_or(&[][..], Vec::as_slice)
@@ -111,7 +112,7 @@ impl EarningMapper {
 fn should_add_earning(
     time_card: &dyn TimeCard,
     period: &DateRange,
-    selected_type_ids: &[i32],
+    selected_type_ids: &[EarningTypeId],
     earning: &EmployeeEarning,
 ) -> bool {
     period.contains_date(earning.earning_date())
@@ -126,6 +127,7 @@ fn should_add_earning(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId, RuleItemId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -133,20 +135,20 @@ mod tests {
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::time_card::TimeCardData;
 
-    const HOURLY_JOB: i32 = 200;
-    const EXEMPT_JOB: i32 = 300;
-    const HOLIDAY: i32 = 7;
-    const BONUS: i32 = 8;
-    const UNCONFIGURED: i32 = 9;
+    const HOURLY_JOB: JobId = JobId::from_u128(200);
+    const EXEMPT_JOB: JobId = JobId::from_u128(300);
+    const HOLIDAY: EarningTypeId = EarningTypeId::from_u128(7);
+    const BONUS: EarningTypeId = EarningTypeId::from_u128(8);
+    const UNCONFIGURED: EarningTypeId = EarningTypeId::from_u128(9);
 
     fn week() -> DateRange {
         DateRange::new(LocalDate::of(2010, 1, 3), LocalDate::of(2010, 1, 9))
     }
 
-    fn earning(id: i32, job_id: i32, type_id: i32, date: LocalDate) -> EmployeeEarning {
+    fn earning(id: EmployeeEarningId, job_id: JobId, type_id: EarningTypeId, date: LocalDate) -> EmployeeEarning {
         EmployeeEarning::new(
             id,
-            100,
+            EmployeeId::from_u128(100),
             job_id,
             type_id,
             date,
@@ -161,13 +163,13 @@ mod tests {
         let end = LocalDate::of(2011, 12, 31);
 
         Employee::new(
-            100,
-            11,
+            EmployeeId::from_u128(100),
+            PropertyId::from_u128(11),
             "Someone",
             vec![
                 EmployeeJobStatus::new(
-                    1,
-                    100,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(100),
                     HOURLY_JOB,
                     start,
                     end,
@@ -176,8 +178,8 @@ mod tests {
                     true,
                 ),
                 EmployeeJobStatus::new(
-                    2,
-                    100,
+                    EmployeeJobStatusId::from_u128(2),
+                    EmployeeId::from_u128(100),
                     EXEMPT_JOB,
                     start,
                     end,
@@ -198,7 +200,7 @@ mod tests {
     #[test]
     fn a_standalone_earning_lands_in_the_daily_map() {
         let date = LocalDate::of(2010, 1, 4);
-        let card = card(vec![earning(1, HOURLY_JOB, HOLIDAY, date)]);
+        let card = card(vec![earning(EmployeeEarningId::from_u128(1), HOURLY_JOB, HOLIDAY, date)]);
 
         let mapper = EarningMapper::new(&card, &week(), &[HOLIDAY]);
 
@@ -209,12 +211,12 @@ mod tests {
     fn an_attached_earning_lands_only_in_the_shift_map() {
         let date = LocalDate::of(2010, 1, 4);
         let card = card(vec![
-            earning(1, HOURLY_JOB, HOLIDAY, date).from_rule(5, Some(42)),
+            earning(EmployeeEarningId::from_u128(1), HOURLY_JOB, HOLIDAY, date).from_rule(RuleItemId::from_u128(5), Some(EmployeeShiftId::from_u128(42))),
         ]);
 
         let mapper = EarningMapper::new(&card, &week(), &[HOLIDAY]);
 
-        assert_eq!(mapper.earnings_for_shift(42), &[0]);
+        assert_eq!(mapper.earnings_for_shift(EmployeeShiftId::from_u128(42)), &[0]);
         assert!(
             mapper.earnings_for_date(date).is_empty(),
             "the daily map holds only earnings with no shift"
@@ -225,19 +227,19 @@ mod tests {
     fn several_earnings_on_one_shift_keep_their_order() {
         let date = LocalDate::of(2010, 1, 4);
         let card = card(vec![
-            earning(1, HOURLY_JOB, HOLIDAY, date).from_rule(5, Some(42)),
-            earning(2, HOURLY_JOB, BONUS, date).from_rule(5, Some(42)),
+            earning(EmployeeEarningId::from_u128(1), HOURLY_JOB, HOLIDAY, date).from_rule(RuleItemId::from_u128(5), Some(EmployeeShiftId::from_u128(42))),
+            earning(EmployeeEarningId::from_u128(2), HOURLY_JOB, BONUS, date).from_rule(RuleItemId::from_u128(5), Some(EmployeeShiftId::from_u128(42))),
         ]);
 
         let mapper = EarningMapper::new(&card, &week(), &[HOLIDAY, BONUS]);
 
-        assert_eq!(mapper.earnings_for_shift(42), &[0, 1]);
+        assert_eq!(mapper.earnings_for_shift(EmployeeShiftId::from_u128(42)), &[0, 1]);
     }
 
     #[test]
     fn an_earning_outside_the_period_is_dropped() {
         let card = card(vec![earning(
-            1,
+            EmployeeEarningId::from_u128(1),
             HOURLY_JOB,
             HOLIDAY,
             LocalDate::of(2010, 1, 20),
@@ -255,7 +257,7 @@ mod tests {
     #[test]
     fn an_earning_of_an_unconfigured_type_is_dropped() {
         let date = LocalDate::of(2010, 1, 4);
-        let card = card(vec![earning(1, HOURLY_JOB, UNCONFIGURED, date)]);
+        let card = card(vec![earning(EmployeeEarningId::from_u128(1), HOURLY_JOB, UNCONFIGURED, date)]);
 
         let mapper = EarningMapper::new(&card, &week(), &[HOLIDAY, BONUS]);
 
@@ -265,7 +267,7 @@ mod tests {
     #[test]
     fn a_salaried_exempt_earning_is_dropped() {
         let date = LocalDate::of(2010, 1, 4);
-        let card = card(vec![earning(1, EXEMPT_JOB, HOLIDAY, date)]);
+        let card = card(vec![earning(EmployeeEarningId::from_u128(1), EXEMPT_JOB, HOLIDAY, date)]);
 
         let mapper = EarningMapper::new(&card, &week(), &[HOLIDAY]);
 
@@ -276,7 +278,7 @@ mod tests {
     fn an_earning_against_a_job_with_no_status_is_dropped() {
         // Java throws here; nothing says such an earning is non-exempt.
         let date = LocalDate::of(2010, 1, 4);
-        let card = card(vec![earning(1, 999, HOLIDAY, date)]);
+        let card = card(vec![earning(EmployeeEarningId::from_u128(1), JobId::from_u128(999), HOLIDAY, date)]);
 
         let mapper = EarningMapper::new(&card, &week(), &[HOLIDAY]);
 
@@ -297,7 +299,7 @@ mod tests {
                 .earnings_for_date(LocalDate::of(2010, 6, 1))
                 .is_empty()
         );
-        assert!(mapper.earnings_for_shift(42).is_empty());
+        assert!(mapper.earnings_for_shift(EmployeeShiftId::from_u128(42)).is_empty());
     }
 }
 
@@ -311,6 +313,7 @@ mod tests {
 /// status for each of the two jobs over a span that covers the week.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeJobStatusId, JobId, PropertyId, RuleItemId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -321,13 +324,17 @@ mod java_parity_tests {
     use rstest::rstest;
 
     /// `hourlyJob = new Assignment(id: 32)`.
-    const HOURLY_JOB: i32 = 32;
+    const HOURLY_JOB: JobId = JobId::from_u128(32);
     /// `salaryJob = new Assignment(id: 33)`.
-    const SALARY_JOB: i32 = 33;
+    const SALARY_JOB: JobId = JobId::from_u128(33);
     /// `selectedTypeIDs = [5,6,7] as Set`.
-    const SELECTED_TYPE_IDS: &[i32] = &[5, 6, 7];
+    const SELECTED_TYPE_IDS: &[EarningTypeId] = &[
+        EarningTypeId::from_u128(5),
+        EarningTypeId::from_u128(6),
+        EarningTypeId::from_u128(7),
+    ];
     /// `shift = new EmployeeShift(id: 10)`.
-    const SHIFT: i32 = 10;
+    const SHIFT: EmployeeShiftId = EmployeeShiftId::from_u128(10);
 
     /// `WeeklyDateRange.withStartDate(new LocalDate())`, pinned.
     fn date_range() -> DateRange {
@@ -339,13 +346,13 @@ mod java_parity_tests {
         let end = LocalDate::of(2020, 1, 1);
 
         Employee::new(
-            1,
-            11,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(11),
             "",
             vec![
                 EmployeeJobStatus::new(
-                    1,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(1),
                     HOURLY_JOB,
                     start,
                     end,
@@ -354,8 +361,8 @@ mod java_parity_tests {
                     true,
                 ),
                 EmployeeJobStatus::new(
-                    2,
-                    1,
+                    EmployeeJobStatusId::from_u128(2),
+                    EmployeeId::from_u128(1),
                     SALARY_JOB,
                     start,
                     end,
@@ -369,21 +376,21 @@ mod java_parity_tests {
 
     /// `createDefaultEarning(shift)` — the week's start date, earning type 5,
     /// the hourly job.
-    fn default_earning(shift_id: Option<i32>) -> EmployeeEarning {
-        earning_of(shift_id, 5, HOURLY_JOB, date_range().start_date())
+    fn default_earning(shift_id: Option<EmployeeShiftId>) -> EmployeeEarning {
+        earning_of(shift_id, EarningTypeId::from_u128(5), HOURLY_JOB, date_range().start_date())
     }
 
     /// The same with the field each `setX` case overrides spelled out, since
     /// the entity carries no setter for the three the Groovy reaches for.
     fn earning_of(
-        shift_id: Option<i32>,
-        earning_type_id: i32,
-        job_id: i32,
+        shift_id: Option<EmployeeShiftId>,
+        earning_type_id: EarningTypeId,
+        job_id: JobId,
         earning_date: LocalDate,
     ) -> EmployeeEarning {
         let earning = EmployeeEarning::new(
-            1,
-            1,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(1),
             job_id,
             earning_type_id,
             earning_date,
@@ -393,7 +400,7 @@ mod java_parity_tests {
         );
 
         match shift_id {
-            Some(id) => earning.from_rule(0, Some(id)),
+            Some(id) => earning.from_rule(RuleItemId::from_u128(0), Some(id)),
             None => earning,
         }
     }
@@ -428,7 +435,7 @@ mod java_parity_tests {
     fn should_always_return_at_least_an_empty_list_for_any_shift() {
         let card = card(Vec::new());
 
-        assert!(mapper(&card).earnings_for_shift(12).is_empty());
+        assert!(mapper(&card).earnings_for_shift(EmployeeShiftId::from_u128(12)).is_empty());
     }
 
     #[test]
@@ -455,7 +462,7 @@ mod java_parity_tests {
                 .is_empty()
         );
         assert_eq!(mapper.earnings_for_shift(SHIFT), &[0, 1]);
-        assert!(mapper.earnings_for_shift(77).is_empty());
+        assert!(mapper.earnings_for_shift(EmployeeShiftId::from_u128(77)).is_empty());
     }
 
     #[test]
@@ -464,8 +471,8 @@ mod java_parity_tests {
         let after = date_range().end_date().plus_days(1);
 
         let card = card(vec![
-            earning_of(None, 5, HOURLY_JOB, before),
-            earning_of(Some(SHIFT), 5, HOURLY_JOB, after),
+            earning_of(None, EarningTypeId::from_u128(5), HOURLY_JOB, before),
+            earning_of(Some(SHIFT), EarningTypeId::from_u128(5), HOURLY_JOB, after),
         ]);
         let mapper = mapper(&card);
 
@@ -478,8 +485,8 @@ mod java_parity_tests {
     fn should_not_include_earnings_that_are_not_selected() {
         let start = date_range().start_date();
         let card = card(vec![
-            earning_of(None, 1, HOURLY_JOB, start),
-            earning_of(Some(SHIFT), 2, HOURLY_JOB, start),
+            earning_of(None, EarningTypeId::from_u128(1), HOURLY_JOB, start),
+            earning_of(Some(SHIFT), EarningTypeId::from_u128(2), HOURLY_JOB, start),
         ]);
         let mapper = mapper(&card);
 
@@ -495,8 +502,8 @@ mod java_parity_tests {
     fn should_not_include_salary_exempt_earnings() {
         let start = date_range().start_date();
         let card = card(vec![
-            earning_of(None, 5, SALARY_JOB, start),
-            earning_of(Some(SHIFT), 5, SALARY_JOB, start),
+            earning_of(None, EarningTypeId::from_u128(5), SALARY_JOB, start),
+            earning_of(Some(SHIFT), EarningTypeId::from_u128(5), SALARY_JOB, start),
         ]);
         let mapper = mapper(&card);
 

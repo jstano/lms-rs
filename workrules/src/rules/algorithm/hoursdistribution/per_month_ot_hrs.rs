@@ -66,6 +66,7 @@
 //! [`json_ids`](crate::common::json_ids) — reproducing `JSONUtils` — discards
 //! the whole thing. Two spellings of one operation, two answers.
 
+use ids::{EarningTypeId, JobId};
 use crate::common::enums::pay_period_type::PayPeriodType;
 use crate::common::enums::shift_type::ShiftType;
 use crate::common::numbers::round_hours;
@@ -115,7 +116,7 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMon
     fn same_department(
         &self,
         time_card: &dyn TimeCard,
-        shift_job_id: i32,
+        shift_job_id: JobId,
         date: LocalDate,
     ) -> bool {
         let home_job_id = time_card
@@ -123,9 +124,9 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMon
             .and_then(|employee| employee.home_employee_job_status(date))
             .map(|status| status.job_id());
 
-        let parent_of = |job_id: Option<i32>| {
+        let parent_of = |job_id: Option<JobId>| {
             job_id
-                .and_then(|id| self.jobs.find_by_id(id))
+                .and_then(|id| self.jobs.find_by_id(id.into()))
                 .and_then(|job| job.parent_labor_structure_id())
         };
 
@@ -138,7 +139,7 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMon
         time_card: &dyn TimeCard,
         work_week: &DateRange,
         first_of_month: LocalDate,
-        earning_type_ids: &[i32],
+        earning_type_ids: &[EarningTypeId],
         home_dept_only: bool,
     ) -> MonthlyAccumulator {
         let mut accumulator = MonthlyAccumulator::default();
@@ -177,7 +178,7 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMon
         accumulator: &mut MonthlyAccumulator,
         month: &DateRange,
         shift_period: &DateRange,
-        earning_type_ids: &[i32],
+        earning_type_ids: &[EarningTypeId],
         home_dept_only: bool,
     ) {
         for earning in time_card.earnings() {
@@ -222,13 +223,17 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMon
         accumulator: &mut MonthlyAccumulator,
         month: &DateRange,
         shift_period: &DateRange,
-        earning_type_ids: &[i32],
+        earning_type_ids: &[EarningTypeId],
         home_dept_only: bool,
     ) {
+        let Some(employee_id) = time_card.employee_id() else {
+            return;
+        };
+
         // Only time and attendance folds earnings in on this path.
         if !time_card.is_run_from_scheduling()
             && let Some(hours) = self.earnings.earning_hours_for_period_and_types(
-                time_card.employee_id(),
+                employee_id,
                 month,
                 earning_type_ids,
             )
@@ -243,7 +248,7 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMon
         };
 
         if let Some(totals) = self.shifts.net_and_ot_hours_for_period(
-            time_card.employee_id(),
+            employee_id,
             shift_period,
             shift_type,
             home_dept_only,
@@ -393,7 +398,7 @@ fn end_of_month(first_of_month: LocalDate) -> LocalDate {
 
 /// `getEarningTypeIdsList` — the rule's own parse, which keeps whatever it read
 /// before a bad element rather than discarding the list.
-fn earning_type_ids(params: &RuleParams) -> Vec<i32> {
+fn earning_type_ids(params: &RuleParams) -> Vec<EarningTypeId> {
     let Some(value) = params.get(EARNING_TYPES) else {
         return Vec::new();
     };
@@ -403,8 +408,8 @@ fn earning_type_ids(params: &RuleParams) -> Vec<i32> {
 
     let mut ids = Vec::with_capacity(parsed.len());
     for element in parsed {
-        match element.as_f64() {
-            Some(number) => ids.push(number as i32),
+        match element.as_str().and_then(|id| id.parse().ok()) {
+            Some(id) => ids.push(id),
             // The throw is caught outside the loop, so what is already in the
             // list survives.
             None => break,
@@ -415,6 +420,7 @@ fn earning_type_ids(params: &RuleParams) -> Vec<i32> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, HoursDistributionTypeId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -429,20 +435,20 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::LocalDateTime;
 
-    pub(super) const HOME_JOB: i32 = 1;
-    pub(super) const SECONDARY_JOB: i32 = 7;
-    pub(super) const REGULAR: i32 = 1;
-    pub(super) const OVERTIME: i32 = 2;
+    pub(super) const HOME_JOB: JobId = JobId::from_u128(1);
+    pub(super) const SECONDARY_JOB: JobId = JobId::from_u128(7);
+    pub(super) const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    pub(super) const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
 
     /// Jobs by id — the home job has no parent, the secondary one sits under
     /// labor structure 45.
     pub(super) struct Jobs;
 
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             match id {
-                HOME_JOB => Some(LaborStructure::new(HOME_JOB, 1, "home", "H", None)),
-                SECONDARY_JOB => Some(LaborStructure::new(SECONDARY_JOB, 1, "sec", "S", Some(45))),
+                id if id == HOME_JOB.into() => Some(LaborStructure::new(id, PropertyId::from_u128(1), "home", "H", None)),
+                id if id == SECONDARY_JOB.into() => Some(LaborStructure::new(id, PropertyId::from_u128(1), "sec", "S", Some(LaborStructureId::from_u128(45)))),
                 _ => None,
             }
         }
@@ -453,33 +459,33 @@ mod tests {
 
     impl EmployeeEarningPort for NoHistory {
         fn save(&mut self, _earning: EmployeeEarning) {}
-        fn remove(&mut self, _earning_id: i32) {}
+        fn remove(&mut self, _earning_id: EmployeeEarningId) {}
         fn earning_hours_for_period_and_types(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _period: &DateRange,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> Option<f64> {
             None
         }
 
         fn banked_rate_for_rule(
             &self,
-            _employee_id: i32,
-            _hours_earning_type_id: i32,
-            _cost_earning_type_id: i32,
+            _employee_id: EmployeeId,
+            _hours_earning_type_id: EarningTypeId,
+            _cost_earning_type_id: EarningTypeId,
         ) -> Option<f64> {
             None
         }
     }
 
     impl EmployeeShiftPort for NoHistory {
-        fn net_actual_hours_in_period(&self, _employee_id: i32, _period: &DateRange) -> f64 {
+        fn net_actual_hours_in_period(&self, _employee_id: EmployeeId, _period: &DateRange) -> f64 {
             0.0
         }
         fn is_scheduled(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _date_time: LocalDateTime,
             _grace_pre_schedule: i32,
             _grace_post_schedule: i32,
@@ -488,7 +494,7 @@ mod tests {
         }
         fn net_and_ot_hours_for_period(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _period: &DateRange,
             _shift_type: ShiftType,
             _home_dept_only: bool,
@@ -511,10 +517,10 @@ mod tests {
     }
 
     pub(super) fn employee() -> Employee {
-        let status = |id: i32, job: i32, home: bool| {
+        let status = |id: EmployeeJobStatusId, job: JobId, home: bool| {
             EmployeeJobStatus::new(
                 id,
-                1,
+                EmployeeId::from_u128(1),
                 job,
                 jan(1).minus_days(365),
                 jan(7),
@@ -525,26 +531,26 @@ mod tests {
         };
 
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
-            vec![status(1, HOME_JOB, true), status(2, SECONDARY_JOB, false)],
+            vec![status(EmployeeJobStatusId::from_u128(1), HOME_JOB, true), status(EmployeeJobStatusId::from_u128(2), SECONDARY_JOB, false)],
         )
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
     }
 
     pub(super) fn shift(
-        id: i32,
-        job_id: i32,
+        id: EmployeeShiftId,
+        job_id: JobId,
         shift_date: LocalDate,
         distributions: Vec<HoursDistribution>,
     ) -> EmployeeShift {
         EmployeeShift::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             job_id,
             shift_date,
             crate::common::enums::shift_type::ShiftType::Actual,
@@ -568,13 +574,13 @@ mod tests {
         for (key, value) in params {
             rule_params.set(*key, *value);
         }
-        RuleItem::new(5, 1, "", RuleClass::PerMonthOtHdr, rule_params)
+        RuleItem::new(RuleItemId::from_u128(5), RuleSetId::from_u128(1), "", RuleClass::PerMonthOtHdr, rule_params)
     }
 
     pub(super) fn rows(
         card: &TimeCardData,
         shift_index: usize,
-    ) -> Vec<(LocalDate, Option<i32>, f64)> {
+    ) -> Vec<(LocalDate, Option<HoursDistributionTypeId>, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -582,10 +588,10 @@ mod tests {
             .collect()
     }
 
-    pub(super) fn earning(hours: f64, date: LocalDate, type_id: i32) -> EmployeeEarning {
+    pub(super) fn earning(hours: f64, date: LocalDate, type_id: EarningTypeId) -> EmployeeEarning {
         EmployeeEarning::new(
-            1,
-            1,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(1),
             HOME_JOB,
             type_id,
             date,
@@ -652,7 +658,7 @@ mod tests {
 
     #[test]
     fn a_month_under_its_contract_pays_nothing() {
-        let mut card = card(vec![shift(1, HOME_JOB, jan(1), vec![regular(jan(1), 8.0)])]);
+        let mut card = card(vec![shift(EmployeeShiftId::from_u128(1), HOME_JOB, jan(1), vec![regular(jan(1), 8.0)])]);
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "160.0")]));
 
@@ -662,7 +668,7 @@ mod tests {
     #[test]
     fn a_distribution_outside_the_work_week_is_skipped() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             HOME_JOB,
             jan(1),
             vec![regular(jan(1), 8.0), regular(jan(20), 50.0)],
@@ -681,8 +687,8 @@ mod tests {
         // A prior shift inside the month contributes nothing, because the
         // seeding range runs from 01-01 back to 2015-12-31.
         let mut card = card(vec![
-            shift(1, HOME_JOB, jan(1), vec![regular(jan(1), 9.0)]),
-            shift(2, HOME_JOB, jan(2), vec![regular(jan(2), 9.0)]),
+            shift(EmployeeShiftId::from_u128(1), HOME_JOB, jan(1), vec![regular(jan(1), 9.0)]),
+            shift(EmployeeShiftId::from_u128(2), HOME_JOB, jan(2), vec![regular(jan(2), 9.0)]),
         ]);
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "10")]));
@@ -698,12 +704,12 @@ mod tests {
     #[test]
     fn a_salaried_exempt_shift_is_skipped() {
         let exempt = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 HOME_JOB,
                 jan(1).minus_days(365),
                 jan(7),
@@ -713,7 +719,7 @@ mod tests {
             )],
         );
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             HOME_JOB,
             jan(1),
             vec![regular(jan(1), 50.0)],
@@ -728,8 +734,8 @@ mod tests {
     #[test]
     fn a_closed_day_is_left_alone_but_still_counts() {
         let mut card = card(vec![
-            shift(1, HOME_JOB, jan(1), vec![regular(jan(1), 12.0)]),
-            shift(2, HOME_JOB, jan(2), vec![regular(jan(2), 4.0)]),
+            shift(EmployeeShiftId::from_u128(1), HOME_JOB, jan(1), vec![regular(jan(1), 12.0)]),
+            shift(EmployeeShiftId::from_u128(2), HOME_JOB, jan(2), vec![regular(jan(2), 4.0)]),
         ])
         .with_calculation_start_date(jan(2));
 
@@ -750,21 +756,21 @@ mod tests {
     #[test]
     fn the_rules_own_json_parser_keeps_what_it_read_before_a_bad_element() {
         // Where `json_ids`, reproducing JSONUtils, would return nothing.
-        let params = item(&[(EARNING_TYPES, "[3,4,{},5]")])
+        let params = item(&[(EARNING_TYPES, "[\"00000000-0000-0000-0000-000000000003\",\"00000000-0000-0000-0000-000000000004\",{},\"00000000-0000-0000-0000-000000000005\"]")])
             .params()
             .fixed(&PerMonthOTHrsRuleConfig.default_values());
 
-        assert_eq!(earning_type_ids(&params), vec![3, 4]);
+        assert_eq!(earning_type_ids(&params), vec![EarningTypeId::from_u128(3), EarningTypeId::from_u128(4)]);
         assert_eq!(
-            crate::common::json_ids::id_list("[3,4,{},5]"),
-            Vec::<i32>::new()
+            crate::common::json_ids::id_list::<EarningTypeId>("[\"00000000-0000-0000-0000-000000000003\",{}]"),
+            Vec::new()
         );
     }
 
     #[test]
     fn a_property_with_no_overtime_bucket_pays_nothing() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             HOME_JOB,
             jan(1),
             vec![regular(jan(1), 50.0)],
@@ -787,6 +793,7 @@ mod tests {
 /// distribution list.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::EmployeeShiftId;
     use super::tests::{
         HOME_JOB, OVERTIME, REGULAR, SECONDARY_JOB, card, earning, item, jan, regular, rows, rule,
         shift, work_week,
@@ -796,8 +803,8 @@ mod java_parity_tests {
     #[test]
     fn rule_gives_ot_when_hours_worked_in_excess_of_the_months_contract_are_worked() {
         let mut card = card(vec![
-            shift(1, HOME_JOB, jan(1), vec![regular(jan(1), 10.0)]),
-            shift(2, HOME_JOB, jan(3), vec![regular(jan(3), 5.0)]),
+            shift(EmployeeShiftId::from_u128(1), HOME_JOB, jan(1), vec![regular(jan(1), 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), HOME_JOB, jan(3), vec![regular(jan(3), 5.0)]),
         ]);
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "10")]));
@@ -812,9 +819,9 @@ mod java_parity_tests {
     #[test]
     fn rule_backfills_on_the_second_day_for_spanning_shifts() {
         let mut card = card(vec![
-            shift(1, HOME_JOB, jan(2), vec![regular(jan(2), 8.0)]),
+            shift(EmployeeShiftId::from_u128(1), HOME_JOB, jan(2), vec![regular(jan(2), 8.0)]),
             shift(
-                2,
+                EmployeeShiftId::from_u128(2),
                 HOME_JOB,
                 jan(3),
                 vec![regular(jan(3), 4.0), regular(jan(4), 4.0)],
@@ -838,8 +845,8 @@ mod java_parity_tests {
     #[test]
     fn home_dept_only_excludes_hours_worked_under_another_parent_labor_structure() {
         let mut card = card(vec![
-            shift(1, HOME_JOB, jan(2), vec![regular(jan(2), 10.0)]),
-            shift(2, SECONDARY_JOB, jan(3), vec![regular(jan(3), 5.0)]),
+            shift(EmployeeShiftId::from_u128(1), HOME_JOB, jan(2), vec![regular(jan(2), 10.0)]),
+            shift(EmployeeShiftId::from_u128(2), SECONDARY_JOB, jan(3), vec![regular(jan(3), 5.0)]),
         ]);
 
         rule().execute(
@@ -859,17 +866,17 @@ mod java_parity_tests {
     #[test]
     fn earnings_of_a_configured_type_count_toward_the_contract() {
         let mut card = card(vec![shift(
-            1,
+            EmployeeShiftId::from_u128(1),
             HOME_JOB,
             jan(1),
             vec![regular(jan(1), 10.0)],
         )])
-        .with_earnings(vec![earning(10.0, jan(1), 3)]);
+        .with_earnings(vec![earning(10.0, jan(1), EarningTypeId::from_u128(3))]);
 
         rule().execute(
             &mut card,
             &work_week(),
-            &item(&[("JAN", "10"), (EARNING_TYPES, "[3]")]),
+            &item(&[("JAN", "10"), (EARNING_TYPES, "[\"00000000-0000-0000-0000-000000000003\"]")]),
         );
 
         assert_eq!(
@@ -884,12 +891,12 @@ mod java_parity_tests {
         let december = LocalDate::of(2015, 12, 31);
         let mut card = card(vec![
             shift(
-                1,
+                EmployeeShiftId::from_u128(1),
                 HOME_JOB,
                 december,
                 vec![regular(december, 5.0), regular(jan(1), 6.0)],
             ),
-            shift(2, HOME_JOB, jan(3), vec![regular(jan(3), 8.0)]),
+            shift(EmployeeShiftId::from_u128(2), HOME_JOB, jan(3), vec![regular(jan(3), 8.0)]),
         ])
         // `workWeek = 2015-12-30..2016-01-05`, the pay period ending 01-05.
         .with_calculation_start_date(LocalDate::of(2015, 12, 30));
@@ -897,7 +904,7 @@ mod java_parity_tests {
         rule().execute(
             &mut card,
             &DateRange::new(LocalDate::of(2015, 12, 30), jan(5)),
-            &item(&[("DEC", "10"), ("JAN", "10"), (EARNING_TYPES, "[3]")]),
+            &item(&[("DEC", "10"), ("JAN", "10"), (EARNING_TYPES, "[\"00000000-0000-0000-0000-000000000003\"]")]),
         );
 
         // Five December hours against a ten hour December contract, and six

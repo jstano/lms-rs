@@ -68,6 +68,7 @@ impl<P: PropertyPort> ScheduleRestrictionRule for MaxHoursPerWeekRule<P> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::employee::Employee;
@@ -78,20 +79,20 @@ mod tests {
 
     struct FixedPeriodEnd(LocalDate);
     impl PropertyPort for FixedPeriodEnd {
-        fn period_end_date(&self, _property_id: i32) -> LocalDate {
+        fn period_end_date(&self, _property_id: PropertyId) -> LocalDate {
             self.0
         }
     }
 
     fn shift(net_hours: f64, shift_date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(1, 100, 1, shift_date, ShiftType::Schedule, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Schedule, Vec::new())
             .with_net_hours(net_hours)
     }
 
     fn rule_item() -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "Max hours per week",
             RuleClass::MaxHoursPerWeekSsr,
             RuleParams::new(),
@@ -99,7 +100,7 @@ mod tests {
     }
 
     fn dataset(shifts: Vec<EmployeeShift>) -> TimeCardData {
-        let employee = Employee::new(1, 1, "", Vec::new());
+        let employee = Employee::new(EmployeeId::from_u128(1), PropertyId::from_u128(1), "", Vec::new());
         TimeCardData::new()
             .with_employee(employee)
             .with_shifts(shifts)

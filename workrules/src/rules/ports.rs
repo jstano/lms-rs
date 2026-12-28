@@ -35,6 +35,7 @@
 //! | `PostPunchResponseLogDAO` | 3 | `getPostPunchResponseLogForDate` | `PostPunchResponseLog` |
 //! | `WatsonUserDAO` | 2 | — | `WatsonUser` |
 
+use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, LaborStructureId, PropertyId, RuleItemId, SalaryDistId, UserId};
 use crate::common::enums::shift_type::ShiftType;
 use crate::entity::accrual_transaction::AccrualTransaction;
 use crate::entity::labor_structure::LaborStructure;
@@ -102,13 +103,13 @@ pub trait PropertyDataPort {
     /// `punch.getEmployeeShift().getJob().getProperty()` — a chain that needs no
     /// lazy loading if only the id is wanted. `Option` replaces the inline
     /// default; every rules call site passes `null` for it anyway.
-    fn value(&self, property_id: i32, key: PropertyDataKey) -> Option<String>;
+    fn value(&self, property_id: PropertyId, key: PropertyDataKey) -> Option<String>;
 
     /// The value as a number. `getValueAsDouble`.
-    fn value_as_double(&self, property_id: i32, key: PropertyDataKey) -> Option<f64>;
+    fn value_as_double(&self, property_id: PropertyId, key: PropertyDataKey) -> Option<f64>;
 
     /// The value as a flag. `getValueAsBoolean`.
-    fn value_as_boolean(&self, property_id: i32, key: PropertyDataKey) -> Option<bool>;
+    fn value_as_boolean(&self, property_id: PropertyId, key: PropertyDataKey) -> Option<bool>;
 }
 
 /// Earning types by id. `EarningTypeDAO`.
@@ -118,13 +119,13 @@ pub trait PropertyDataPort {
 /// to resolve them to price anything.
 pub trait EarningTypePort {
     /// `findByID(int)`.
-    fn find_by_id(&self, id: i32) -> Option<EarningType>;
+    fn find_by_id(&self, id: EarningTypeId) -> Option<EarningType>;
 }
 
 /// Jobs by id. `AssignmentDAO`.
 pub trait LaborStructurePort {
     /// `findByID(int)`.
-    fn find_by_id(&self, id: i32) -> Option<LaborStructure>;
+    fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure>;
 }
 
 /// Reading and writing earnings. `EmployeeEarningDAO`.
@@ -144,15 +145,16 @@ pub trait EmployeeEarningPort {
     }
 
     /// Remove an earning. `makeTransient`.
-    fn remove(&mut self, earning_id: i32);
+    /// An ID that was never stored is ignored.
+    fn remove(&mut self, earning_id: EmployeeEarningId);
 
     /// Total hours in a period across a set of earning types.
     /// `getEarningHoursForPeriodAndTypes`.
     fn earning_hours_for_period_and_types(
         &self,
-        employee_id: i32,
+        employee_id: EmployeeId,
         period: &DateRange,
-        earning_type_ids: &[i32],
+        earning_type_ids: &[EarningTypeId],
     ) -> Option<f64>;
 
     /// An employee's already-banked cost-over-hours rate for a pair of accrual
@@ -166,9 +168,9 @@ pub trait EmployeeEarningPort {
     /// division undefined).
     fn banked_rate_for_rule(
         &self,
-        employee_id: i32,
-        hours_earning_type_id: i32,
-        cost_earning_type_id: i32,
+        employee_id: EmployeeId,
+        hours_earning_type_id: EarningTypeId,
+        cost_earning_type_id: EarningTypeId,
     ) -> Option<f64>;
 }
 
@@ -181,7 +183,7 @@ pub trait EmployeeEarningPort {
 pub trait PeriodSalaryPort {
     /// The salary earned over the pay period that ends on `period_end_date`.
     /// `getPeriodSalary(Employee, LocalDate)`.
-    fn period_salary(&self, employee_id: i32, period_end_date: LocalDate) -> f64;
+    fn period_salary(&self, employee_id: EmployeeId, period_end_date: LocalDate) -> f64;
 }
 
 /// Persisting a shift. `EmployeeShiftDAO.save`.
@@ -203,13 +205,13 @@ pub trait EmployeeShiftSavePort {
 /// The Java DAO is 1,497 lines; these are the methods the rules tree reaches.
 pub trait EmployeeShiftPort {
     /// Net actual hours worked in a period. `getNetActualHoursInPeriod`.
-    fn net_actual_hours_in_period(&self, employee_id: i32, period: &DateRange) -> f64;
+    fn net_actual_hours_in_period(&self, employee_id: EmployeeId, period: &DateRange) -> f64;
 
     /// Is the employee scheduled at this moment, within grace?
     /// `isScheduled(Employee, LocalDateTime, int, int)`.
     fn is_scheduled(
         &self,
-        employee_id: i32,
+        employee_id: EmployeeId,
         date_time: joda_rs::LocalDateTime,
         grace_pre_schedule: i32,
         grace_post_schedule: i32,
@@ -246,7 +248,7 @@ pub trait EmployeeShiftPort {
     /// collapse into one.
     fn net_and_ot_hours_for_period(
         &self,
-        employee_id: i32,
+        employee_id: EmployeeId,
         period: &DateRange,
         shift_type: ShiftType,
         home_dept_only: bool,
@@ -301,7 +303,7 @@ pub trait MinWagePort {
     ///
     /// `job_id` is `None` where Java passes a null labor structure, which short
     /// circuits to the property's own figure.
-    fn min_wage(&self, property_id: i32, job_id: Option<i32>, effective_date: LocalDate) -> f64;
+    fn min_wage(&self, property_id: PropertyId, job_id: Option<JobId>, effective_date: LocalDate) -> f64;
 }
 
 /// The two minimum-wage figures `SplitShiftDifferentialRateRuleImpl` reads that
@@ -311,7 +313,7 @@ pub trait MinWagePort {
 /// — the property the logged-in user is working in, not the employee's).
 pub trait JobMinWagePort {
     /// `Assignment.getEffectiveMinWage(LocalDate)`; `0.0` when the job has none.
-    fn effective_min_wage(&self, job_id: i32, date: LocalDate) -> f64;
+    fn effective_min_wage(&self, job_id: JobId, date: LocalDate) -> f64;
     /// `CurrentProperty.getProperty().getMinWage()`.
     fn current_property_min_wage(&self) -> f64;
 }
@@ -328,7 +330,7 @@ pub trait HolidayPort {
     /// Callers key the result by date, so a property with two holidays on one
     /// date is a configuration this returns and the caller has to decide about
     /// — Java's caller throws.
-    fn find_all_for_property(&self, property_id: i32) -> Vec<Holiday>;
+    fn find_all_for_property(&self, property_id: PropertyId) -> Vec<Holiday>;
 }
 
 /// How long a run of worked days was already going before the time card starts.
@@ -379,7 +381,7 @@ pub trait EmployeeShiftConsecutiveDaysPort {
     fn prior_consecutive_days_worked_including_earnings(
         &self,
         time_card: &dyn TimeCard,
-        earning_type_ids: &[i32],
+        earning_type_ids: &[EarningTypeId],
     ) -> i32;
 }
 
@@ -392,7 +394,7 @@ pub trait EmployeeShiftConsecutiveDaysPort {
 pub trait PropertyPort {
     /// The end date of the property's current pay period.
     /// `Property.getPeriodEndDate()`.
-    fn period_end_date(&self, property_id: i32) -> LocalDate;
+    fn period_end_date(&self, property_id: PropertyId) -> LocalDate;
 }
 
 /// An employee's unapplied and prior-period accrual transactions.
@@ -407,8 +409,8 @@ pub trait AccrualTransactionPort {
     /// `getTransactionsForEmployeeWithUnappliedHours(int, Collection<Integer>)`.
     fn transactions_for_employee_with_unapplied_hours(
         &self,
-        employee_id: i32,
-        earning_type_ids: &[i32],
+        employee_id: EmployeeId,
+        earning_type_ids: &[EarningTypeId],
     ) -> Vec<AccrualTransaction>;
 
     /// The transaction(s) as of the pay period immediately before the
@@ -418,7 +420,7 @@ pub trait AccrualTransactionPort {
     /// `Weeks(periodEndDate)` internally; the port takes only the employee id,
     /// the same shape [`PropertyPort`] already keeps property-date arithmetic
     /// out of the rules tree for.
-    fn latest_transactions_prior_to_pay_period(&self, employee_id: i32) -> Vec<AccrualTransaction>;
+    fn latest_transactions_prior_to_pay_period(&self, employee_id: EmployeeId) -> Vec<AccrualTransaction>;
 }
 
 /// The three-field raw-SQL aggregate `AvgDayXWeeksRateRuleImpl` loads over a
@@ -451,7 +453,7 @@ pub trait HolidayDataPort {
     /// back that far.
     fn week_start_of_nth_past_worked_week(
         &self,
-        employee_id: i32,
+        employee_id: EmployeeId,
         x_weeks: i32,
         calc_period_end_date: LocalDate,
     ) -> Option<LocalDate>;
@@ -463,7 +465,7 @@ pub trait HolidayDataPort {
     /// `loadEligibleHours` short-circuits on a null `DateRange` before
     /// querying); a window with no matching shifts still queries and comes
     /// back `Some` with every field `None`.
-    fn eligible_hours(&self, employee_id: i32, period: &DateRange) -> Option<EligibleHours>;
+    fn eligible_hours(&self, employee_id: EmployeeId, period: &DateRange) -> Option<EligibleHours>;
 
     /// The employee's per-day hours and dollars across a window, for the
     /// properties given. `loadHolidayEligibilityHours(employeeId, DateRange,
@@ -475,15 +477,15 @@ pub trait HolidayDataPort {
     /// `EmployeeJobStatus` (which carries only a job id) cannot take.
     fn load_holiday_eligibility_hours(
         &self,
-        employee_id: i32,
+        employee_id: EmployeeId,
         period: &DateRange,
-        property_ids: &[i32],
+        property_ids: &[PropertyId],
     ) -> Vec<crate::rules::algorithm::holidayeligibility::hours::HolidayEligibilityHours>;
 
     /// How many distinct dates in the window carry holiday-eligible pay.
     /// `getNumberDatesOfHolidayEligibility(employeeId, DateRange)`. Used only by
     /// `MinDaysRuleImpl`.
-    fn number_dates_of_holiday_eligibility(&self, employee_id: i32, period: &DateRange) -> i32;
+    fn number_dates_of_holiday_eligibility(&self, employee_id: EmployeeId, period: &DateRange) -> i32;
 
     /// As [`load_holiday_eligibility_hours`](Self::load_holiday_eligibility_hours),
     /// also counting the hours of the listed earning types.
@@ -492,10 +494,10 @@ pub trait HolidayDataPort {
     /// only by `AvgHrsWithBeforeAndAfterRuleImpl`.
     fn load_holiday_eligibility_hours_with_other_earnings(
         &self,
-        employee_id: i32,
+        employee_id: EmployeeId,
         period: &DateRange,
-        other_earnings: &[i32],
-        property_ids: &[i32],
+        other_earnings: &[EarningTypeId],
+        property_ids: &[PropertyId],
     ) -> Vec<crate::rules::algorithm::holidayeligibility::hours::HolidayEligibilityHours>;
 }
 
@@ -504,12 +506,12 @@ pub trait EmployeeScheduleLabelPort {
     /// `save(EmployeeScheduleLabel)`.
     fn save(&mut self, label: &crate::entity::employee_schedule_label::EmployeeScheduleLabel);
     /// `removeRuleGeneratedLabelsForPeriod(employeeID, DateRange)`.
-    fn remove_rule_generated_labels_for_period(&mut self, employee_id: i32, period: &DateRange);
+    fn remove_rule_generated_labels_for_period(&mut self, employee_id: EmployeeId, period: &DateRange);
     /// `countEmployeeLabelsMatchingText(employeeID, text, DateRange)`: stored
     /// labels with this text in the period.
     fn count_employee_labels_matching_text(
         &self,
-        employee_id: i32,
+        employee_id: EmployeeId,
         text: &str,
         period: &DateRange,
     ) -> i32;
@@ -536,8 +538,8 @@ pub trait AccrualBalancePort {
     /// `None` where Java returns null (no transaction or projection found).
     fn earliest_accrual_balance_on_or_after(
         &self,
-        employee_id: i32,
-        accrual_earning_type_id: i32,
+        employee_id: EmployeeId,
+        accrual_earning_type_id: EarningTypeId,
         date: LocalDate,
     ) -> Option<AccrualEndingBalance>;
 }
@@ -551,7 +553,7 @@ pub trait AccrualBalancePort {
 /// this date — so that is the question the port answers.
 pub trait CallInAbsencePort {
     /// Whether an approved absence call-in covers a planned shift dated `date`.
-    fn has_approved_absence_call_in(&self, employee_id: i32, date: LocalDate) -> bool;
+    fn has_approved_absence_call_in(&self, employee_id: EmployeeId, date: LocalDate) -> bool;
 }
 
 /// The current moment at the property the user is working in.
@@ -577,8 +579,8 @@ pub trait RawPunchLogPort {
     /// inclusive, if any.
     fn latest_rejected_of_type_within(
         &self,
-        property_id: i32,
-        employee_id: i32,
+        property_id: PropertyId,
+        employee_id: EmployeeId,
         punch_type: crate::common::enums::punch_type::PunchType,
         earliest_start_time: joda_rs::LocalDateTime,
         current_time: joda_rs::LocalDateTime,
@@ -589,8 +591,8 @@ pub trait RawPunchLogPort {
     /// unlike its siblings). Defaults to none.
     fn latest_of_type_within(
         &self,
-        _property_id: i32,
-        _employee_id: i32,
+        _property_id: PropertyId,
+        _employee_id: EmployeeId,
         _punch_type: crate::common::enums::punch_type::PunchType,
         _earliest_start_time: joda_rs::LocalDateTime,
         _current_time: joda_rs::LocalDateTime,
@@ -602,8 +604,8 @@ pub trait RawPunchLogPort {
     /// type, rejected or not, between the two times inclusive. Defaults to none.
     fn first_of_type_within(
         &self,
-        _property_id: i32,
-        _employee_id: i32,
+        _property_id: PropertyId,
+        _employee_id: EmployeeId,
         _punch_type: crate::common::enums::punch_type::PunchType,
         _earliest_start_time: joda_rs::LocalDateTime,
         _current_time: joda_rs::LocalDateTime,
@@ -616,8 +618,8 @@ pub trait RawPunchLogPort {
     /// Defaults to none.
     fn first_non_rejected_of_type_within(
         &self,
-        _property_id: i32,
-        _employee_id: i32,
+        _property_id: PropertyId,
+        _employee_id: EmployeeId,
         _punch_type: crate::common::enums::punch_type::PunchType,
         _earliest_start_time: joda_rs::LocalDateTime,
         _current_time: joda_rs::LocalDateTime,
@@ -632,8 +634,8 @@ pub trait PostPunchResponseLogPort {
     /// answer to this rule item's question on that day, if they gave one.
     fn post_punch_response_log_for_date(
         &self,
-        employee_id: i32,
-        rule_item_id: i32,
+        employee_id: EmployeeId,
+        rule_item_id: RuleItemId,
         date: joda_rs::LocalDate,
     ) -> Option<crate::entity::post_punch_response_log::PostPunchResponseLog>;
 }
@@ -646,10 +648,10 @@ pub trait ActualLaborStructureLogPort {
     fn log_actual_labor_structure(
         &self,
         emp_id: &str,
-        labor_structure_id: i32,
-        user_id: i32,
+        labor_structure_id: LaborStructureId,
+        user_id: UserId,
         effective_on: joda_rs::LocalDateTime,
-        property_id: i32,
+        property_id: PropertyId,
     );
 }
 
@@ -659,7 +661,7 @@ pub trait ActualLaborStructureLogPort {
 /// which `ApproveByScheduleRuleImpl` reads together to stamp an approval.
 pub trait CurrentUserPort {
     /// The id of the signed-in `WatsonUser`.
-    fn watson_user_id(&self) -> i32;
+    fn watson_user_id(&self) -> UserId;
     /// "Now" in the user's own (client) time zone.
     fn client_local_date_time(&self) -> joda_rs::LocalDateTime;
 }
@@ -668,7 +670,7 @@ pub trait CurrentUserPort {
 /// asked for `SCHEDULING_FAIR_WORK_WEEK_CHANGES`.
 pub trait SchedulingPermissionPort {
     /// Is `SCHEDULING_FAIR_WORK_WEEK_CHANGES` among the property's accessible actions?
-    fn can_overwrite_fair_work_week_changes(&self, property_id: i32) -> bool;
+    fn can_overwrite_fair_work_week_changes(&self, property_id: PropertyId) -> bool;
 }
 
 /// Whether an employee is scheduled around a moment. `EmployeeShiftDAO.isScheduled`.
@@ -697,13 +699,13 @@ pub trait OnClockPort {
 /// Looking up a salary distribution. `SalaryDistDAO`.
 pub trait SalaryDistPort {
     /// `findByID(int)`.
-    fn find_by_id(&self, id: i32) -> Option<crate::entity::salary_dist::SalaryDist>;
+    fn find_by_id(&self, id: SalaryDistId) -> Option<crate::entity::salary_dist::SalaryDist>;
 }
 
 /// The id of the property the user is working in. `CurrentProperty.getProperty().getID()`.
 pub trait CurrentPropertyIdPort {
     /// The property's id.
-    fn property_id(&self) -> i32;
+    fn property_id(&self) -> PropertyId;
 }
 
 /// The property the user is working in (not the employee's). `CurrentProperty`.
@@ -720,13 +722,13 @@ mod tests {
     struct FakePropertyData(HashMap<&'static str, String>);
 
     impl PropertyDataPort for FakePropertyData {
-        fn value(&self, _property_id: i32, key: PropertyDataKey) -> Option<String> {
+        fn value(&self, _property_id: PropertyId, key: PropertyDataKey) -> Option<String> {
             self.0.get(key.key()).cloned()
         }
-        fn value_as_double(&self, property_id: i32, key: PropertyDataKey) -> Option<f64> {
+        fn value_as_double(&self, property_id: PropertyId, key: PropertyDataKey) -> Option<f64> {
             self.value(property_id, key)?.parse().ok()
         }
-        fn value_as_boolean(&self, property_id: i32, key: PropertyDataKey) -> Option<bool> {
+        fn value_as_boolean(&self, property_id: PropertyId, key: PropertyDataKey) -> Option<bool> {
             Some(self.value(property_id, key)?.eq_ignore_ascii_case("true"))
         }
     }
@@ -737,22 +739,22 @@ mod tests {
         fn save(&mut self, earning: EmployeeEarning) {
             self.0.push(earning);
         }
-        fn remove(&mut self, earning_id: i32) {
+        fn remove(&mut self, earning_id: EmployeeEarningId) {
             self.0.retain(|e| e.id() != earning_id);
         }
         fn earning_hours_for_period_and_types(
             &self,
-            _employee_id: i32,
+            _employee_id: EmployeeId,
             _period: &DateRange,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> Option<f64> {
             Some(self.0.iter().map(EmployeeEarning::hours).sum())
         }
         fn banked_rate_for_rule(
             &self,
-            _employee_id: i32,
-            _hours_earning_type_id: i32,
-            _cost_earning_type_id: i32,
+            _employee_id: EmployeeId,
+            _hours_earning_type_id: EarningTypeId,
+            _cost_earning_type_id: EarningTypeId,
         ) -> Option<f64> {
             None
         }
@@ -771,7 +773,7 @@ mod tests {
     fn an_unset_property_value_is_none() {
         let data = FakePropertyData(HashMap::new());
         assert_eq!(
-            data.value(11, PropertyDataKey::PunchRoundingThreshold),
+            data.value(PropertyId::from_u128(11), PropertyDataKey::PunchRoundingThreshold),
             None
         );
     }
@@ -784,15 +786,15 @@ mod tests {
         ]));
 
         assert_eq!(
-            data.value(11, PropertyDataKey::PunchRoundingThreshold),
+            data.value(PropertyId::from_u128(11), PropertyDataKey::PunchRoundingThreshold),
             Some("15".to_string())
         );
         assert_eq!(
-            data.value_as_double(11, PropertyDataKey::PunchRoundingThreshold),
+            data.value_as_double(PropertyId::from_u128(11), PropertyDataKey::PunchRoundingThreshold),
             Some(15.0)
         );
         assert_eq!(
-            data.value_as_boolean(11, PropertyDataKey::ValidateOvertime),
+            data.value_as_boolean(PropertyId::from_u128(11), PropertyDataKey::ValidateOvertime),
             Some(true)
         );
     }
@@ -806,7 +808,7 @@ mod tests {
         )]));
 
         let raw = data
-            .value(11, PropertyDataKey::PunchRoundingThreshold)
+            .value(PropertyId::from_u128(11), PropertyDataKey::PunchRoundingThreshold)
             .unwrap();
         let parts: Vec<_> = raw.split(',').collect();
 
@@ -821,20 +823,20 @@ mod tests {
 
         port.save_all(vec![
             EmployeeEarning::new(
-                1,
-                100,
-                200,
-                5,
+                EmployeeEarningId::from_u128(1),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(200),
+                EarningTypeId::from_u128(5),
                 joda_rs::LocalDate::of(2010, 1, 2),
                 8.0,
                 12.5,
                 EarningSource::Rule,
             ),
             EmployeeEarning::new(
-                2,
-                100,
-                200,
-                5,
+                EmployeeEarningId::from_u128(2),
+                EmployeeId::from_u128(100),
+                JobId::from_u128(200),
+                EarningTypeId::from_u128(5),
                 joda_rs::LocalDate::of(2010, 1, 3),
                 4.0,
                 12.5,
@@ -844,8 +846,8 @@ mod tests {
 
         assert_eq!(port.0.len(), 2);
 
-        port.remove(1);
+        port.remove(EmployeeEarningId::from_u128(1));
         assert_eq!(port.0.len(), 1);
-        assert_eq!(port.0[0].id(), 2);
+        assert_eq!(port.0[0].id(), EmployeeEarningId::from_u128(2));
     }
 }

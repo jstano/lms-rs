@@ -910,7 +910,7 @@ mod tests {
         let defaults = HolidayDTHrsRuleConfig.default_values();
 
         assert_eq!(defaults.get(HOLIDAY_TYPES_PROP), Some("[]"));
-        assert!(ids_for_key(HOLIDAY_TYPES_PROP, &defaults).is_empty());
+        assert!(ids_for_key::<ids::HolidayTypeId>(HOLIDAY_TYPES_PROP, &defaults).is_empty());
     }
 
     #[test]
@@ -943,7 +943,7 @@ mod tests {
 
         assert_eq!(defaults.get(WEEKLY_LIMIT_PROP), Some("40.0"));
         assert!(!defaults.bool_at(CHECK_7I));
-        assert!(ids_for_key(OT_HOURS_EARNINGS_PROP, &defaults).is_empty());
+        assert!(ids_for_key::<ids::EarningTypeId>(OT_HOURS_EARNINGS_PROP, &defaults).is_empty());
         assert!(WeeklyOTHrsRuleConfig.validate(&defaults).is_empty());
     }
 
@@ -1084,8 +1084,8 @@ mod tests {
 
         assert_eq!(defaults.double_at(WEEKLY_CONTRACT_HOURS), 39.0);
         assert!(!defaults.bool_at(HOME_DEPT_ONLY));
-        assert!(ids_for_key(EARNING_TYPES, &defaults).is_empty());
-        assert!(ids_for_key(HOLIDAY_TYPES_PROP, &defaults).is_empty());
+        assert!(ids_for_key::<ids::EarningTypeId>(EARNING_TYPES, &defaults).is_empty());
+        assert!(ids_for_key::<ids::HolidayTypeId>(HOLIDAY_TYPES_PROP, &defaults).is_empty());
     }
 
     #[test]

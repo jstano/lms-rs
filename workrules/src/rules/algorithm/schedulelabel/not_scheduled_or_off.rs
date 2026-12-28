@@ -54,6 +54,7 @@ impl<L: EmployeeScheduleLabelPort> ScheduleLabelRule for NotScheduledOrOffRule<L
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, TimeOffTypeId};
     use super::*;
     use crate::common::enums::label_source::LabelSource;
     use crate::common::enums::shift_type::ShiftType;
@@ -92,10 +93,10 @@ mod tests {
         let (n, saved) = run(vec![], vec![], vec![], test_label());
         assert_eq!(n, 1);
         let label = saved.saved.borrow()[0].clone();
-        assert_eq!(label.rule_item_id(), Some(1234));
+        assert_eq!(label.rule_item_id(), Some(RuleItemId::from_u128(1234)));
         assert_eq!(label.source(), LabelSource::Rule);
         assert_eq!(label.date(), today());
-        assert_eq!(label.employee_id(), 1111);
+        assert_eq!(label.employee_id(), EmployeeId::from_u128(1111));
         assert_eq!(label.label(), "test");
     }
 
@@ -109,13 +110,13 @@ mod tests {
 
     #[test]
     fn label_is_not_created_if_employee_is_scheduled() {
-        let shift = EmployeeShift::new(1, 1111, 1, today(), ShiftType::Actual, Vec::new());
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1111), JobId::from_u128(1), today(), ShiftType::Actual, Vec::new());
         assert_eq!(run(vec![shift], vec![], vec![], test_label()).0, 0);
     }
 
     #[test]
     fn label_is_not_created_if_one_already_exists() {
-        let existing = EmployeeScheduleLabel::new(1111, today(), "x", LabelSource::Manual);
+        let existing = EmployeeScheduleLabel::new(EmployeeId::from_u128(1111), today(), "x", LabelSource::Manual);
         assert_eq!(run(vec![], vec![existing], vec![], test_label()).0, 0);
     }
 
@@ -143,11 +144,11 @@ mod tests {
             (true, back, back, P, 11),
         ];
         for (i, (create, start, end, status, kind)) in rows.into_iter().enumerate() {
-            let params = rule_params! { SCHEDULE_LABEL => "test", TIME_OFF_TYPES => "[1,2,3,4]" };
+            let params = rule_params! { SCHEDULE_LABEL => "test", TIME_OFF_TYPES => "[\"00000000-0000-0000-0000-000000000001\",\"00000000-0000-0000-0000-000000000002\",\"00000000-0000-0000-0000-000000000003\",\"00000000-0000-0000-0000-000000000004\"]" };
             let (n, _) = run(
                 vec![],
                 vec![],
-                vec![EmployeeTimeOff::new(start, end, status, kind)],
+                vec![EmployeeTimeOff::new(start, end, status, TimeOffTypeId::from_u128((kind) as u128))],
                 params,
             );
             assert_eq!(n, usize::from(create), "row {i}");

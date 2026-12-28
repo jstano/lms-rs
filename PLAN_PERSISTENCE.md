@@ -196,7 +196,7 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
   `uuid` and `Ord`, so stored IDs can be loaded and sorted, and `LaborStructureId`
 - [x] `forecaster`: `i32` newtypes and fields to the shared `Uuid` newtypes
 - [x] `scheduler`: `i32` IDs to the shared newtypes
-- [ ] `workrules`: `i32` IDs to the shared newtypes
+- [x] `workrules`: `i32` IDs to the shared newtypes
 - [ ] Check for logic that relies on integer IDs: ordering, tie-breaks, `0` or `-1` sentinels
 
 ## Phase 5: Match Rust types to the schema
@@ -231,6 +231,19 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 4, `workrules`
+
+- All IDs are `ids` newtypes. The seeded `hours_distribution_type` IDs match `schema.xml`.
+- Decided: don't copy Java where Rust has a better way. "Not set" is `Option`, not a nil UUID or
+  `0`, and a rule with no earning type configured creates no earning. The divergences are under
+  "IDs are UUIDs" in `workrules/src/PARITY_AUDIT.md`.
+- Rule parameters and pay-set JSON now hold IDs as UUID strings.
+- Fixed a port bug: split shifts all had ID `0`.
+- Rule tests that don't care which earning type is configured use `RuleParams::or_nil_id`.
+- Left: the integer-ID check. Known to look at: distribution type IDs no longer sort as
+  regular, overtime, double time (the seeds put double time first). Only test helpers sorted on
+  them; check nothing else does.
 
 ### 2026-12-27: Phase 4, `scheduler`
 

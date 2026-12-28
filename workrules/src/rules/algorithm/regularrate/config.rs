@@ -27,6 +27,7 @@
 //! actually carries `selectedHoursDistributionTypes`. Reading the class
 //! hierarchy would have gotten this wrong; reading the method bodies did not.
 
+use ids::{HoursDistributionTypeId, ShiftCategoryId};
 use crate::common::json_ids::ids_for_key;
 use crate::rules::params::RuleParams;
 use crate::rules::rule_class::RuleClass;
@@ -47,7 +48,8 @@ pub fn regular_rate_default_values() -> RuleParams {
 /// distribution type must be selected.
 pub fn regular_rate_validate(params: &RuleParams) -> ValidationResults {
     let mut results = ValidationResults::new();
-    if ids_for_key(SELECTED_HOURS_DISTRIBUTION_TYPES, params).is_empty() {
+    if ids_for_key::<HoursDistributionTypeId>(SELECTED_HOURS_DISTRIBUTION_TYPES, params)
+        .is_empty() {
         results.push(
             "Selected Hours Distribution Types must have at least one hours distribution type configured."
                 .to_string(),
@@ -154,7 +156,7 @@ pub fn shift_category_base_default_values() -> RuleParams {
 /// `ShiftCategoryRegRateRuleBaseConfig.validateProperties()`.
 pub fn shift_category_base_validate(params: &RuleParams) -> ValidationResults {
     let mut results = ValidationResults::new();
-    if ids_for_key(SHIFT_CATEGORIES, params).is_empty() {
+    if ids_for_key::<ShiftCategoryId>(SHIFT_CATEGORIES, params).is_empty() {
         results
             .push("Shift Categories must have at least one shift category selected.".to_string());
     }
@@ -272,8 +274,8 @@ mod tests {
     fn job_reg_rate_defaults_to_no_selected_types() {
         let defaults = JobRegRateRuleConfig.default_values();
         assert_eq!(
-            ids_for_key(SELECTED_HOURS_DISTRIBUTION_TYPES, &defaults),
-            Vec::<i32>::new()
+            ids_for_key::<ids::HoursDistributionTypeId>(SELECTED_HOURS_DISTRIBUTION_TYPES, &defaults),
+            Vec::new()
         );
     }
 
@@ -287,7 +289,7 @@ mod tests {
         );
 
         let mut params = RuleParams::new();
-        params.set(SELECTED_HOURS_DISTRIBUTION_TYPES, "[1]");
+        params.set(SELECTED_HOURS_DISTRIBUTION_TYPES, "[\"00000000-0000-0000-0000-000000000001\"]");
         assert!(JobRegRateRuleConfig.validate(&params).is_empty());
     }
 
@@ -310,7 +312,7 @@ mod tests {
     #[test]
     fn factor_job_rejects_a_negative_factor() {
         let mut params = FactorJobRegRateRuleConfig.default_values();
-        params.set(SELECTED_HOURS_DISTRIBUTION_TYPES, "[1]");
+        params.set(SELECTED_HOURS_DISTRIBUTION_TYPES, "[\"00000000-0000-0000-0000-000000000001\"]");
         params.set(WAGE_FACTOR_PROP, "-1.0");
         assert_eq!(FactorJobRegRateRuleConfig.validate(&params).len(), 1);
     }
@@ -357,7 +359,7 @@ mod tests {
     #[test]
     fn shift_category_reg_rate_rejects_a_nonzero_fixed_rate_when_not_in_use() {
         let mut params = ShiftCategoryRegRateRuleConfig.default_values();
-        params.set(SHIFT_CATEGORIES, "[1]");
+        params.set(SHIFT_CATEGORIES, "[\"00000000-0000-0000-0000-000000000001\"]");
         params.set(USE_FIXED_RATE_PROP, "false");
         params.set(FIXED_RATE, "5.0");
 
@@ -367,7 +369,7 @@ mod tests {
     #[test]
     fn shift_category_reg_rate_rejects_a_negative_multiplier() {
         let mut params = ShiftCategoryRegRateRuleConfig.default_values();
-        params.set(SHIFT_CATEGORIES, "[1]");
+        params.set(SHIFT_CATEGORIES, "[\"00000000-0000-0000-0000-000000000001\"]");
         params.set(JOB_RATE_MULTIPLIER_PROP, "-0.5");
 
         assert_eq!(ShiftCategoryRegRateRuleConfig.validate(&params).len(), 1);
@@ -384,7 +386,7 @@ mod tests {
     #[test]
     fn combination_jobs_rejects_a_zero_threshold() {
         let mut params = CombinationJobsRegRateRuleConfig.default_values();
-        params.set(SELECTED_HOURS_DISTRIBUTION_TYPES, "[1]");
+        params.set(SELECTED_HOURS_DISTRIBUTION_TYPES, "[\"00000000-0000-0000-0000-000000000001\"]");
         params.set(HOURS_THRESHOLD, "0");
 
         assert_eq!(CombinationJobsRegRateRuleConfig.validate(&params).len(), 1);

@@ -43,6 +43,7 @@
 //! duplicate key. Two holidays of different types on one date at one property
 //! is a configuration the DAO can return and this collector cannot survive.
 
+use ids::{HolidayTypeId, PropertyId};
 use crate::common::json_ids::ids_for_key;
 use crate::entity::hours_distribution_type::HoursDistributionType;
 use crate::entity::rule_item::RuleItem;
@@ -85,7 +86,10 @@ impl<P: HolidayPort> HolidayDTHrsRule<P> {
     /// Java's `toMap` throws when a property has two holidays on one date;
     /// here the last one read wins. Neither behaviour is specified, and a
     /// panic in a rule engine is worse than an arbitrary pick.
-    fn holidays_for_property(&self, property_id: i32) -> HashMap<LocalDate, i32> {
+    fn holidays_for_property(
+        &self,
+        property_id: PropertyId,
+    ) -> HashMap<LocalDate, HolidayTypeId> {
         self.holidays
             .find_all_for_property(property_id)
             .into_iter()
@@ -108,7 +112,7 @@ impl<P: HolidayPort> HoursDistributionRule for HolidayDTHrsRule<P> {
 
         // One lookup per distinct property named by the selected distributions,
         // which is Java's `computeIfAbsent` over the same set.
-        let mut holidays_by_property: HashMap<i32, HashMap<LocalDate, i32>> = HashMap::new();
+        let mut holidays_by_property: HashMap<PropertyId, HashMap<LocalDate, HolidayTypeId>> = HashMap::new();
 
         let on_a_configured_holiday: Vec<(usize, usize)> = regular
             .into_iter()
@@ -120,7 +124,9 @@ impl<P: HolidayPort> HoursDistributionRule for HolidayDTHrsRule<P> {
             .filter(|&(shift_index, distribution_index)| {
                 let distribution =
                     &time_card.shifts()[shift_index].hours_distributions()[distribution_index];
-                let property_id = distribution.property_id();
+                let Some(property_id) = distribution.property_id() else {
+                    return false;
+                };
 
                 holidays_by_property
                     .entry(property_id)
@@ -150,6 +156,7 @@ impl<P: HolidayPort> HoursDistributionRule for HolidayDTHrsRule<P> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, HolidayId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::employee_shift::EmployeeShift;
@@ -159,14 +166,14 @@ mod tests {
     use crate::rule_params;
     use crate::rules::rule_class::RuleClass;
 
-    const PROPERTY: i32 = 1;
-    const OTHER_PROPERTY: i32 = 2;
-    const FEDERAL: i32 = 1;
+    const PROPERTY: PropertyId = PropertyId::from_u128(1);
+    const OTHER_PROPERTY: PropertyId = PropertyId::from_u128(2);
+    const FEDERAL: HolidayTypeId = HolidayTypeId::from_u128(1);
 
     struct Holidays(Vec<Holiday>);
 
     impl HolidayPort for Holidays {
-        fn find_all_for_property(&self, property_id: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, property_id: PropertyId) -> Vec<Holiday> {
             self.0
                 .iter()
                 .filter(|holiday| holiday.property_id() == property_id)
@@ -181,19 +188,19 @@ mod tests {
 
     fn rule_item(holiday_types: &str) -> RuleItem {
         RuleItem::new(
-            7,
-            1,
+            RuleItemId::from_u128(7),
+            RuleSetId::from_u128(1),
             "Holiday DT",
             RuleClass::HolidayDtHdr,
             rule_params! { HOLIDAY_TYPES_PROP => holiday_types },
         )
     }
 
-    fn shift(property_id: i32, distributions: Vec<HoursDistribution>) -> EmployeeShift {
+    fn shift(property_id: PropertyId, distributions: Vec<HoursDistribution>) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 4),
             ShiftType::Actual,
             Vec::new(),
@@ -219,9 +226,9 @@ mod tests {
             TimeCardData::new().with_shifts(vec![shift(PROPERTY, vec![regular(date, 8.0)])]);
 
         HolidayDTHrsRule::new(Holidays(vec![Holiday::new(
-            10, PROPERTY, date, "New Year", FEDERAL,
+            HolidayId::from_u128(10), PROPERTY, date, "New Year", FEDERAL,
         )]))
-        .execute(&mut card, &week(), &rule_item("[1,2,3]"));
+        .execute(&mut card, &week(), &rule_item("[\"00000000-0000-0000-0000-000000000001\",\"00000000-0000-0000-0000-000000000002\",\"00000000-0000-0000-0000-000000000003\"]"));
 
         let distributions = card.shifts()[0].hours_distributions();
 
@@ -249,13 +256,13 @@ mod tests {
             TimeCardData::new().with_shifts(vec![shift(PROPERTY, vec![regular(date, 8.0)])]);
 
         HolidayDTHrsRule::new(Holidays(vec![Holiday::new(
-            10, PROPERTY, date, "", FEDERAL,
+            HolidayId::from_u128(10), PROPERTY, date, "", FEDERAL,
         )]))
-        .execute(&mut card, &week(), &rule_item("[1]"));
+        .execute(&mut card, &week(), &rule_item("[\"00000000-0000-0000-0000-000000000001\"]"));
 
         let double_time = &card.shifts()[0].hours_distributions()[1];
 
-        assert_eq!(double_time.hours_rule_item_id(), Some(7));
+        assert_eq!(double_time.hours_rule_item_id(), Some(RuleItemId::from_u128(7)));
         assert_eq!(double_time.original_hours(), 0.0);
         assert_eq!(
             double_time.base_rate(),
@@ -272,11 +279,11 @@ mod tests {
         let mut card =
             TimeCardData::new().with_shifts(vec![shift(PROPERTY, vec![regular(date, 8.0)])]);
         let rule = HolidayDTHrsRule::new(Holidays(vec![Holiday::new(
-            10, PROPERTY, date, "", FEDERAL,
+            HolidayId::from_u128(10), PROPERTY, date, "", FEDERAL,
         )]));
 
-        rule.execute(&mut card, &week(), &rule_item("[1]"));
-        rule.execute(&mut card, &week(), &rule_item("[1]"));
+        rule.execute(&mut card, &week(), &rule_item("[\"00000000-0000-0000-0000-000000000001\"]"));
+        rule.execute(&mut card, &week(), &rule_item("[\"00000000-0000-0000-0000-000000000001\"]"));
 
         let distributions = card.shifts()[0].hours_distributions();
 
@@ -297,10 +304,10 @@ mod tests {
             TimeCardData::new().with_shifts(vec![shift(OTHER_PROPERTY, vec![regular(date, 8.0)])]);
 
         HolidayDTHrsRule::new(Holidays(vec![
-            Holiday::new(10, PROPERTY, date, "", FEDERAL),
-            Holiday::new(11, OTHER_PROPERTY, LocalDate::of(2010, 7, 4), "", FEDERAL),
+            Holiday::new(HolidayId::from_u128(10), PROPERTY, date, "", FEDERAL),
+            Holiday::new(HolidayId::from_u128(11), OTHER_PROPERTY, LocalDate::of(2010, 7, 4), "", FEDERAL),
         ]))
-        .execute(&mut card, &week(), &rule_item("[1]"));
+        .execute(&mut card, &week(), &rule_item("[\"00000000-0000-0000-0000-000000000001\"]"));
 
         assert_eq!(
             card.shifts()[0].hours_distributions().len(),
@@ -316,14 +323,14 @@ mod tests {
             TimeCardData::new().with_shifts(vec![shift(PROPERTY, vec![regular(date, 8.0)])]);
 
         HolidayDTHrsRule::new(Holidays(vec![Holiday::new(
-            10, PROPERTY, date, "", FEDERAL,
+            HolidayId::from_u128(10), PROPERTY, date, "", FEDERAL,
         )]))
         .execute(
             &mut card,
             &week(),
             &RuleItem::new(
-                7,
-                1,
+                RuleItemId::from_u128(7),
+                RuleSetId::from_u128(1),
                 "Holiday DT",
                 RuleClass::HolidayDtHdr,
                 crate::rules::params::RuleParams::new(),
@@ -345,10 +352,10 @@ mod tests {
             TimeCardData::new().with_shifts(vec![shift(PROPERTY, vec![regular(date, 8.0)])]);
 
         HolidayDTHrsRule::new(Holidays(vec![
-            Holiday::new(10, PROPERTY, date, "One", 9),
-            Holiday::new(11, PROPERTY, date, "Two", FEDERAL),
+            Holiday::new(HolidayId::from_u128(10), PROPERTY, date, "One", HolidayTypeId::from_u128(9)),
+            Holiday::new(HolidayId::from_u128(11), PROPERTY, date, "Two", FEDERAL),
         ]))
-        .execute(&mut card, &week(), &rule_item("[1]"));
+        .execute(&mut card, &week(), &rule_item("[\"00000000-0000-0000-0000-000000000001\"]"));
 
         assert_eq!(card.shifts()[0].hours_distributions().len(), 2);
     }
@@ -362,9 +369,9 @@ mod tests {
         )]);
 
         HolidayDTHrsRule::new(Holidays(vec![Holiday::new(
-            10, PROPERTY, date, "", FEDERAL,
+            HolidayId::from_u128(10), PROPERTY, date, "", FEDERAL,
         )]))
-        .execute(&mut card, &week(), &rule_item("[1]"));
+        .execute(&mut card, &week(), &rule_item("[\"00000000-0000-0000-0000-000000000001\"]"));
 
         let distributions = card.shifts()[0].hours_distributions();
 
@@ -385,6 +392,7 @@ mod tests {
 /// third case, where the mock shifts the period a day later on purpose.
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::{EmployeeId, EmployeeShiftId, HolidayId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::employee_shift::EmployeeShift;
@@ -395,9 +403,9 @@ mod java_parity_tests {
     use crate::rules::rule_class::RuleClass;
 
     /// `new Property(id: 1, name: 'jobProperty', ...)`.
-    const PROPERTY: i32 = 1;
+    const PROPERTY: PropertyId = PropertyId::from_u128(1);
     /// `new Assignment(id: 2, name: 'job', property: property)`.
-    const JOB: i32 = 2;
+    const JOB: JobId = JobId::from_u128(2);
 
     /// `static today = LocalDate.now()`, pinned.
     fn today() -> LocalDate {
@@ -416,7 +424,7 @@ mod java_parity_tests {
     struct Holidays(Vec<Holiday>);
 
     impl HolidayPort for Holidays {
-        fn find_all_for_property(&self, property_id: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, property_id: PropertyId) -> Vec<Holiday> {
             self.0
                 .iter()
                 .filter(|holiday| holiday.property_id() == property_id)
@@ -428,11 +436,11 @@ mod java_parity_tests {
     /// `new RuleItem(params: [(HOLIDAY_TYPES_PROP): '[1,2,3]'])`.
     fn rule_item() -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "",
             RuleClass::HolidayDtHdr,
-            rule_params! { HOLIDAY_TYPES_PROP => "[1,2,3]" },
+            rule_params! { HOLIDAY_TYPES_PROP => "[\"00000000-0000-0000-0000-000000000001\",\"00000000-0000-0000-0000-000000000002\",\"00000000-0000-0000-0000-000000000003\"]" },
         )
     }
 
@@ -447,7 +455,7 @@ mod java_parity_tests {
     }
 
     fn shift(shift_date: LocalDate, distributions: Vec<HoursDistribution>) -> EmployeeShift {
-        EmployeeShift::new(1, 1, JOB, shift_date, ShiftType::Actual, Vec::new())
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_property_id(PROPERTY)
             .with_hours_distributions(distributions)
     }
@@ -465,7 +473,7 @@ mod java_parity_tests {
         // The holiday is of type 10; the rule item selects 1, 2 and 3.
         let mut card = card(shift(today(), vec![distribution(today(), 8.0)]), today());
 
-        HolidayDTHrsRule::new(Holidays(vec![Holiday::new(10, PROPERTY, today(), "", 10)])).execute(
+        HolidayDTHrsRule::new(Holidays(vec![Holiday::new(HolidayId::from_u128(10), PROPERTY, today(), "", HolidayTypeId::from_u128(10))])).execute(
             &mut card,
             &work_week(),
             &rule_item(),
@@ -482,7 +490,7 @@ mod java_parity_tests {
             today(),
         );
 
-        HolidayDTHrsRule::new(Holidays(vec![Holiday::new(1, PROPERTY, today(), "", 1)])).execute(
+        HolidayDTHrsRule::new(Holidays(vec![Holiday::new(HolidayId::from_u128(1), PROPERTY, today(), "", HolidayTypeId::from_u128(1))])).execute(
             &mut card,
             &work_week(),
             &rule_item(),
@@ -497,7 +505,7 @@ mod java_parity_tests {
         // closed even though the holiday matches.
         let mut card = card(shift(today(), vec![distribution(today(), 8.0)]), tomorrow());
 
-        HolidayDTHrsRule::new(Holidays(vec![Holiday::new(1, PROPERTY, today(), "", 1)])).execute(
+        HolidayDTHrsRule::new(Holidays(vec![Holiday::new(HolidayId::from_u128(1), PROPERTY, today(), "", HolidayTypeId::from_u128(1))])).execute(
             &mut card,
             &work_week(),
             &rule_item(),
@@ -518,7 +526,7 @@ mod java_parity_tests {
             today(),
         );
 
-        HolidayDTHrsRule::new(Holidays(vec![Holiday::new(1, PROPERTY, tomorrow(), "", 1)]))
+        HolidayDTHrsRule::new(Holidays(vec![Holiday::new(HolidayId::from_u128(1), PROPERTY, tomorrow(), "", HolidayTypeId::from_u128(1))]))
             .execute(&mut card, &work_week(), &rule_item());
 
         let distributions = card.shifts()[0].hours_distributions();

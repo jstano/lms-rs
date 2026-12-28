@@ -69,6 +69,7 @@ impl ShiftAdjustmentRule for AutoBreakRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
@@ -80,27 +81,27 @@ mod tests {
     use joda_rs::LocalDateTime;
 
     fn rule_item(params: RuleParams) -> RuleItem {
-        RuleItem::new(15, 1, "Auto break", RuleClass::AutoBreakSad, params)
+        RuleItem::new(RuleItemId::from_u128(15), RuleSetId::from_u128(1), "Auto break", RuleClass::AutoBreakSad, params)
     }
 
     fn valid_shift(worked_hours: f64) -> EmployeeShift {
         let start = LocalDateTime::of(2014, 2, 19, 8, 0, 0);
         let end = LocalDateTime::of(2014, 2, 19, 16, 0, 0);
         EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             start.to_local_date(),
             ShiftType::Actual,
             vec![
                 EmployeeShiftPunch::new(
-                    1,
+                    EmployeeShiftPunchId::from_u128(1),
                     crate::common::enums::punch_type::PunchType::In,
                     crate::common::enums::punch_source::PunchSource::Clock,
                     start,
                 ),
                 EmployeeShiftPunch::new(
-                    2,
+                    EmployeeShiftPunchId::from_u128(2),
                     crate::common::enums::punch_type::PunchType::Out,
                     crate::common::enums::punch_source::PunchSource::Clock,
                     end,

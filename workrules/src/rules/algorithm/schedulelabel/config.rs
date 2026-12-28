@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(AvailableNotScheduledRuleConfig.validate(&p).len(), 2);
         let p = rule_params! { SCHEDULE_LABEL => "X", TIME_OFF_TYPES => "[]" };
         assert_eq!(ApprovedTimeOffLabelRuleConfig.validate(&p).len(), 1);
-        let p = rule_params! { SCHEDULE_LABEL => "X", TIME_OFF_TYPES => "[1]" };
+        let p = rule_params! { SCHEDULE_LABEL => "X", TIME_OFF_TYPES => "[\"00000000-0000-0000-0000-000000000001\"]" };
         assert!(ApprovedTimeOffLabelRuleConfig.validate(&p).is_empty());
         // NotScheduledOrOff does not require a time off type.
         let p = rule_params! { SCHEDULE_LABEL => "X" };

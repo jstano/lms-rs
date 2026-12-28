@@ -112,7 +112,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort, H: HolidayPort,
         let params = rule_item
             .params()
             .fixed(&HolidayTimeOfDayRuleConfig.default_values());
-        let earning_id = params.int_at(HOLIDAY_TOD_EARNING_PROP);
+        let Some(earning_id) = params.id_at(HOLIDAY_TOD_EARNING_PROP) else {
+            return;
+        };
         let factor = params.double_at(FACTOR_PROP);
         let use_actual = params.bool_at(ACTUAL_PUNCH_PROP);
         let start_time = LocalTime::parse(params.get(START_TIME_PROP).unwrap_or("00:00:00"));
@@ -198,6 +200,7 @@ fn pay(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, HolidayId, HolidayTypeId, JobId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -220,23 +223,23 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    const JOB: i32 = 1;
+    const JOB: JobId = JobId::from_u128(1);
 
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
-            Some(LaborStructure::new(id, 1, "job", "J", None))
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
+            Some(LaborStructure::new(id, PropertyId::from_u128(1), "job", "J", None))
         }
     }
     struct Calendar;
     impl HolidayPort for Calendar {
-        fn find_all_for_property(&self, _p: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, _p: PropertyId) -> Vec<Holiday> {
             vec![Holiday::new(
-                1,
-                1,
+                HolidayId::from_u128(1),
+                PropertyId::from_u128(1),
                 LocalDate::of(2012, 11, 22),
                 "Thanksgiving",
-                5,
+                HolidayTypeId::from_u128(5),
             )]
         }
     }
@@ -249,23 +252,23 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, (t, when))| {
-                EmployeeShiftPunch::new(i as i32 + 1, *t, PunchSource::Clock, *when)
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128((i as i32 + 1) as u128), *t, PunchSource::Clock, *when)
             })
             .collect();
         let first = punches.first().unwrap().1;
         let last = punches.last().unwrap().1;
-        EmployeeShift::new(1, 1, JOB, first.to_local_date(), ShiftType::Actual, list)
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, first.to_local_date(), ShiftType::Actual, list)
             .with_times(Some(first), Some(last))
     }
     fn employee(rate: f64) -> Employee {
         let day = LocalDate::of(2012, 11, 22);
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 day.minus_years(1),
                 day.plus_years(1),
@@ -277,11 +280,11 @@ mod tests {
     }
     fn item(extra: RuleParams) -> RuleItem {
         let mut p =
-            rule_params! { HOLIDAY_TOD_EARNING_PROP => "22", HOLIDAY_TYPES_PROP => "[5,6]" };
+            rule_params! { HOLIDAY_TOD_EARNING_PROP => "00000000-0000-0000-0000-000000000016", HOLIDAY_TYPES_PROP => "[\"00000000-0000-0000-0000-000000000005\",\"00000000-0000-0000-0000-000000000006\"]" };
         for (k, v) in extra.iter() {
             p.set(k, v);
         }
-        RuleItem::new(1, 1, "holiday rule", RuleClass::HolidayTodDif, p)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "holiday rule", RuleClass::HolidayTodDif, p)
     }
     fn run(
         s: &EmployeeShift,
@@ -296,8 +299,8 @@ mod tests {
         let saved = SavedEarnings::default();
         HolidayTimeOfDayRule::new(
             FixedEarningType(EarningType::new(
-                22,
-                1,
+                EarningTypeId::from_u128(22),
+                PropertyId::from_u128(1),
                 "Hol",
                 EarnType::Earning,
                 UOM::Hours,
@@ -459,10 +462,10 @@ mod tests {
         {
             let s = shift(&[(In, from), (Out, to)]);
             let mut diff = EmployeeEarning::new(
-                0,
-                1,
+                EmployeeEarningId::from_u128(0),
+                EmployeeId::from_u128(1),
                 JOB,
-                99,
+                EarningTypeId::from_u128(99),
                 from.to_local_date(),
                 0.0,
                 0.0,
@@ -473,7 +476,7 @@ mod tests {
                 },
             );
             if rule_based {
-                diff = diff.from_rule(7, Some(s.id()));
+                diff = diff.from_rule(RuleItemId::from_u128(7), Some(s.id()));
             }
             diff.set_total_dollars(diff_dollars);
             let (card, saved) = run(
@@ -506,8 +509,8 @@ mod tests {
             .with_calculation_start_date(LocalDate::of(2012, 11, 15));
         HolidayTimeOfDayRule::new(
             FixedEarningType(EarningType::new(
-                22,
-                1,
+                EarningTypeId::from_u128(22),
+                PropertyId::from_u128(1),
                 "Hol",
                 EarnType::Earning,
                 UOM::Dollars,
@@ -528,7 +531,7 @@ mod tests {
             (PunchType::In, at(22, 8, 0)),
             (PunchType::Out, at(22, 16, 0)),
         ]);
-        let (card, _) = run(&s, vec![], rule_params! { HOLIDAY_TYPES_PROP => "[6,7]" });
+        let (card, _) = run(&s, vec![], rule_params! { HOLIDAY_TYPES_PROP => "[\"00000000-0000-0000-0000-000000000006\",\"00000000-0000-0000-0000-000000000007\"]" });
         assert!(card.earnings().is_empty());
     }
 

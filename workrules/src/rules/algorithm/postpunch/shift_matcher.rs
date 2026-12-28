@@ -16,6 +16,7 @@
 //! A punch whose clock type has no server-side counterpart matches nothing (Java's
 //! `fromCode` would throw; the two enums have the same fifteen constants).
 
+use ids::LaborStructureId;
 use crate::common::enums::punch_type::PunchType;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::punch_log::PunchLog;
@@ -48,7 +49,9 @@ fn find<'a>(
 ) -> Option<&'a EmployeeShift> {
     let time = to_the_minute(punch_log.punch_date_time());
     let kind = PunchType::from_code(punch_log.punch_type().code())?;
-    let job_id = punch_log.labor_structure_id();
+    let job_id = punch_log
+        .labor_structure_id()
+        .map(LaborStructureId::as_job_id)?;
     time_card.shifts().iter().find(|shift| {
         !skip_shift(shift) && shift.job_id() == job_id && shift_has_punch(shift, kind, time)
     })
@@ -84,6 +87,7 @@ pub fn find_matching_shift_for_punch_checking<'a>(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -93,16 +97,16 @@ mod tests {
     use crate::entity::time_card::TimeCardData;
     use joda_rs::LocalDate;
 
-    const PUNCH_JOB: i32 = 1;
-    const OTHER_JOB: i32 = 2;
+    const PUNCH_JOB: JobId = JobId::from_u128(1);
+    const OTHER_JOB: JobId = JobId::from_u128(2);
 
     fn ref_date() -> LocalDateTime {
         LocalDate::of(2015, 2, 13).at_start_of_day()
     }
 
     fn shift(
-        id: i32,
-        job: i32,
+        id: EmployeeShiftId,
+        job: JobId,
         date: LocalDateTime,
         minutes_offset: i64,
         errors: bool,
@@ -117,15 +121,15 @@ mod tests {
         };
         let s = EmployeeShift::new(
             id,
-            1,
+            EmployeeId::from_u128(1),
             job,
             date.to_local_date(),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, start),
-                punch(2, PunchType::Break, start.plus_hours(4)),
-                punch(3, PunchType::Back, start.plus_hours(5)),
-                punch(4, PunchType::Out, start.plus_hours(8)),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, start),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, start.plus_hours(4)),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, start.plus_hours(5)),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, start.plus_hours(8)),
             ],
         );
         if errors {
@@ -139,66 +143,66 @@ mod tests {
     fn card() -> TimeCardData {
         let r = ref_date();
         TimeCardData::new().with_shifts(vec![
-            shift(6, OTHER_JOB, r, 0, false),
-            shift(1, PUNCH_JOB, r, 0, false),
-            shift(2, PUNCH_JOB, r.plus_days(1), 30, false),
-            shift(3, PUNCH_JOB, r.plus_days(2), 90, false),
-            shift(4, PUNCH_JOB, r.plus_days(3), 150, false),
-            shift(5, PUNCH_JOB, r.plus_days(4), 210, false),
-            shift(7, PUNCH_JOB, r.plus_days(5), 0, true),
+            shift(EmployeeShiftId::from_u128(6), OTHER_JOB, r, 0, false),
+            shift(EmployeeShiftId::from_u128(1), PUNCH_JOB, r, 0, false),
+            shift(EmployeeShiftId::from_u128(2), PUNCH_JOB, r.plus_days(1), 30, false),
+            shift(EmployeeShiftId::from_u128(3), PUNCH_JOB, r.plus_days(2), 90, false),
+            shift(EmployeeShiftId::from_u128(4), PUNCH_JOB, r.plus_days(3), 150, false),
+            shift(EmployeeShiftId::from_u128(5), PUNCH_JOB, r.plus_days(4), 210, false),
+            shift(EmployeeShiftId::from_u128(7), PUNCH_JOB, r.plus_days(5), 0, true),
         ])
     }
-    fn log(kind: UFTCPunchType, job: i32, time: LocalDateTime) -> PunchLog {
+    fn log(kind: UFTCPunchType, job: LaborStructureId, time: LocalDateTime) -> PunchLog {
         PunchLog::new(time, kind).with_labor_structure_id(job)
     }
-    fn id_of(s: Option<&EmployeeShift>) -> Option<i32> {
+    fn id_of(s: Option<&EmployeeShift>) -> Option<EmployeeShiftId> {
         s.map(|s| s.id())
     }
 
     /// The nine rows shared by the first two Groovy tables (`expected` is the shift id).
-    fn shared_rows() -> Vec<(PunchLog, Option<i32>)> {
+    fn shared_rows() -> Vec<(PunchLog, Option<EmployeeShiftId>)> {
         let r = ref_date();
         vec![
-            (log(UFTCPunchType::Out, PUNCH_JOB, r.plus_hours(8)), Some(1)),
-            (log(UFTCPunchType::Out, PUNCH_JOB, r.plus_hours(8)), Some(1)),
+            (log(UFTCPunchType::Out, PUNCH_JOB.into(), r.plus_hours(8)), Some(EmployeeShiftId::from_u128(1))),
+            (log(UFTCPunchType::Out, PUNCH_JOB.into(), r.plus_hours(8)), Some(EmployeeShiftId::from_u128(1))),
             (
                 log(
                     UFTCPunchType::Out,
-                    PUNCH_JOB,
+                    PUNCH_JOB.into(),
                     r.plus_hours(8).plus_minutes(1),
                 ),
                 None,
             ),
-            (log(UFTCPunchType::Out, OTHER_JOB, r.plus_hours(8)), Some(6)),
+            (log(UFTCPunchType::Out, OTHER_JOB.into(), r.plus_hours(8)), Some(EmployeeShiftId::from_u128(6))),
             (
-                log(UFTCPunchType::Out, OTHER_JOB, r.plus_days(5).plus_hours(8)),
+                log(UFTCPunchType::Out, OTHER_JOB.into(), r.plus_days(5).plus_hours(8)),
                 None,
             ),
             (
                 log(
                     UFTCPunchType::In,
-                    PUNCH_JOB,
+                    PUNCH_JOB.into(),
                     r.plus_days(1).plus_minutes(30),
                 ),
-                Some(2),
+                Some(EmployeeShiftId::from_u128(2)),
             ),
             (
                 log(
                     UFTCPunchType::Break,
-                    PUNCH_JOB,
+                    PUNCH_JOB.into(),
                     r.plus_days(2).plus_hours(4).plus_minutes(90),
                 ),
-                Some(3),
+                Some(EmployeeShiftId::from_u128(3)),
             ),
             (
                 log(
                     UFTCPunchType::Back,
-                    PUNCH_JOB,
+                    PUNCH_JOB.into(),
                     r.plus_days(3).plus_hours(5).plus_minutes(150),
                 ),
-                Some(4),
+                Some(EmployeeShiftId::from_u128(4)),
             ),
-            (log(UFTCPunchType::In, PUNCH_JOB, r.plus_days(4)), None),
+            (log(UFTCPunchType::In, PUNCH_JOB.into(), r.plus_days(4)), None),
         ]
     }
 
@@ -228,12 +232,12 @@ mod tests {
         }
         let errored = log(
             UFTCPunchType::Back,
-            PUNCH_JOB,
+            PUNCH_JOB.into(),
             ref_date().plus_days(5).plus_hours(5),
         );
         assert_eq!(
             id_of(find_matching_shift_for_punch_checking(&c, &errored, false)),
-            Some(7)
+            Some(EmployeeShiftId::from_u128(7))
         );
         // ... and not when the flag is true, nor in the default flavour.
         assert_eq!(
@@ -250,12 +254,12 @@ mod tests {
         let c = card();
         let errored = log(
             UFTCPunchType::Back,
-            PUNCH_JOB,
+            PUNCH_JOB.into(),
             ref_date().plus_days(5).plus_hours(5),
         );
         assert_eq!(
             id_of(find_any_matching_shift_for_punch(&c, &errored)),
-            Some(7)
+            Some(EmployeeShiftId::from_u128(7))
         );
     }
 
@@ -266,9 +270,9 @@ mod tests {
         assert_eq!(
             id_of(find_matching_shift_for_punch(
                 &c,
-                &log(UFTCPunchType::Out, PUNCH_JOB, with_seconds)
+                &log(UFTCPunchType::Out, PUNCH_JOB.into(), with_seconds)
             )),
-            Some(1)
+            Some(EmployeeShiftId::from_u128(1))
         );
     }
 
@@ -278,7 +282,7 @@ mod tests {
         let c = card();
         let on_adjusted = log(
             UFTCPunchType::Out,
-            PUNCH_JOB,
+            PUNCH_JOB.into(),
             ref_date().plus_hours(8).plus_minutes(5),
         );
         assert_eq!(id_of(find_matching_shift_for_punch(&c, &on_adjusted)), None);
@@ -288,10 +292,10 @@ mod tests {
     fn the_first_matching_shift_in_card_order_wins() {
         let r = ref_date();
         let c = TimeCardData::new().with_shifts(vec![
-            shift(10, PUNCH_JOB, r, 0, false),
-            shift(11, PUNCH_JOB, r, 0, false),
+            shift(EmployeeShiftId::from_u128(10), PUNCH_JOB, r, 0, false),
+            shift(EmployeeShiftId::from_u128(11), PUNCH_JOB, r, 0, false),
         ]);
-        let punch = log(UFTCPunchType::In, PUNCH_JOB, r);
-        assert_eq!(id_of(find_matching_shift_for_punch(&c, &punch)), Some(10));
+        let punch = log(UFTCPunchType::In, PUNCH_JOB.into(), r);
+        assert_eq!(id_of(find_matching_shift_for_punch(&c, &punch)), Some(EmployeeShiftId::from_u128(10)));
     }
 }

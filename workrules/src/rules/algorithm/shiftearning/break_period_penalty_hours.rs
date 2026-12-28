@@ -79,7 +79,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
             return;
         }
 
-        let earning_type_id = params.int_at(EARNING);
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let Some(earning_type) = self.earning_types.find_by_id(earning_type_id) else {
             return;
         };
@@ -109,6 +111,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::punch_source::PunchSource;
@@ -124,28 +127,28 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    const JOB: i32 = 9;
+    const JOB: JobId = JobId::from_u128(9);
 
     fn at(h: i32, m: i32) -> LocalDateTime {
         LocalDateTime::of(2014, 5, 6, h, m, 0)
     }
-    fn punch(id: i32, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
+    fn punch(id: EmployeeShiftPunchId, t: PunchType, when: LocalDateTime) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, t, PunchSource::Clock, when)
     }
     /// 8:00-17:00 with the given `(start minute-of-day offset from 10:00, length)` breaks.
     fn shift(breaks: &[(i64, i64)], net: f64) -> EmployeeShift {
-        let mut punches = vec![punch(1, PunchType::In, at(8, 0))];
+        let mut punches = vec![punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, at(8, 0))];
         let mut id = 2;
         for (offset, len) in breaks {
             let start = at(10, 0).plus_minutes(*offset);
-            punches.push(punch(id, PunchType::Break, start));
-            punches.push(punch(id + 1, PunchType::Back, start.plus_minutes(*len)));
+            punches.push(punch(EmployeeShiftPunchId::from_u128(id), PunchType::Break, start));
+            punches.push(punch(EmployeeShiftPunchId::from_u128(id + 1), PunchType::Back, start.plus_minutes(*len)));
             id += 2;
         }
-        punches.push(punch(id, PunchType::Out, at(17, 0)));
+        punches.push(punch(EmployeeShiftPunchId::from_u128(id), PunchType::Out, at(17, 0)));
         EmployeeShift::new(
-            3,
-            1,
+            EmployeeShiftId::from_u128(3),
+            EmployeeId::from_u128(1),
             JOB,
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
@@ -156,12 +159,12 @@ mod tests {
     }
     fn run(s: &EmployeeShift) -> TimeCardData {
         let employee = Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2014, 1, 1),
                 LocalDate::of(2015, 1, 1),
@@ -176,8 +179,8 @@ mod tests {
         BreakPeriodPenaltyHoursRule::new(FixedEarningType(earning_type(UOM::Hours)), SavedEarnings::default(), FixedMinWage(0.0))
             .execute(
                 s, &mut c,
-                &RuleItem::new(2, 1, "BPPH", RuleClass::BreakPerPenaltyHrsDif,
-                    rule_params! { EARNING => "3", MIN_SHIFT_LENGTH => "5", MIN_BREAK_LENGTH => "0.5", ACTUAL_PUNCH_PROP => "false" }),
+                &RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "BPPH", RuleClass::BreakPerPenaltyHrsDif,
+                    rule_params! { EARNING => "00000000-0000-0000-0000-000000000003", MIN_SHIFT_LENGTH => "5", MIN_BREAK_LENGTH => "0.5", ACTUAL_PUNCH_PROP => "false" }),
             );
         c
     }
@@ -192,7 +195,7 @@ mod tests {
             "0.17 + 0.25 = 0.42, each addition rounded to 2 places"
         );
         assert_eq!((e.rate(), e.total_dollars()), (10.0, 4.2));
-        assert_eq!(e.shift_id(), Some(3));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(3)));
     }
 
     #[test]

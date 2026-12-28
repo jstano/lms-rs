@@ -49,7 +49,10 @@ impl<E: EmployeeEarningPort> ShiftEarningRule for HoursThresholdFixedRule<E> {
         if shift.net_hours_using(params.bool_at(ACTUAL_PUNCH_PROP))
             >= params.double_at(MIN_HRS_PROP)
         {
-            let mut earning = new_shift_earning(shift, params.int_at(EARNING), rule_item, true);
+            let Some(earning_type_id) = params.id_at(EARNING) else {
+                return;
+            };
+            let mut earning = new_shift_earning(shift, earning_type_id, rule_item, true);
             earning.set_dollars(params.double_at(DOLLARS_PROP));
             earning.set_rate(0.0);
             earning.calc_and_set_total_dollars();
@@ -63,6 +66,7 @@ impl<E: EmployeeEarningPort> ShiftEarningRule for HoursThresholdFixedRule<E> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_error_type::ShiftErrorType;
     use crate::common::enums::shift_type::ShiftType;
@@ -76,15 +80,15 @@ mod tests {
         LocalDate::of(2014, 5, 6)
     }
     fn shift(hours: f64) -> EmployeeShift {
-        EmployeeShift::new(4, 1, 9, day(), ShiftType::Actual, Vec::new()).with_net_hours(hours)
+        EmployeeShift::new(EmployeeShiftId::from_u128(4), EmployeeId::from_u128(1), JobId::from_u128(9), day(), ShiftType::Actual, Vec::new()).with_net_hours(hours)
     }
     fn item() -> RuleItem {
         RuleItem::new(
-            2,
-            1,
+            RuleItemId::from_u128(2),
+            RuleSetId::from_u128(1),
             "HTF",
             RuleClass::HrsThreshFixedDif,
-            rule_params! { DOLLARS_PROP => "12", EARNING => "3", MIN_HRS_PROP => "6", ACTUAL_PUNCH_PROP => "false" },
+            rule_params! { DOLLARS_PROP => "12", EARNING => "00000000-0000-0000-0000-000000000003", MIN_HRS_PROP => "6", ACTUAL_PUNCH_PROP => "false" }.or_nil_id("earning"),
         )
     }
     fn run(s: &EmployeeShift, card: &mut TimeCardData) -> SavedEarnings {
@@ -107,10 +111,10 @@ mod tests {
         assert_eq!(e.pay_date(), Some(day()));
         assert_eq!(
             (e.employee_id(), e.job_id(), e.earning_type_id()),
-            (1, 9, 3)
+            (EmployeeId::from_u128(1), JobId::from_u128(9), EarningTypeId::from_u128(3))
         );
-        assert_eq!(e.shift_id(), Some(4));
-        assert_eq!(e.rule_item_id(), Some(2));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(4)));
+        assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(2)));
         assert_eq!(saved.0.borrow().len(), 1);
     }
 
@@ -146,11 +150,11 @@ mod tests {
             &s,
             &mut c,
             &RuleItem::new(
-                2,
-                1,
+                RuleItemId::from_u128(2),
+                RuleSetId::from_u128(1),
                 "x",
                 RuleClass::HrsThreshFixedDif,
-                rule_params! { ACTUAL_PUNCH_PROP => "false" },
+                rule_params! { ACTUAL_PUNCH_PROP => "false" }.or_nil_id("earning"),
             ),
         );
         assert_eq!(c.earnings()[0].dollars(), 10.0, "default dollars");

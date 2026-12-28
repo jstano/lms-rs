@@ -6,6 +6,7 @@
 //! to be paid as a given earning type. The request owns its distributions, so the
 //! `timeOffRequest` back-reference is not carried.
 
+use ids::{EarningTypeId, JobId};
 use joda_rs::LocalDate;
 
 /// A day's share of a time-off request. `TORDistribution`.
@@ -13,14 +14,14 @@ use joda_rs::LocalDate;
 pub struct TorDistribution {
     date: LocalDate,
     hours: f64,
-    job_id: i32,
-    earning_type_id: Option<i32>,
+    job_id: JobId,
+    earning_type_id: Option<EarningTypeId>,
 }
 
 impl TorDistribution {
     /// Build a distribution. `earning_type_id` is `None` where Java's lookup
     /// finds nothing and stores null.
-    pub fn new(date: LocalDate, hours: f64, job_id: i32, earning_type_id: Option<i32>) -> Self {
+    pub fn new(date: LocalDate, hours: f64, job_id: JobId, earning_type_id: Option<EarningTypeId>) -> Self {
         Self {
             date,
             hours,
@@ -45,12 +46,12 @@ impl TorDistribution {
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
     /// `getEarningType().getID()`, if one was found.
-    pub fn earning_type_id(&self) -> Option<i32> {
+    pub fn earning_type_id(&self) -> Option<EarningTypeId> {
         self.earning_type_id
     }
 }

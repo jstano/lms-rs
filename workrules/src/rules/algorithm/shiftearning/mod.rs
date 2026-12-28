@@ -52,6 +52,7 @@ pub mod time_of_day_pct_differential_rate;
 pub mod utility;
 pub mod weekly_job_hrs_fixed;
 
+use ids::{EarningTypeId, EmployeeEarningId};
 use crate::entity::employee_earning::EmployeeEarning;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::rule_item::RuleItem;
@@ -74,13 +75,13 @@ pub fn shift_is_eligible(shift: &EmployeeShift, time_card: &dyn TimeCard) -> boo
 /// item (id **and** class) and, when `attach_shift`, with the shift itself.
 pub fn new_shift_earning(
     shift: &EmployeeShift,
-    earning_type_id: i32,
+    earning_type_id: EarningTypeId,
     rule_item: &RuleItem,
     attach_shift: bool,
 ) -> EmployeeEarning {
     let date = shift.shift_date();
     let mut earning = EmployeeEarning::new(
-        0,
+        EmployeeEarningId::new(),
         shift.employee_id(),
         shift.job_id(),
         earning_type_id,
@@ -328,6 +329,7 @@ where
 
 #[cfg(test)]
 mod registry_tests {
+    use ids::{JobId, LaborStructureId, PropertyId};
     use super::*;
     use crate::common::enums::uom::UOM;
     use crate::entity::labor_structure::LaborStructure;
@@ -338,34 +340,34 @@ mod registry_tests {
     #[derive(Clone)]
     struct Types;
     impl EarningTypePort for Types {
-        fn find_by_id(&self, _id: i32) -> Option<crate::entity::earning_type::EarningType> {
+        fn find_by_id(&self, _id: EarningTypeId) -> Option<crate::entity::earning_type::EarningType> {
             Some(earning_type(UOM::Hours))
         }
     }
     #[derive(Clone)]
     struct Property;
     impl PropertyPort for Property {
-        fn period_end_date(&self, _p: i32) -> LocalDate {
+        fn period_end_date(&self, _p: PropertyId) -> LocalDate {
             LocalDate::of(2014, 5, 11)
         }
     }
     #[derive(Clone)]
     struct Calendar;
     impl HolidayPort for Calendar {
-        fn find_all_for_property(&self, _p: i32) -> Vec<Holiday> {
+        fn find_all_for_property(&self, _p: PropertyId) -> Vec<Holiday> {
             Vec::new()
         }
     }
     #[derive(Clone)]
     struct Jobs;
     impl LaborStructurePort for Jobs {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
     struct Wages;
     impl JobMinWagePort for Wages {
-        fn effective_min_wage(&self, _j: i32, _d: LocalDate) -> f64 {
+        fn effective_min_wage(&self, _j: JobId, _d: LocalDate) -> f64 {
             0.0
         }
         fn current_property_min_wage(&self) -> f64 {

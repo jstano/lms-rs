@@ -18,6 +18,7 @@
 //! shape as `HoursDistribution.setHours` recomputing `totalCosts`. Only
 //! `setTotalDollars` writes the field on its own.
 
+use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, JobId, RuleItemId};
 use crate::common::enums::earning_source::EarningSource;
 use crate::common::numbers::round_display_currency;
 use crate::entity::rule_item::RuleItem;
@@ -27,10 +28,10 @@ use joda_rs::LocalDate;
 /// An amount owed to an employee. `EmployeeEarning`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EmployeeEarning {
-    id: i32,
-    employee_id: i32,
-    job_id: i32,
-    earning_type_id: i32,
+    id: EmployeeEarningId,
+    employee_id: EmployeeId,
+    job_id: JobId,
+    earning_type_id: EarningTypeId,
     earning_date: LocalDate,
     pay_date: Option<LocalDate>,
     hours: f64,
@@ -38,11 +39,11 @@ pub struct EmployeeEarning {
     dollars: f64,
     total_dollars: f64,
     source: EarningSource,
-    rule_item_id: Option<i32>,
+    rule_item_id: Option<RuleItemId>,
     /// The rule class of the rule item that wrote this earning, for the
     /// rules that count earlier output by class rather than by item.
     rule_class: Option<RuleClass>,
-    shift_id: Option<i32>,
+    shift_id: Option<EmployeeShiftId>,
     note: String,
 }
 
@@ -50,10 +51,10 @@ impl EmployeeEarning {
     /// Build an earning.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        id: i32,
-        employee_id: i32,
-        job_id: i32,
-        earning_type_id: i32,
+        id: EmployeeEarningId,
+        employee_id: EmployeeId,
+        job_id: JobId,
+        earning_type_id: EarningTypeId,
         earning_date: LocalDate,
         hours: f64,
         rate: f64,
@@ -84,7 +85,7 @@ impl EmployeeEarning {
     /// Java keeps the `RuleItem` object, so both are always available;
     /// [`from_rule`](Self::from_rule) predates the rules that need the class.
     #[must_use]
-    pub fn from_rule_item(mut self, rule_item: &RuleItem, shift_id: Option<i32>) -> Self {
+    pub fn from_rule_item(mut self, rule_item: &RuleItem, shift_id: Option<EmployeeShiftId>) -> Self {
         self.rule_item_id = Some(rule_item.id());
         self.rule_class = Some(rule_item.rule_class());
         self.shift_id = shift_id;
@@ -103,7 +104,7 @@ impl EmployeeEarning {
     /// Java sets these through plain setters after construction; grouping them
     /// keeps the common "a rule made this" case to one call.
     #[must_use]
-    pub fn from_rule(mut self, rule_item_id: i32, shift_id: Option<i32>) -> Self {
+    pub fn from_rule(mut self, rule_item_id: RuleItemId, shift_id: Option<EmployeeShiftId>) -> Self {
         self.rule_item_id = Some(rule_item_id);
         self.shift_id = shift_id;
         self.source = EarningSource::Rule;
@@ -116,28 +117,28 @@ impl EmployeeEarning {
     /// shift that produced it. `CaliforniaOTHrsRuleImpl` partitions the card's
     /// earnings on exactly this, so that each one reaches its arithmetic once.
     #[must_use]
-    pub fn with_shift(mut self, shift_id: i32) -> Self {
+    pub fn with_shift(mut self, shift_id: EmployeeShiftId) -> Self {
         self.shift_id = Some(shift_id);
         self
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> EmployeeEarningId {
         self.id
     }
 
     /// `getEmployee().getID()`.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
     /// `getEarningType().getID()`.
-    pub fn earning_type_id(&self) -> i32 {
+    pub fn earning_type_id(&self) -> EarningTypeId {
         self.earning_type_id
     }
 
@@ -177,12 +178,12 @@ impl EmployeeEarning {
     }
 
     /// The rule item that produced it, if a rule did. `getRuleItem().getID()`.
-    pub fn rule_item_id(&self) -> Option<i32> {
+    pub fn rule_item_id(&self) -> Option<RuleItemId> {
         self.rule_item_id
     }
 
     /// The shift it belongs to, if any. `getShift().getID()`.
-    pub fn shift_id(&self) -> Option<i32> {
+    pub fn shift_id(&self) -> Option<EmployeeShiftId> {
         self.shift_id
     }
 
@@ -253,10 +254,10 @@ mod tests {
 
     fn earning() -> EmployeeEarning {
         EmployeeEarning::new(
-            1,
-            100,
-            200,
-            5,
+            EmployeeEarningId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
+            EarningTypeId::from_u128(5),
             LocalDate::of(2010, 1, 2),
             8.0,
             12.50,
@@ -267,9 +268,9 @@ mod tests {
     #[test]
     fn an_earning_carries_its_hours_rate_and_source() {
         let e = earning();
-        assert_eq!(e.employee_id(), 100);
-        assert_eq!(e.job_id(), 200);
-        assert_eq!(e.earning_type_id(), 5);
+        assert_eq!(e.employee_id(), EmployeeId::from_u128(100));
+        assert_eq!(e.job_id(), JobId::from_u128(200));
+        assert_eq!(e.earning_type_id(), EarningTypeId::from_u128(5));
         assert_eq!(e.hours(), 8.0);
         assert_eq!(e.rate(), 12.50);
         assert_eq!(e.source(), EarningSource::Auto);
@@ -277,11 +278,11 @@ mod tests {
 
     #[test]
     fn a_rule_written_earning_records_the_rule_that_made_it() {
-        let e = earning().from_rule(10, Some(77));
+        let e = earning().from_rule(RuleItemId::from_u128(10), Some(EmployeeShiftId::from_u128(77)));
 
         assert_eq!(e.source(), EarningSource::Rule);
-        assert_eq!(e.rule_item_id(), Some(10));
-        assert_eq!(e.shift_id(), Some(77));
+        assert_eq!(e.rule_item_id(), Some(RuleItemId::from_u128(10)));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(77)));
     }
 
     #[test]

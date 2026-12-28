@@ -96,6 +96,8 @@ impl PostCalcRule for PremiumHoursRoundingRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, HoursDistributionTypeId, JobId, PropertyId, RuleItemId, RuleSetId};
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -103,7 +105,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
 
     fn dist(hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, LocalDate::of(2010, 11, 21), Some(2), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2010, 11, 21), Some(HoursDistributionType::OVERTIME_ID), hours, 0.0)
     }
 
     // ---- java_parity_tests: PremiumHoursRoundingRuleImplTest.groovy ----
@@ -148,22 +150,22 @@ mod tests {
 
     fn shift_with(distributions: Vec<HoursDistribution>) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            1,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
+            JobId::from_u128(1),
             LocalDate::of(2010, 11, 21),
             ShiftType::Actual,
             vec![],
         )
         .with_hours_distributions(distributions)
     }
-    fn typed(type_id: i32, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(1, LocalDate::of(2010, 11, 21), Some(type_id), hours, 0.0)
+    fn typed(type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
+        HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2010, 11, 21), Some(type_id), hours, 0.0)
     }
     fn item(ot: &str, up_ot: &str, dt: &str, up_dt: &str) -> RuleItem {
         RuleItem::new(
-            3,
-            1,
+            RuleItemId::from_u128(3),
+            RuleSetId::from_u128(1),
             "round",
             RuleClass::PremiumHoursRounding,
             rule_params! { OT_HOURS => ot, ROUND_UP_ONLY_OT => up_ot, DT_HOURS => dt, ROUND_UP_ONLY_DT => up_dt },
@@ -172,7 +174,7 @@ mod tests {
 
     #[test]
     fn overtime_and_double_time_use_their_own_interval_and_direction_regular_is_untouched() {
-        let mut shift = shift_with(vec![typed(1, 0.12), typed(2, 0.12), typed(3, 0.52)]);
+        let mut shift = shift_with(vec![typed(HoursDistributionType::REGULAR_ID, 0.12), typed(HoursDistributionType::OVERTIME_ID, 0.12), typed(HoursDistributionType::DT_ID, 0.52)]);
         // OT: option 1 = 15 min, round up; DT: option 2 = 30 min, nearest.
         PremiumHoursRoundingRule.execute_shift(
             &mut shift,
@@ -190,10 +192,10 @@ mod tests {
 
     #[test]
     fn default_parameters_round_nothing() {
-        let mut shift = shift_with(vec![typed(2, 0.12), typed(3, 0.52)]);
+        let mut shift = shift_with(vec![typed(HoursDistributionType::OVERTIME_ID, 0.12), typed(HoursDistributionType::DT_ID, 0.52)]);
         let bare = RuleItem::new(
-            3,
-            1,
+            RuleItemId::from_u128(3),
+            RuleSetId::from_u128(1),
             "round",
             RuleClass::PremiumHoursRounding,
             Default::default(),
@@ -223,7 +225,7 @@ mod tests {
     /// 23.99 h rounded up to an hour is 24:00, which reads back as zero.
     #[test]
     fn rounding_up_past_24_hours_wraps_to_zero() {
-        let mut d = typed(2, 23.99);
+        let mut d = typed(HoursDistributionType::OVERTIME_ID, 23.99);
         round_premium_hours(23.99, true, 60, &mut d);
         assert_eq!(d.hours(), 0.0);
     }

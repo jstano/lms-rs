@@ -12,26 +12,27 @@
 //! [`holiday_type_id`](Holiday::holiday_type_id) the way every other lazy
 //! `@ManyToOne` in the entity model does.
 
+use ids::{HolidayId, HolidayTypeId, PropertyId};
 use joda_rs::LocalDate;
 
 /// A dated holiday at one property. `Holiday`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Holiday {
-    id: i32,
-    property_id: i32,
+    id: HolidayId,
+    property_id: PropertyId,
     holiday_date: LocalDate,
     name: String,
-    holiday_type_id: i32,
+    holiday_type_id: HolidayTypeId,
 }
 
 impl Holiday {
     /// Build a holiday.
     pub fn new(
-        id: i32,
-        property_id: i32,
+        id: HolidayId,
+        property_id: PropertyId,
         holiday_date: LocalDate,
         name: impl Into<String>,
-        holiday_type_id: i32,
+        holiday_type_id: HolidayTypeId,
     ) -> Self {
         Self {
             id,
@@ -43,12 +44,12 @@ impl Holiday {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> HolidayId {
         self.id
     }
 
     /// `getProperty().getID()`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -64,7 +65,7 @@ impl Holiday {
 
     /// The category this holiday belongs to, which is what a rule's parameters
     /// select on. `getHolidayType().getID()`.
-    pub fn holiday_type_id(&self) -> i32 {
+    pub fn holiday_type_id(&self) -> HolidayTypeId {
         self.holiday_type_id
     }
 }
@@ -75,12 +76,12 @@ mod tests {
 
     #[test]
     fn a_holiday_carries_its_type_and_date() {
-        let holiday = Holiday::new(10, 1, LocalDate::of(2010, 12, 25), "Christmas", 3);
+        let holiday = Holiday::new(HolidayId::from_u128(10), PropertyId::from_u128(1), LocalDate::of(2010, 12, 25), "Christmas", HolidayTypeId::from_u128(3));
 
-        assert_eq!(holiday.id(), 10);
-        assert_eq!(holiday.property_id(), 1);
+        assert_eq!(holiday.id(), HolidayId::from_u128(10));
+        assert_eq!(holiday.property_id(), PropertyId::from_u128(1));
         assert_eq!(holiday.holiday_date(), LocalDate::of(2010, 12, 25));
         assert_eq!(holiday.name(), "Christmas");
-        assert_eq!(holiday.holiday_type_id(), 3);
+        assert_eq!(holiday.holiday_type_id(), HolidayTypeId::from_u128(3));
     }
 }

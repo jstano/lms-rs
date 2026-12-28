@@ -1,6 +1,7 @@
 //! What the two break-period-penalty post-calc rules share: the rate a penalty is
 //! priced at. Both copy `getEarningRate` verbatim.
 
+use ids::EarningTypeId;
 use crate::entity::earning_type::EarningType;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::time_card::TimeCard;
@@ -24,7 +25,7 @@ pub fn earning_rate(
     shift: &EmployeeShift,
     earning_type: &EarningType,
     use_flsa_rate: bool,
-    other_earning_type_ids: &[i32],
+    other_earning_type_ids: &[EarningTypeId],
     min_wage: &dyn MinWagePort,
     property: &dyn PropertyPort,
 ) -> Option<f64> {

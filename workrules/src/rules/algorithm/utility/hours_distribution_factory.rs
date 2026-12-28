@@ -28,6 +28,8 @@
 //! right for a fresh regular distribution and wrong here, so this builds the
 //! struct field by field.
 //!
+use ids::{HoursDistributionTypeId, PropertyId, RuleItemId};
+use crate::entity::hours_distribution_type::HoursDistributionType;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::hours_distribution::HoursDistribution;
 use crate::rules::algorithm::single_distribution_type_config::HOURS_DISTRIBUTION_TYPE_ID;
@@ -40,14 +42,14 @@ use joda_rs::{LocalDate, LocalDateTime};
 #[allow(clippy::too_many_arguments)]
 pub fn create_distribution(
     distribution_date: LocalDate,
-    property_id: i32,
-    hours_distribution_type_id: i32,
+    property_id: Option<PropertyId>,
+    hours_distribution_type_id: HoursDistributionTypeId,
     hours: f64,
     original_hours: f64,
     premium_rate: f64,
     base_rate: f64,
-    hours_rule_item_id: Option<i32>,
-    rate_rule_item_id: Option<i32>,
+    hours_rule_item_id: Option<RuleItemId>,
+    rate_rule_item_id: Option<RuleItemId>,
 ) -> HoursDistribution {
     let mut distribution = HoursDistribution::new(
         property_id,
@@ -73,12 +75,14 @@ pub fn create_distribution(
 /// hours, with no premium rate or base rate to carry (both `0`).
 pub fn create_distribution_of_configured_type(
     distribution_date: LocalDate,
-    property_id: i32,
+    property_id: Option<PropertyId>,
     original_hours: f64,
     params: &RuleParams,
-    hours_rule_item_id: Option<i32>,
+    hours_rule_item_id: Option<RuleItemId>,
 ) -> HoursDistribution {
-    let distribution_type_id = params.int_at(HOURS_DISTRIBUTION_TYPE_ID);
+    let distribution_type_id = params
+        .id_at(HOURS_DISTRIBUTION_TYPE_ID)
+        .unwrap_or(HoursDistributionType::REGULAR_ID);
 
     create_distribution(
         distribution_date,
@@ -105,7 +109,7 @@ pub fn create_split_distributions(
     shift: &EmployeeShift,
     day_split_time: LocalDateTime,
     params: &RuleParams,
-    hours_rule_item_id: Option<i32>,
+    hours_rule_item_id: Option<RuleItemId>,
 ) -> Vec<HoursDistribution> {
     let start = shift
         .start_date_time()
@@ -146,9 +150,9 @@ pub fn create_split_distributions(
 /// to fill in later.
 pub fn create_premium_distribution(
     regular_distribution: &HoursDistribution,
-    hours_distribution_type_id: i32,
+    hours_distribution_type_id: HoursDistributionTypeId,
     hours: f64,
-    hours_rule_item_id: Option<i32>,
+    hours_rule_item_id: Option<RuleItemId>,
 ) -> HoursDistribution {
     create_premium_distribution_at_rate(
         regular_distribution,
@@ -166,9 +170,9 @@ pub fn create_premium_distribution_at_rate(
     regular_base_distribution: &HoursDistribution,
     hours: f64,
     premium_rate: f64,
-    hours_distribution_type_id: i32,
-    hours_rule_item_id: Option<i32>,
-    rate_rule_item_id: Option<i32>,
+    hours_distribution_type_id: HoursDistributionTypeId,
+    hours_rule_item_id: Option<RuleItemId>,
+    rate_rule_item_id: Option<RuleItemId>,
 ) -> HoursDistribution {
     create_distribution(
         regular_base_distribution.date(),
@@ -191,7 +195,7 @@ mod tests {
 
     fn regular() -> HoursDistribution {
         HoursDistribution::new(
-            11,
+            PropertyId::from_u128(11),
             LocalDate::of(2010, 1, 4),
             Some(HoursDistributionType::REGULAR_ID),
             8.0,
@@ -205,11 +209,11 @@ mod tests {
             &regular(),
             HoursDistributionType::OVERTIME_ID,
             2.0,
-            Some(5),
+            Some(RuleItemId::from_u128(5)),
         );
 
         assert_eq!(premium.date(), LocalDate::of(2010, 1, 4));
-        assert_eq!(premium.property_id(), 11);
+        assert_eq!(premium.property_id(), Some(PropertyId::from_u128(11)));
         assert_eq!(premium.base_rate(), 10.0);
         assert_eq!(
             premium.hours_distribution_type_id(),
@@ -225,7 +229,7 @@ mod tests {
             &regular(),
             HoursDistributionType::OVERTIME_ID,
             2.0,
-            Some(5),
+            Some(RuleItemId::from_u128(5)),
         );
 
         assert_eq!(premium.original_hours(), 0.0);
@@ -234,10 +238,10 @@ mod tests {
 
     #[test]
     fn the_four_argument_form_sets_no_premium_rate_or_rate_rule_item() {
-        let premium = create_premium_distribution(&regular(), 3, 2.0, Some(5));
+        let premium = create_premium_distribution(&regular(), HoursDistributionType::DT_ID, 2.0, Some(RuleItemId::from_u128(5)));
 
         assert_eq!(premium.premium_rate(), 0.0);
-        assert_eq!(premium.hours_rule_item_id(), Some(5));
+        assert_eq!(premium.hours_rule_item_id(), Some(RuleItemId::from_u128(5)));
         assert_eq!(
             premium.rate_rule_item_id(),
             None,
@@ -248,24 +252,24 @@ mod tests {
     #[test]
     fn the_cost_follows_from_the_inherited_base_rate() {
         let premium =
-            create_premium_distribution_at_rate(&regular(), 2.0, 5.0, 2, Some(5), Some(6));
+            create_premium_distribution_at_rate(&regular(), 2.0, 5.0, HoursDistributionType::OVERTIME_ID, Some(RuleItemId::from_u128(5)), Some(RuleItemId::from_u128(6)));
 
         assert_eq!(premium.premium_rate(), 5.0);
         assert_eq!(premium.total_costs(), 2.0 * (10.0 + 5.0));
-        assert_eq!(premium.rate_rule_item_id(), Some(6));
+        assert_eq!(premium.rate_rule_item_id(), Some(RuleItemId::from_u128(6)));
     }
 
     #[test]
     fn a_distribution_built_outright_keeps_the_original_hours_it_is_given() {
         let distribution = create_distribution(
             LocalDate::of(2010, 1, 4),
-            11,
+            Some(PropertyId::from_u128(11)),
             HoursDistributionType::REGULAR_ID,
             6.0,
             8.0,
             0.0,
             10.0,
-            Some(5),
+            Some(RuleItemId::from_u128(5)),
             None,
         );
 

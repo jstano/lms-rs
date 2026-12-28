@@ -78,6 +78,7 @@ impl ShiftAdjustmentRule for TotalBreakLengthRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::punch_type::PunchType;
     use crate::common::enums::shift_error_type::ShiftErrorType;
@@ -91,8 +92,8 @@ mod tests {
 
     fn rule_item(params: RuleParams) -> RuleItem {
         RuleItem::new(
-            1,
-            1,
+            RuleItemId::from_u128(1),
+            RuleSetId::from_u128(1),
             "Total break length",
             RuleClass::TotalBreakLengthSad,
             params,
@@ -114,32 +115,32 @@ mod tests {
         let break_time = LocalDateTime::of(2014, 1, 1, 12, 0, 0);
 
         EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             start.to_local_date(),
             ShiftType::Actual,
             vec![
                 EmployeeShiftPunch::new(
-                    1,
+                    EmployeeShiftPunchId::from_u128(1),
                     PunchType::In,
                     crate::common::enums::punch_source::PunchSource::Manual,
                     start,
                 ),
                 EmployeeShiftPunch::new(
-                    2,
+                    EmployeeShiftPunchId::from_u128(2),
                     PunchType::Break,
                     crate::common::enums::punch_source::PunchSource::Manual,
                     break_time,
                 ),
                 EmployeeShiftPunch::new(
-                    3,
+                    EmployeeShiftPunchId::from_u128(3),
                     PunchType::Back,
                     crate::common::enums::punch_source::PunchSource::Manual,
                     break_time.plus_minutes(break_duration_minutes),
                 ),
                 EmployeeShiftPunch::new(
-                    4,
+                    EmployeeShiftPunchId::from_u128(4),
                     PunchType::Out,
                     crate::common::enums::punch_source::PunchSource::Manual,
                     end,

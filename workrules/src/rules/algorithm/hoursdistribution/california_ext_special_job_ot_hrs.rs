@@ -71,8 +71,9 @@
 //! member found in the family.
 //!
 
+use ids::{HoursDistributionTypeId, JobId, RuleItemId};
 use crate::common::dates::translate_dow_from_iso;
-use crate::common::json_ids::ids_from_json;
+use crate::common::json_ids::{ids_from_json, ints_from_json};
 use crate::common::numbers::round_hours;
 use crate::entity::rule_item::RuleItem;
 use crate::entity::time_card::TimeCard;
@@ -239,8 +240,8 @@ impl DayTotals {
 
 /// The two bucket ids this rule writes into.
 struct Buckets {
-    overtime: i32,
-    double_time: i32,
+    overtime: HoursDistributionTypeId,
+    double_time: HoursDistributionTypeId,
 }
 
 /// The six limits and the two lists that say which apply. `HourLimits`'s fields.
@@ -251,7 +252,7 @@ struct Limits {
     special_weekly: f64,
     special_daily_ot: f64,
     special_daily_dt: f64,
-    special_job_ids: Vec<i32>,
+    special_job_ids: Vec<JobId>,
 }
 
 impl<P: EmployeeShiftConsecutiveDaysPort> HoursDistributionRule
@@ -267,7 +268,7 @@ impl<P: EmployeeShiftConsecutiveDaysPort> HoursDistributionRule
         let max_consec_days = params.int_at(MAX_CONSEC_DAYS_PD);
         let this_week_only = params.bool_at(CONSEC_DAYS_IN_WEEK);
 
-        let special_day_of_week_ids = ids_from_json(params.get(SPEC_DOW_PROP).unwrap_or("[]"));
+        let special_day_of_week_ids = ints_from_json(params.get(SPEC_DOW_PROP).unwrap_or("[]"));
         let limits = Limits {
             default_weekly: params.double_at(WEEKLY_LIMIT_PROP),
             default_daily_ot: params.double_at(DAILY_OT_LIMIT_PROP),
@@ -468,7 +469,7 @@ fn compute_distribution_hours(
     date: LocalDate,
     shift_index: usize,
     buckets: &Buckets,
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     pay_dt: bool,
 ) {
     let distribution_indices: Vec<usize> = time_card.shifts()[shift_index]
@@ -502,7 +503,7 @@ fn create_distribution(
     shift_index: usize,
     distribution_index: usize,
     buckets: &Buckets,
-    rule_item_id: i32,
+    rule_item_id: RuleItemId,
     week: &mut WeekTotals,
     day: &mut DayTotals,
     pay_dt: bool,
@@ -522,7 +523,7 @@ fn create_distribution(
     // `addDistributions`.
     if time_card.is_open_for_editing_on(date) && premium_hours > 0.0 {
         let shift = &mut time_card.shifts_mut()[shift_index];
-        let mut premium = |hours: f64, bucket: i32| {
+        let mut premium = |hours: f64, bucket: HoursDistributionTypeId| {
             let row = create_premium_distribution_at_rate(
                 &shift.hours_distributions()[distribution_index],
                 hours,
@@ -558,6 +559,7 @@ fn create_distribution(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::shift_type::ShiftType;
@@ -570,11 +572,11 @@ mod tests {
     use crate::rules::params::RuleParams;
     use crate::rules::rule_class::RuleClass;
 
-    pub(super) const HOME_JOB: i32 = 11;
-    pub(super) const SPECIAL_JOB: i32 = 22;
-    pub(super) const REGULAR: i32 = 1;
-    pub(super) const OVERTIME: i32 = 2;
-    pub(super) const DOUBLE_TIME: i32 = 3;
+    pub(super) const HOME_JOB: JobId = JobId::from_u128(11);
+    pub(super) const SPECIAL_JOB: JobId = JobId::from_u128(22);
+    pub(super) const REGULAR: HoursDistributionTypeId = HoursDistributionType::REGULAR_ID;
+    pub(super) const OVERTIME: HoursDistributionTypeId = HoursDistributionType::OVERTIME_ID;
+    pub(super) const DOUBLE_TIME: HoursDistributionTypeId = HoursDistributionType::DT_ID;
 
     /// The `EmployeeShiftConsecutiveDaysDAO` stub.
     ///
@@ -593,7 +595,7 @@ mod tests {
         fn prior_consecutive_days_worked_including_earnings(
             &self,
             _time_card: &dyn TimeCard,
-            _earning_type_ids: &[i32],
+            _earning_type_ids: &[EarningTypeId],
         ) -> i32 {
             self.0
         }
@@ -613,13 +615,13 @@ mod tests {
 
     pub(super) fn employee(pay_type: EmployeePayType) -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "",
             vec![
                 EmployeeJobStatus::new(
-                    1,
-                    1,
+                    EmployeeJobStatusId::from_u128(1),
+                    EmployeeId::from_u128(1),
                     HOME_JOB,
                     LocalDate::of(2009, 1, 1),
                     LocalDate::of(2099, 12, 31),
@@ -628,8 +630,8 @@ mod tests {
                     true,
                 ),
                 EmployeeJobStatus::new(
-                    2,
-                    1,
+                    EmployeeJobStatusId::from_u128(2),
+                    EmployeeId::from_u128(1),
                     SPECIAL_JOB,
                     LocalDate::of(2009, 1, 1),
                     LocalDate::of(2099, 12, 31),
@@ -641,11 +643,11 @@ mod tests {
         )
     }
 
-    pub(super) fn shift(id: i32, job_id: i32, hours: f64, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, 1, job_id, date, ShiftType::Actual, Vec::new())
+    pub(super) fn shift(id: EmployeeShiftId, job_id: JobId, hours: f64, date: LocalDate) -> EmployeeShift {
+        EmployeeShift::new(id, EmployeeId::from_u128(1), job_id, date, ShiftType::Actual, Vec::new())
             .with_net_hours(hours)
             .with_hours_distributions(vec![HoursDistribution::new(
-                1,
+                PropertyId::from_u128(1),
                 date,
                 Some(REGULAR),
                 hours,
@@ -661,16 +663,16 @@ mod tests {
         TimeCardData::new()
             .with_employee(employee(EmployeePayType::Hourly))
             .with_shifts(vec![
-                shift(1, HOME_JOB, 8.0, nov(21)),
-                shift(2, HOME_JOB, 8.0, nov(22)),
-                shift(3, HOME_JOB, 6.32, nov(23)),
-                shift(4, SPECIAL_JOB, 8.0, nov(24)),
-                shift(5, HOME_JOB, 8.5, nov(25)),
-                shift(6, HOME_JOB, 12.54, nov(26)),
-                shift(7, HOME_JOB, 2.0, nov(27)),
-                shift(8, SPECIAL_JOB, 6.0, nov(27)),
-                shift(9, HOME_JOB, 8.5, nov(28)),
-                shift(10, HOME_JOB, 8.0, nov(29)),
+                shift(EmployeeShiftId::from_u128(1), HOME_JOB, 8.0, nov(21)),
+                shift(EmployeeShiftId::from_u128(2), HOME_JOB, 8.0, nov(22)),
+                shift(EmployeeShiftId::from_u128(3), HOME_JOB, 6.32, nov(23)),
+                shift(EmployeeShiftId::from_u128(4), SPECIAL_JOB, 8.0, nov(24)),
+                shift(EmployeeShiftId::from_u128(5), HOME_JOB, 8.5, nov(25)),
+                shift(EmployeeShiftId::from_u128(6), HOME_JOB, 12.54, nov(26)),
+                shift(EmployeeShiftId::from_u128(7), HOME_JOB, 2.0, nov(27)),
+                shift(EmployeeShiftId::from_u128(8), SPECIAL_JOB, 6.0, nov(27)),
+                shift(EmployeeShiftId::from_u128(9), HOME_JOB, 8.5, nov(28)),
+                shift(EmployeeShiftId::from_u128(10), HOME_JOB, 8.0, nov(29)),
             ])
             .with_hours_distribution_types(HoursDistributionType::system_generated())
             .with_calculation_start_date(nov(22))
@@ -682,12 +684,12 @@ mod tests {
         for (key, value) in params {
             rule_params.set(*key, *value);
         }
-        RuleItem::new(1, 1, "", RuleClass::CaExtSpJobHdr, rule_params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "", RuleClass::CaExtSpJobHdr, rule_params)
     }
 
     /// `shiftHasCorrectHoursDistributions(shift, reg, ot, dt)` — bucket totals.
     pub(super) fn assert_hours(card: &TimeCardData, shift_index: usize, expected: (f64, f64, f64)) {
-        let total = |type_id: i32| -> f64 {
+        let total = |type_id: HoursDistributionTypeId| -> f64 {
             card.shifts()[shift_index]
                 .hours_distributions()
                 .iter()
@@ -719,7 +721,7 @@ mod tests {
             &item(&[
                 (SPEC_WEEKLY_LIMIT_PROP, "35"),
                 (SPEC_DOW_PROP, ALL_DAYS),
-                (SPEC_JOBS_PROP, "[22]"),
+                (SPEC_JOBS_PROP, "[\"00000000-0000-0000-0000-000000000016\"]"),
             ]),
         );
 
@@ -739,7 +741,7 @@ mod tests {
             &item(&[
                 (SPEC_DAILY_OT_LIMIT_PROP, "7"),
                 (SPEC_DOW_PROP, ALL_DAYS),
-                (SPEC_JOBS_PROP, "[22]"),
+                (SPEC_JOBS_PROP, "[\"00000000-0000-0000-0000-000000000016\"]"),
             ]),
         );
 
@@ -757,7 +759,7 @@ mod tests {
         rule().execute(
             &mut card,
             &week(),
-            &item(&[(SPEC_DAILY_OT_LIMIT_PROP, "7"), (SPEC_JOBS_PROP, "[22]")]),
+            &item(&[(SPEC_DAILY_OT_LIMIT_PROP, "7"), (SPEC_JOBS_PROP, "[\"00000000-0000-0000-0000-000000000016\"]")]),
         );
 
         assert_hours(&card, 3, (8.0, 0.0, 0.0));
@@ -773,7 +775,7 @@ mod tests {
             &item(&[
                 (SPEC_DAILY_OT_LIMIT_PROP, "7"),
                 (SPEC_DOW_PROP, ALL_DAYS),
-                (SPEC_JOBS_PROP, "[99]"),
+                (SPEC_JOBS_PROP, "[\"00000000-0000-0000-0000-000000000063\"]"),
             ]),
         );
 
@@ -791,7 +793,7 @@ mod tests {
                 &item(&[
                     (SPEC_DAILY_OT_LIMIT_PROP, "7"),
                     (SPEC_DOW_PROP, days),
-                    (SPEC_JOBS_PROP, "[22]"),
+                    (SPEC_JOBS_PROP, "[\"00000000-0000-0000-0000-000000000016\"]"),
                 ]),
             );
             card.shifts()[3]
@@ -1025,7 +1027,7 @@ mod java_parity_tests {
             &item(&[
                 (SPEC_WEEKLY_LIMIT_PROP, "35"),
                 (SPEC_DOW_PROP, ALL_DAYS),
-                (SPEC_JOBS_PROP, "[22]"),
+                (SPEC_JOBS_PROP, "[\"00000000-0000-0000-0000-000000000016\"]"),
             ]),
         );
 
@@ -1056,7 +1058,7 @@ mod java_parity_tests {
             &item(&[
                 (SPEC_DAILY_OT_LIMIT_PROP, "7"),
                 (SPEC_DOW_PROP, ALL_DAYS),
-                (SPEC_JOBS_PROP, "[22]"),
+                (SPEC_JOBS_PROP, "[\"00000000-0000-0000-0000-000000000016\"]"),
             ]),
         );
 

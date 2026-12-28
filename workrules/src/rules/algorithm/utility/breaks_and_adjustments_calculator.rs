@@ -100,6 +100,7 @@ fn calculate_adjustments(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::punch_source::PunchSource;
     use crate::common::enums::punch_type::PunchType;
@@ -112,7 +113,7 @@ mod tests {
     }
 
     fn punch(
-        id: i32,
+        id: EmployeeShiftPunchId,
         punch_type: PunchType,
         day: i32,
         hour: i32,
@@ -141,16 +142,16 @@ mod tests {
     /// An overnight shift, 22:00 to 02:00, with a 15-minute break at 23:00.
     fn overnight_shift_with_break() -> EmployeeShift {
         let shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, 2, 22, 0),
-                punch(2, PunchType::Break, 2, 23, 0),
-                punch(3, PunchType::Back, 2, 23, 15),
-                punch(4, PunchType::Out, 3, 2, 0),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 2, 22, 0),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Break, 2, 23, 0),
+                punch(EmployeeShiftPunchId::from_u128(3), PunchType::Back, 2, 23, 15),
+                punch(EmployeeShiftPunchId::from_u128(4), PunchType::Out, 3, 2, 0),
             ],
         );
         settle_shift_start_and_end(shift, 0, 3)
@@ -181,14 +182,14 @@ mod tests {
         // No break, so worked hours are the naive 4-hour span, split evenly
         // by the midnight boundary: 2 hours before, 2 after.
         let shift = EmployeeShift::new(
-            1,
-            100,
-            200,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![
-                punch(1, PunchType::In, 2, 22, 0),
-                punch(2, PunchType::Out, 3, 2, 0),
+                punch(EmployeeShiftPunchId::from_u128(1), PunchType::In, 2, 22, 0),
+                punch(EmployeeShiftPunchId::from_u128(2), PunchType::Out, 3, 2, 0),
             ],
         );
         let shift = settle_shift_start_and_end(shift, 0, 1).with_adj_hours(2.0);

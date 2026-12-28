@@ -73,6 +73,7 @@ impl ShiftAdjustmentRule for DSTAdjustmentRule {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
@@ -82,7 +83,7 @@ mod tests {
     use joda_rs::LocalDateTime;
 
     fn rule_item(params: RuleParams) -> RuleItem {
-        RuleItem::new(1, 1, "DST adjustment", RuleClass::DstAdjustmentSad, params)
+        RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "DST adjustment", RuleClass::DstAdjustmentSad, params)
     }
 
     fn ta_dataset() -> TimeCardData {
@@ -91,9 +92,9 @@ mod tests {
 
     fn shift_spanning(start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
-            1,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(1),
             start.to_local_date(),
             ShiftType::Actual,
             Vec::new(),

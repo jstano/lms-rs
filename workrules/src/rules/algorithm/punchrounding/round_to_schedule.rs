@@ -228,6 +228,7 @@ fn closest_schedule<'a>(
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, EmployeeShiftPunchId, JobId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::employee_shift_punch::EmployeeShiftPunch;
@@ -241,15 +242,15 @@ mod tests {
     }
 
     /// A worked shift with a single punch of the given type.
-    fn shift(punch_type: PunchType, time: LocalDateTime, job_id: i32) -> EmployeeShift {
+    fn shift(punch_type: PunchType, time: LocalDateTime, job_id: JobId) -> EmployeeShift {
         EmployeeShift::new(
-            1,
-            100,
+            EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(2010, 1, 2),
             ShiftType::Actual,
             vec![EmployeeShiftPunch::new(
-                1,
+                EmployeeShiftPunchId::from_u128(1),
                 punch_type,
                 PunchSource::Clock,
                 time,
@@ -258,10 +259,10 @@ mod tests {
     }
 
     /// A scheduled shift spanning the given times.
-    fn schedule(job_id: i32, start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
+    fn schedule(job_id: JobId, start: LocalDateTime, end: LocalDateTime) -> EmployeeShift {
         EmployeeShift::new(
-            9,
-            100,
+            EmployeeShiftId::from_u128(9),
+            EmployeeId::from_u128(100),
             job_id,
             LocalDate::of(2010, 1, 2),
             ShiftType::Schedule,
@@ -275,7 +276,7 @@ mod tests {
         schedules: Vec<EmployeeShift>,
         params: RuleParams,
     ) -> LocalDateTime {
-        let mut worked = shift(PunchType::In, punch_at, 200);
+        let mut worked = shift(PunchType::In, punch_at, JobId::from_u128(200));
         let card = TimeCardData::new().with_schedules(schedules);
         RoundInToScheduleRule.execute(&mut worked.punch_cursor(0), Some(&card), &params);
         worked.punch(0).rounded_time().unwrap()
@@ -286,7 +287,7 @@ mod tests {
         schedules: Vec<EmployeeShift>,
         params: RuleParams,
     ) -> LocalDateTime {
-        let mut worked = shift(PunchType::Out, punch_at, 200);
+        let mut worked = shift(PunchType::Out, punch_at, JobId::from_u128(200));
         let card = TimeCardData::new().with_schedules(schedules);
         RoundOutToScheduleRule.execute(&mut worked.punch_cursor(0), Some(&card), &params);
         worked.punch(0).rounded_time().unwrap()
@@ -294,13 +295,13 @@ mod tests {
 
     #[test]
     fn an_in_punch_snaps_to_a_nearby_scheduled_start() {
-        let schedules = vec![schedule(200, at(8, 0), at(16, 0))];
+        let schedules = vec![schedule(JobId::from_u128(200), at(8, 0), at(16, 0))];
         assert_eq!(round_in(at(7, 52), schedules, RuleParams::new()), at(8, 0));
     }
 
     #[test]
     fn an_out_punch_snaps_to_a_nearby_scheduled_end() {
-        let schedules = vec![schedule(200, at(8, 0), at(16, 0))];
+        let schedules = vec![schedule(JobId::from_u128(200), at(8, 0), at(16, 0))];
         assert_eq!(
             round_out(at(16, 7), schedules, RuleParams::new()),
             at(16, 0)
@@ -320,23 +321,23 @@ mod tests {
     fn a_schedule_outside_grace_is_not_matched() {
         // The schedule starts 40 minutes after the punch, beyond the 15 minute
         // grace, so threshold rounding applies instead.
-        let schedules = vec![schedule(200, at(8, 30), at(16, 0))];
+        let schedules = vec![schedule(JobId::from_u128(200), at(8, 30), at(16, 0))];
         assert_eq!(round_in(at(7, 50), schedules, RuleParams::new()), at(7, 45));
     }
 
     #[test]
     fn the_nearest_of_several_schedules_wins() {
         let schedules = vec![
-            schedule(200, at(8, 10), at(16, 0)),
-            schedule(200, at(8, 2), at(16, 0)),
-            schedule(200, at(8, 12), at(16, 0)),
+            schedule(JobId::from_u128(200), at(8, 10), at(16, 0)),
+            schedule(JobId::from_u128(200), at(8, 2), at(16, 0)),
+            schedule(JobId::from_u128(200), at(8, 12), at(16, 0)),
         ];
         assert_eq!(round_in(at(8, 0), schedules, RuleParams::new()), at(8, 2));
     }
 
     #[test]
     fn match_job_excludes_a_schedule_for_another_job() {
-        let schedules = vec![schedule(999, at(8, 0), at(16, 0))];
+        let schedules = vec![schedule(JobId::from_u128(999), at(8, 0), at(16, 0))];
 
         // With matching on, the other job's schedule is ignored.
         assert_eq!(
@@ -356,7 +357,7 @@ mod tests {
         // gracePre governs how far AFTER the punch a schedule may sit, and
         // gracePost how far before — the opposite of the names. Set pre wide
         // and post to zero: a schedule 30 minutes later still matches.
-        let later = vec![schedule(200, at(8, 30), at(16, 0))];
+        let later = vec![schedule(JobId::from_u128(200), at(8, 30), at(16, 0))];
         assert_eq!(
             round_in(
                 at(8, 0),
@@ -367,7 +368,7 @@ mod tests {
         );
 
         // And one 30 minutes earlier does not.
-        let earlier = vec![schedule(200, at(7, 30), at(16, 0))];
+        let earlier = vec![schedule(JobId::from_u128(200), at(7, 30), at(16, 0))];
         assert_eq!(
             round_in(
                 at(8, 0),
@@ -381,13 +382,13 @@ mod tests {
 
     #[test]
     fn the_grace_window_is_inclusive_at_both_ends() {
-        let exactly_at_grace = vec![schedule(200, at(8, 15), at(16, 0))];
+        let exactly_at_grace = vec![schedule(JobId::from_u128(200), at(8, 15), at(16, 0))];
         assert_eq!(
             round_in(at(8, 0), exactly_at_grace, RuleParams::new()),
             at(8, 15)
         );
 
-        let just_past = vec![schedule(200, at(8, 16), at(16, 0))];
+        let just_past = vec![schedule(JobId::from_u128(200), at(8, 16), at(16, 0))];
         assert_eq!(round_in(at(8, 0), just_past, RuleParams::new()), at(8, 0));
     }
 
@@ -396,8 +397,8 @@ mod tests {
     #[case(PunchType::Break)]
     #[case(PunchType::Back)]
     fn the_in_rule_only_touches_in_punches(#[case] punch_type: PunchType) {
-        let mut worked = shift(punch_type, at(7, 52), 200);
-        let card = TimeCardData::new().with_schedules(vec![schedule(200, at(8, 0), at(16, 0))]);
+        let mut worked = shift(punch_type, at(7, 52), JobId::from_u128(200));
+        let card = TimeCardData::new().with_schedules(vec![schedule(JobId::from_u128(200), at(8, 0), at(16, 0))]);
 
         RoundInToScheduleRule.execute(&mut worked.punch_cursor(0), Some(&card), &RuleParams::new());
 
@@ -406,8 +407,8 @@ mod tests {
 
     #[test]
     fn the_out_rule_only_touches_out_punches() {
-        let mut worked = shift(PunchType::In, at(16, 7), 200);
-        let card = TimeCardData::new().with_schedules(vec![schedule(200, at(8, 0), at(16, 0))]);
+        let mut worked = shift(PunchType::In, at(16, 7), JobId::from_u128(200));
+        let card = TimeCardData::new().with_schedules(vec![schedule(JobId::from_u128(200), at(8, 0), at(16, 0))]);
 
         RoundOutToScheduleRule.execute(
             &mut worked.punch_cursor(0),
@@ -420,8 +421,8 @@ mod tests {
 
     #[test]
     fn a_gated_off_punch_is_left_alone() {
-        let mut worked = shift(PunchType::In, at(7, 52), 200);
-        let card = TimeCardData::new().with_schedules(vec![schedule(200, at(8, 0), at(16, 0))]);
+        let mut worked = shift(PunchType::In, at(7, 52), JobId::from_u128(200));
+        let card = TimeCardData::new().with_schedules(vec![schedule(JobId::from_u128(200), at(8, 0), at(16, 0))]);
 
         RoundInToScheduleRule.execute(
             &mut worked.punch_cursor(0),
@@ -437,7 +438,7 @@ mod tests {
         // Java would throw on timeCard.getSchedules(); reaching the rule with
         // no time card means there are no schedules to match, which is the same
         // outcome as an empty list.
-        let mut worked = shift(PunchType::In, at(7, 52), 200);
+        let mut worked = shift(PunchType::In, at(7, 52), JobId::from_u128(200));
 
         RoundInToScheduleRule.execute(&mut worked.punch_cursor(0), None, &RuleParams::new());
 
@@ -467,8 +468,8 @@ mod tests {
 
     #[test]
     fn snapping_an_in_punch_moves_the_shift_start() {
-        let mut worked = shift(PunchType::In, at(7, 52), 200);
-        let card = TimeCardData::new().with_schedules(vec![schedule(200, at(8, 0), at(16, 0))]);
+        let mut worked = shift(PunchType::In, at(7, 52), JobId::from_u128(200));
+        let card = TimeCardData::new().with_schedules(vec![schedule(JobId::from_u128(200), at(8, 0), at(16, 0))]);
 
         RoundInToScheduleRule.execute(&mut worked.punch_cursor(0), Some(&card), &RuleParams::new());
 
@@ -478,9 +479,9 @@ mod tests {
     #[test]
     fn a_schedule_with_no_boundary_is_skipped() {
         let no_times = EmployeeShift::new(
-            9,
-            100,
-            200,
+            EmployeeShiftId::from_u128(9),
+            EmployeeId::from_u128(100),
+            JobId::from_u128(200),
             LocalDate::of(2010, 1, 2),
             ShiftType::Schedule,
             Vec::new(),

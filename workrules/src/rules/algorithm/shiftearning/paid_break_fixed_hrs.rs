@@ -84,7 +84,9 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
             return;
         }
 
-        let earning_type_id = params.int_at(EARNING);
+        let Some(earning_type_id) = params.id_at(EARNING) else {
+            return;
+        };
         let Some(earning_type) = self.earning_types.find_by_id(earning_type_id) else {
             return;
         };
@@ -115,6 +117,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftEarningRul
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeJobStatusId, EmployeeShiftId, EmployeeShiftPunchId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
     use crate::common::enums::punch_source::PunchSource;
@@ -130,28 +133,28 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    const JOB: i32 = 9;
+    const JOB: JobId = JobId::from_u128(9);
 
     fn at(h: i32, m: i32) -> LocalDateTime {
         LocalDateTime::of(2014, 5, 6, h, m, 0)
     }
-    fn p(id: i32, t: PunchType, h: i32, m: i32) -> EmployeeShiftPunch {
+    fn p(id: EmployeeShiftPunchId, t: PunchType, h: i32, m: i32) -> EmployeeShiftPunch {
         EmployeeShiftPunch::new(id, t, PunchSource::Clock, at(h, m))
     }
     /// 8:00-16:00 with a break from `(bh, bm)` for `len_min` minutes.
     fn shift(bh: i32, bm: i32, len_min: i64, net: f64) -> EmployeeShift {
         let back = at(bh, bm).plus_minutes(len_min);
         EmployeeShift::new(
-            3,
-            1,
+            EmployeeShiftId::from_u128(3),
+            EmployeeId::from_u128(1),
             JOB,
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
             vec![
-                p(1, PunchType::In, 8, 0),
-                p(2, PunchType::Break, bh, bm),
-                EmployeeShiftPunch::new(3, PunchType::Back, PunchSource::Clock, back),
-                p(4, PunchType::Out, 16, 0),
+                p(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0),
+                p(EmployeeShiftPunchId::from_u128(2), PunchType::Break, bh, bm),
+                EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(3), PunchType::Back, PunchSource::Clock, back),
+                p(EmployeeShiftPunchId::from_u128(4), PunchType::Out, 16, 0),
             ],
         )
         .with_times(Some(at(8, 0)), Some(at(16, 0)))
@@ -159,12 +162,12 @@ mod tests {
     }
     fn employee() -> Employee {
         Employee::new(
-            1,
-            1,
+            EmployeeId::from_u128(1),
+            PropertyId::from_u128(1),
             "Pat",
             vec![EmployeeJobStatus::new(
-                1,
-                1,
+                EmployeeJobStatusId::from_u128(1),
+                EmployeeId::from_u128(1),
                 JOB,
                 LocalDate::of(2014, 1, 1),
                 LocalDate::of(2015, 1, 1),
@@ -186,13 +189,13 @@ mod tests {
         .execute(
             s,
             &mut c,
-            &RuleItem::new(2, 1, "PBF", RuleClass::PdBreakFixedHrsDif, p),
+            &RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "PBF", RuleClass::PdBreakFixedHrsDif, p),
         );
         c
     }
     fn base() -> RuleParams {
         rule_params! {
-            EARNING => "3", HOURS_PER_PENALTY => "0.5", MIN_SHIFT_LENGTH => "6", MIN_BREAK_LENGTH => "0.5",
+            EARNING => "00000000-0000-0000-0000-000000000003", HOURS_PER_PENALTY => "0.5", MIN_SHIFT_LENGTH => "6", MIN_BREAK_LENGTH => "0.5",
             ACTUAL_PUNCH_PROP => "false", CHECK_MIN_BREAK_PROP => "false", BREAK_LIMIT_PROP => "5"
         }
     }
@@ -205,7 +208,7 @@ mod tests {
             (e.hours(), e.rate(), e.dollars(), e.total_dollars()),
             (0.5, 11.0, 0.0, 5.5)
         );
-        assert_eq!(e.shift_id(), Some(3));
+        assert_eq!(e.shift_id(), Some(EmployeeShiftId::from_u128(3)));
         assert_eq!(e.job_id(), JOB);
     }
 
@@ -234,8 +237,8 @@ mod tests {
         let mut p = base();
         p.set(CHECK_MIN_BREAK_PROP, "true");
         let no_break = EmployeeShift::new(
-            3,
-            1,
+            EmployeeShiftId::from_u128(3),
+            EmployeeId::from_u128(1),
             JOB,
             LocalDate::of(2014, 5, 6),
             ShiftType::Actual,
@@ -246,10 +249,10 @@ mod tests {
         assert!(run(&no_break, p).earnings().is_empty());
     }
     fn p_in() -> EmployeeShiftPunch {
-        p(1, PunchType::In, 8, 0)
+        p(EmployeeShiftPunchId::from_u128(1), PunchType::In, 8, 0)
     }
     fn p_out() -> EmployeeShiftPunch {
-        p(2, PunchType::Out, 16, 0)
+        p(EmployeeShiftPunchId::from_u128(2), PunchType::Out, 16, 0)
     }
 
     #[test]
@@ -276,7 +279,7 @@ mod tests {
         .execute(
             &s,
             &mut c,
-            &RuleItem::new(2, 1, "PBF", RuleClass::PdBreakFixedHrsDif, base()),
+            &RuleItem::new(RuleItemId::from_u128(2), RuleSetId::from_u128(1), "PBF", RuleClass::PdBreakFixedHrsDif, base()),
         );
         assert_eq!(c.earnings()[0].rate(), 15.0);
     }
