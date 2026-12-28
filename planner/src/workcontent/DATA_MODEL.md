@@ -1005,7 +1005,7 @@ which stay the right shape for this design — only their implementations need t
 ## 4. Design Conventions
 
 - **ID strategy** — every new entity gets a newtype id via the existing `id_type!` macro
-  (`common/id_type.rs`), uuid v4. Java's mixed `int`/`UUID` primary keys are intentionally
+  (`common/id_type.rs`), uuid v7. Java's mixed `int`/`UUID` primary keys are intentionally
   normalized to uuid everywhere in this design.
 - **Reference by id, not by value** — related entities are linked via their id type and looked up
   from the owning collection, never embedded by value. This is a deliberate fix, not a

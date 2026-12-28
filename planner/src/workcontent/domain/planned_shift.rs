@@ -6,7 +6,7 @@ use crate::workcontent::domain::plan_type::PlanType;
 use crate::workcontent::domain::shift_source::ShiftSource;
 use joda_rs::{LocalDate, LocalDateTime};
 
-id_type!(PlannedShiftId, uuid_v4);
+id_type!(PlannedShiftId);
 
 /// A shift placed on the calendar, mirroring the work content it was created
 /// from.

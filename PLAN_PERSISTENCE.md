@@ -86,7 +86,7 @@ that references them when copying tables.
 - [x] Check in `taps` that `JobID` is the job-level node and `AssignmentID` a node under it (verified)
 - [x] Java-derived type names: rename `Assignment` to `LaborStructure` everywhere and note the Java name in a doc comment. `Job*` names that mean the job level stay.
 - [x] ID type: UUID in the schema and all crates
-- [x] Bare or newtypes: bare `Uuid`
+- [x] Bare or newtypes: newtypes around `Uuid` (changed in Phase 4; was bare `Uuid`)
 - [x] Stored strings (rule class codes, formula functions, property data keys, enum codes): keep unchanged
 
 ## Phase 1: Fix names in `schema.xml`
@@ -191,10 +191,11 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 ## Phase 4: UUID IDs
 
 - [x] UUID version for new rows: v7
-- [ ] `planner`: replace the UUID newtypes with bare `Uuid`
-- [ ] `forecaster`: replace `i32` newtypes and fields with `Uuid`
-- [ ] `scheduler`: `i32` IDs to `Uuid`
-- [ ] `workrules`: `i32` IDs to `Uuid`
+- [x] `planner`: keep the ID newtypes; generate v7
+- [ ] Add a shared crate for the ID newtypes and move `planner`'s into it
+- [ ] `forecaster`: `i32` newtypes and fields to the shared `Uuid` newtypes
+- [ ] `scheduler`: `i32` IDs to the shared newtypes
+- [ ] `workrules`: `i32` IDs to the shared newtypes
 - [ ] Check for logic that relies on integer IDs: ordering, tie-breaks, `0` or `-1` sentinels
 
 ## Phase 5: Match Rust types to the schema
@@ -229,6 +230,11 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 4, newtypes kept
+
+- Decided: keep ID newtypes, so the compiler catches swapped IDs. This replaces the Phase 0
+  "bare `Uuid`" decision. All four crates share them through one new crate.
 
 ### 2026-12-27: Phase 3, `.md` files. Phase 3 is done
 

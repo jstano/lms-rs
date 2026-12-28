@@ -6,7 +6,7 @@ use crate::workcontent::domain::job_shift::JobShiftId;
 use crate::workcontent::domain::standard_set::StandardSetId;
 use joda_rs::{DayOfWeek, LocalDate, Month};
 
-id_type!(RecurringTaskStandardId, uuid_v4);
+id_type!(RecurringTaskStandardId);
 
 const LAST_DAY_OF_THE_MONTH: i32 = -1;
 const DAYS_PER_WEEK: i64 = joda_rs::constants::DAYS_PER_WEEK;

@@ -1,6 +1,6 @@
 use crate::id_type;
 
-id_type!(EnvironmentId, uuid_v4);
+id_type!(EnvironmentId);
 
 /// An operating condition a property distinguishes its standards by — a
 /// seasonal mode, a service level, and so on.

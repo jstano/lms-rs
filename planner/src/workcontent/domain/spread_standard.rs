@@ -6,9 +6,9 @@ use crate::workcontent::domain::job_shift::JobShiftId;
 use crate::workcontent::domain::standard_set::StandardSetId;
 use crate::workcontent::domain::units::Units;
 
-id_type!(SpreadStandardId, uuid_v4);
-id_type!(SpreadStandardValueId, uuid_v4);
-id_type!(DynamicSpreadStandardId, uuid_v4);
+id_type!(SpreadStandardId);
+id_type!(SpreadStandardValueId);
+id_type!(DynamicSpreadStandardId);
 
 /// Whether a spread standard's shape is configured up front or computed per
 /// plan from observed volumes.

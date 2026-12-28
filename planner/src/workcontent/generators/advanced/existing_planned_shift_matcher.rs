@@ -124,7 +124,7 @@ mod java_parity_tests {
     #[test]
     fn no_existing_planned_shifts_returns_null() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let mut matcher = ExistingPlannedShiftMatcher::empty();
 
         let to_match = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
@@ -135,7 +135,7 @@ mod java_parity_tests {
     #[test]
     fn existing_planned_shifts_but_no_match_returns_null() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let existing = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
         let to_match = shift(job_id, labor_structure_id, 8, 15, PlanType::Generated);
         let mut matcher = ExistingPlannedShiftMatcher::new(vec![existing], Vec::new(), false);
@@ -146,7 +146,7 @@ mod java_parity_tests {
     #[test]
     fn an_existing_planned_shift_that_matches_is_returned_and_consumed() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let existing = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
         let existing_id = existing.id();
         let to_match = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
@@ -163,7 +163,7 @@ mod java_parity_tests {
     #[test]
     fn a_shift_with_a_pending_request_that_matches_is_returned_and_consumed() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let existing = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
         let existing_id = existing.id();
         let to_match = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
@@ -177,7 +177,7 @@ mod java_parity_tests {
 
     #[test]
     fn job_mismatch() {
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let planned_shift_1 = shift(JobId::new(), labor_structure_id, 8, 15, PlanType::Forecast);
         let planned_shift_2 = shift(JobId::new(), labor_structure_id, 8, 15, PlanType::Forecast);
 
@@ -187,8 +187,8 @@ mod java_parity_tests {
     #[test]
     fn labor_structure_mismatch() {
         let job_id = JobId::new();
-        let planned_shift_1 = shift(job_id, Uuid::new_v4(), 8, 15, PlanType::Forecast);
-        let planned_shift_2 = shift(job_id, Uuid::new_v4(), 8, 15, PlanType::Forecast);
+        let planned_shift_1 = shift(job_id, Uuid::now_v7(), 8, 15, PlanType::Forecast);
+        let planned_shift_2 = shift(job_id, Uuid::now_v7(), 8, 15, PlanType::Forecast);
 
         assert!(!planned_shifts_match(&planned_shift_1, &planned_shift_2));
     }
@@ -196,7 +196,7 @@ mod java_parity_tests {
     #[test]
     fn start_date_time_mismatch() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let planned_shift_1 = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
         let planned_shift_2 = shift(job_id, labor_structure_id, 9, 15, PlanType::Forecast);
 
@@ -206,7 +206,7 @@ mod java_parity_tests {
     #[test]
     fn end_date_time_mismatch() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let planned_shift_1 = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
         let planned_shift_2 = shift(job_id, labor_structure_id, 8, 16, PlanType::Forecast);
 
@@ -216,7 +216,7 @@ mod java_parity_tests {
     #[test]
     fn shift_type_mismatch() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let planned_shift_1 = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
         let planned_shift_2 = shift(job_id, labor_structure_id, 8, 15, PlanType::Generated);
 
@@ -226,7 +226,7 @@ mod java_parity_tests {
     #[test]
     fn planned_shifts_match_when_every_field_agrees() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let planned_shift_1 = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
         let planned_shift_2 = shift(job_id, labor_structure_id, 8, 15, PlanType::Forecast);
 
@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn one_existing_shift_can_only_account_for_one_new_shift() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let mut matcher = ExistingPlannedShiftMatcher::new(
             vec![shift(job_id, labor_structure_id)],
             Vec::new(),
@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn clearing_the_schedule_ignores_shifts_with_pending_requests() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let mut matcher = ExistingPlannedShiftMatcher::new(
             Vec::new(),
             vec![shift(job_id, labor_structure_id)],
@@ -296,7 +296,7 @@ mod tests {
     #[test]
     fn scheduled_shifts_are_matched_before_shifts_with_pending_requests() {
         let job_id = JobId::new();
-        let labor_structure_id = Uuid::new_v4();
+        let labor_structure_id = Uuid::now_v7();
         let scheduled = shift(job_id, labor_structure_id);
         let scheduled_id = scheduled.id();
         let mut matcher = ExistingPlannedShiftMatcher::new(

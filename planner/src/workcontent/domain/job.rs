@@ -12,7 +12,7 @@ use crate::workcontent::domain::standard_set::StandardSetId;
 use crate::workcontent::domain::work_type::WorkType;
 use joda_rs::{DayOfWeek, LocalDate};
 
-id_type!(JobId, uuid_v4);
+id_type!(JobId);
 
 pub struct Job {
     id: JobId,

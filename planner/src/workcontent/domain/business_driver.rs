@@ -1,7 +1,7 @@
 use crate::id_type;
 use crate::workcontent::domain::property::PropertyId;
 
-id_type!(BusinessDriverId, uuid_v4);
+id_type!(BusinessDriverId);
 
 pub struct BusinessDriver {
     id: BusinessDriverId,

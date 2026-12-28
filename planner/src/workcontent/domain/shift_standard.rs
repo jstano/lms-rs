@@ -11,7 +11,7 @@ use crate::workcontent::domain::units::Units;
 use crate::workcontent::domain::work_type::WorkType;
 use joda_rs::LocalTime;
 
-id_type!(ShiftStandardId, uuid_v4);
+id_type!(ShiftStandardId);
 
 /// A standard attached to one shift of one job, saying how much work a given
 /// volume of a business driver generates.

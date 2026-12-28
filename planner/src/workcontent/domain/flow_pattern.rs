@@ -1,7 +1,7 @@
 use crate::id_type;
 use crate::workcontent::domain::property::PropertyId;
 
-id_type!(FlowPatternId, uuid_v4);
+id_type!(FlowPatternId);
 
 /// The intraday curve a day's volume is spread along.
 ///

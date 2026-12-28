@@ -1,6 +1,6 @@
 use crate::id_type;
 
-id_type!(StandardSetId, uuid_v4);
+id_type!(StandardSetId);
 
 pub struct StandardSet {
     id: StandardSetId
