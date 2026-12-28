@@ -94,7 +94,7 @@ mod tests {
         dist: Option<SalaryDist>,
         pay_type: EmployeePayType,
     ) -> EmployeeJobStatus {
-        let mut s = EmployeeJobStatus::new(
+        let mut s = EmployeeJobStatus::test(
             EmployeeJobStatusId::new(),
             EmployeeId::from_u128(1),
             job,

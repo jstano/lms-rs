@@ -779,7 +779,7 @@ mod tests {
     }
 
     pub(super) fn job_status(job_id: JobId, home: bool) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(1),
             job_id,
@@ -951,7 +951,7 @@ mod tests {
                 EmployeeId::from_u128(1),
                 PROPERTY,
                 "",
-                vec![EmployeeJobStatus::new(
+                vec![EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(1),
                     JOB,

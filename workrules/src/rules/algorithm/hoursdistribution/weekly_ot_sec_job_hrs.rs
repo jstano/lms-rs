@@ -275,7 +275,7 @@ mod tests {
         let start = today().minus_days(10);
         let end = today().plus_days(10);
         let status = |id: EmployeeJobStatusId, job: JobId, pay_type: EmployeePayType, home: bool| {
-            EmployeeJobStatus::new(id, EmployeeId::from_u128(1), job, start, end, pay_type, 10.0, home)
+            EmployeeJobStatus::test(id, EmployeeId::from_u128(1), job, start, end, pay_type, 10.0, home)
         };
 
         Employee::test(
@@ -529,7 +529,7 @@ mod java_parity_tests {
             PropertyId::from_u128(1),
             "",
             vec![
-                EmployeeJobStatus::new(
+                EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(1),
                     HOME_JOB,
@@ -539,7 +539,7 @@ mod java_parity_tests {
                     0.0,
                     true,
                 ),
-                EmployeeJobStatus::new(
+                EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(2),
                     EmployeeId::from_u128(1),
                     SECONDARY_JOB,

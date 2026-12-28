@@ -28,7 +28,7 @@ pub struct EmployeeJobStatus {
     salary_dist_id: Option<SalaryDistId>,
     salary_dist: Option<SalaryDist>,
     annual_based: bool,
-    seniority_date: Option<LocalDate>,
+    seniority_date: LocalDate,
     home: bool,
 }
 
@@ -44,6 +44,7 @@ impl EmployeeJobStatus {
         pay_type: EmployeePayType,
         hourly_rate: f64,
         home: bool,
+        seniority_date: LocalDate,
     ) -> Self {
         Self {
             id,
@@ -60,9 +61,26 @@ impl EmployeeJobStatus {
             salary_dist_id: None,
             salary_dist: None,
             annual_based: false,
-            seniority_date: None,
+            seniority_date,
             home,
         }
+    }
+
+    /// A job status for tests that don't care about the seniority date.
+    #[cfg(test)]
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn test(
+        id: EmployeeJobStatusId,
+        employee_id: EmployeeId,
+        job_id: JobId,
+        start_date: LocalDate,
+        end_date: LocalDate,
+        pay_type: EmployeePayType,
+        hourly_rate: f64,
+        home: bool,
+    ) -> Self {
+        let seniority_date = LocalDate::of(2000, 1, 1);
+        Self::new(id, employee_id, job_id, start_date, end_date, pay_type, hourly_rate, home, seniority_date)
     }
 
     /// Attach the fields only some pay types use.
@@ -81,13 +99,6 @@ impl EmployeeJobStatus {
         self.piece_rate = piece_rate;
         self.contract_hours = contract_hours;
         self.salary_dist_id = salary_dist_id;
-        self
-    }
-
-    /// Attach a seniority date that differs from the employee's own.
-    #[must_use]
-    pub fn with_seniority_date(mut self, seniority_date: Option<LocalDate>) -> Self {
-        self.seniority_date = seniority_date;
         self
     }
 
@@ -245,7 +256,7 @@ impl EmployeeJobStatus {
     }
 
     /// `getSeniorityDate()`.
-    pub fn seniority_date(&self) -> Option<LocalDate> {
+    pub fn seniority_date(&self) -> LocalDate {
         self.seniority_date
     }
 
@@ -267,7 +278,7 @@ mod tests {
     use rstest::rstest;
 
     fn status() -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -320,7 +331,7 @@ mod tests {
         let hourly = status();
         assert!(hourly.pay_type().is_hourly_rate_based());
 
-        let salaried = EmployeeJobStatus::new(
+        let salaried = EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(2),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

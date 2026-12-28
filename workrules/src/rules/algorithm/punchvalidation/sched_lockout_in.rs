@@ -295,7 +295,7 @@ mod tests {
     }
 
     fn job_status(id: EmployeeJobStatusId, job_id: JobId) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             id,
             EmployeeId::from_u128(100),
             job_id,
@@ -484,7 +484,7 @@ mod java_parity_tests {
             EmployeeId::from_u128(100),
             PropertyId::from_u128(11),
             "Mock",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(100),
                 job_id,

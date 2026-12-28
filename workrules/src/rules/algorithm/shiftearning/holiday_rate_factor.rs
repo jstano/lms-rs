@@ -245,7 +245,7 @@ mod tests {
             .with_pay_rates(vec![LaborStructurePayRate::new(d(2012, 12, 31), 11.5)])
     }
     fn status(home: bool, job: JobId, rate: f64) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             if home { EmployeeJobStatusId::from_u128(2) } else { EmployeeJobStatusId::from_u128(1) },
             EmployeeId::from_u128(1),
             job,

@@ -150,7 +150,7 @@ mod tests {
     }
 
     fn job_status(job_id: JobId, hourly_rate: f64) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(100),
             job_id,
@@ -216,7 +216,7 @@ mod tests {
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
-                vec![EmployeeJobStatus::new(
+                vec![EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(100),
                     JobId::from_u128(1),
@@ -258,7 +258,7 @@ mod tests {
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
-                vec![EmployeeJobStatus::new(
+                vec![EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(100),
                     JobId::from_u128(1),
@@ -302,7 +302,7 @@ mod tests {
                     EmployeeId::from_u128(100),
                     PropertyId::from_u128(1),
                     "",
-                    vec![EmployeeJobStatus::new(
+                    vec![EmployeeJobStatus::test(
                         EmployeeJobStatusId::from_u128(1),
                         EmployeeId::from_u128(100),
                         JobId::from_u128(1),
@@ -369,7 +369,7 @@ mod tests {
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
-                vec![EmployeeJobStatus::new(
+                vec![EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(100),
                     JobId::from_u128(1),
@@ -409,7 +409,7 @@ mod tests {
                 EmployeeId::from_u128(100),
                 PropertyId::from_u128(1),
                 "",
-                vec![EmployeeJobStatus::new(
+                vec![EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(100),
                     JobId::from_u128(1),

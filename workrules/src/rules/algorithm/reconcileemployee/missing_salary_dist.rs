@@ -117,7 +117,7 @@ mod tests {
         home: bool,
         dist: Option<SalaryDistId>,
     ) -> EmployeeJobStatus {
-        let mut s = EmployeeJobStatus::new(
+        let mut s = EmployeeJobStatus::test(
             id,
             EmployeeId::from_u128(1),
             job,
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn statuses_are_sorted_by_job_then_start_date_and_non_salaried_ones_are_ignored() {
         let mut hourly =
-            EmployeeJobStatus::new(EmployeeJobStatusId::from_u128(9), EmployeeId::from_u128(1), JobId::from_u128(5), d(0), d(100), EmployeePayType::Hourly, 10.0, false);
+            EmployeeJobStatus::test(EmployeeJobStatusId::from_u128(9), EmployeeId::from_u128(1), JobId::from_u128(5), d(0), d(100), EmployeePayType::Hourly, 10.0, false);
         hourly.set_salary_dist(None);
         let out = run(
             vec![

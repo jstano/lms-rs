@@ -431,7 +431,7 @@ mod tests {
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB_A,
@@ -804,7 +804,7 @@ mod tests {
             .with_times(Some(at(today(), 14)), None)
             .with_net_hours(1.0);
         let job_status = |id, job, home| {
-            EmployeeJobStatus::new(
+            EmployeeJobStatus::test(
                 id,
                 EmployeeId::from_u128(1),
                 job,

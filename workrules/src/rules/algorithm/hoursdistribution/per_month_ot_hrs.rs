@@ -516,7 +516,7 @@ mod tests {
 
     pub(super) fn employee() -> Employee {
         let status = |id: EmployeeJobStatusId, job: JobId, home: bool| {
-            EmployeeJobStatus::new(
+            EmployeeJobStatus::test(
                 id,
                 EmployeeId::from_u128(1),
                 job,
@@ -705,7 +705,7 @@ mod tests {
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 HOME_JOB,

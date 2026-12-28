@@ -147,7 +147,7 @@ mod tests {
             PropertyId::from_u128(11),
             "Someone",
             vec![
-                EmployeeJobStatus::new(
+                EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(100),
                     HOURLY_JOB,
@@ -157,7 +157,7 @@ mod tests {
                     10.0,
                     true,
                 ),
-                EmployeeJobStatus::new(
+                EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(2),
                     EmployeeId::from_u128(100),
                     EXEMPT_JOB,
@@ -406,7 +406,7 @@ mod java_parity_tests {
             EmployeeId::from_u128(1),
             PropertyId::from_u128(11),
             "",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB,

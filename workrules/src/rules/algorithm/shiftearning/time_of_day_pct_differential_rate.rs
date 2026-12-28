@@ -585,7 +585,7 @@ mod tests {
     /// the pay period (and so the calculation start) four days back.
     fn data_set() -> TimeCardData {
         let status = |id, rate, from: LocalDate, to: LocalDate| {
-            EmployeeJobStatus::new(id, EmployeeId::from_u128(1), JOB, from, to, EmployeePayType::Hourly, rate, true)
+            EmployeeJobStatus::test(id, EmployeeId::from_u128(1), JOB, from, to, EmployeePayType::Hourly, rate, true)
         };
         let employee = Employee::test(
             EmployeeId::from_u128(1),

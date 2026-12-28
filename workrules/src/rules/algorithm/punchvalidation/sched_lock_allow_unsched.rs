@@ -262,7 +262,7 @@ mod tests {
     }
 
     fn status(id: EmployeeJobStatusId, job_id: JobId) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             id,
             EmployeeId::from_u128(100),
             job_id,
@@ -366,7 +366,7 @@ mod java_parity_tests {
             "Mock",
             (0..=99u128)
                 .map(|job_id| {
-                    EmployeeJobStatus::new(
+                    EmployeeJobStatus::test(
                         EmployeeJobStatusId::from_u128(job_id),
                         EmployeeId::from_u128(100),
                         JobId::from_u128(job_id),

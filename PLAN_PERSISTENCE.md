@@ -204,7 +204,7 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 For each mismatch, check the Java behaviour, then change either the Rust type or the schema.
 
 - [x] `employee.hire_date`, `seniority_date`, `pay_group_id`: required in schema, optional in `workrules` (`hire_date` is also optional in `scheduler`)
-- [ ] `employee_job_status.seniority_date`: required in schema, optional in `workrules`
+- [x] `employee_job_status.seniority_date`: required in schema, optional in `workrules`
 - [ ] `employee_shift.shift_category_id`: required in schema, optional in Rust
 - [ ] `planned_shift.shift_category_id`: required in schema, optional in `scheduler`
 - [ ] `pre_schedule.shift_category_id`: required in schema, optional in `scheduler`
@@ -231,6 +231,14 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 5, `employee_job_status.seniority_date`
+
+- Decided: the schema is right (legacy has it required), so the `workrules` field lost its
+  `Option` and `EmployeeJobStatus::new` takes it; `with_seniority_date` is gone. `scheduler`
+  already had it required. No behaviour change: nothing in `workrules` reads it.
+- Tests that don't care use `EmployeeJobStatus::test` (date 2000-01-01).
+- Left: the rest of Phase 5.
 
 ### 2026-12-27: Phase 5, `employee` hire date, seniority date and pay group
 

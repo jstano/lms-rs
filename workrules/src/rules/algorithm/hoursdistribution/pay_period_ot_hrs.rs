@@ -255,7 +255,7 @@ mod tests {
 
     fn employee() -> Employee {
         let status = |id: EmployeeJobStatusId, job: JobId, pay_type: EmployeePayType| {
-            EmployeeJobStatus::new(id, EmployeeId::from_u128(1), job, day(-30), day(30), pay_type, 0.0, true)
+            EmployeeJobStatus::test(id, EmployeeId::from_u128(1), job, day(-30), day(30), pay_type, 0.0, true)
         };
 
         Employee::test(
@@ -639,7 +639,7 @@ mod java_parity_tests {
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB,

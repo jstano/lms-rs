@@ -472,7 +472,7 @@ mod tests {
                 EmployeeId::from_u128(2),
                 PropertyId::from_u128(1),
                 "",
-                vec![crate::entity::employee_job_status::EmployeeJobStatus::new(
+                vec![crate::entity::employee_job_status::EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(2),
                     JobId::from_u128(1),
@@ -564,7 +564,7 @@ mod tests {
                 PropertyId::from_u128(1),
                 "",
                 vec![
-                    crate::entity::employee_job_status::EmployeeJobStatus::new(
+                    crate::entity::employee_job_status::EmployeeJobStatus::test(
                         EmployeeJobStatusId::from_u128(1),
                         EmployeeId::from_u128(2),
                         home_job,
@@ -574,7 +574,7 @@ mod tests {
                         home_job_rate,
                         false,
                     ),
-                    crate::entity::employee_job_status::EmployeeJobStatus::new(
+                    crate::entity::employee_job_status::EmployeeJobStatus::test(
                         EmployeeJobStatusId::from_u128(2),
                         EmployeeId::from_u128(2),
                         secondary_job,

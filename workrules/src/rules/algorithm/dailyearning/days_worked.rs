@@ -252,7 +252,7 @@ mod tests {
     }
 
     fn employee() -> Employee {
-        let job = EmployeeJobStatus::new(
+        let job = EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(1),
             JOB,
@@ -380,7 +380,7 @@ mod tests {
 
     #[test]
     fn no_earning_without_a_home_job_on_the_date() {
-        let job = EmployeeJobStatus::new(
+        let job = EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(1),
             JOB,

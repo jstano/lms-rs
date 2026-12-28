@@ -122,7 +122,7 @@ mod tests {
     }
 
     fn job_status(job_id: JobId, hourly_rate: f64, home: bool) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(100),
             job_id,

@@ -78,7 +78,7 @@ mod tests {
     #[test]
     fn rates_are_set_to_the_home_job_rate() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let job_status = EmployeeJobStatus::new(
+        let job_status = EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),
@@ -128,7 +128,7 @@ mod tests {
         #[test]
         fn rates_should_be_set_to_home_job_rate() {
             let shift_date = LocalDate::of(2016, 6, 1);
-            let job_status = EmployeeJobStatus::new(
+            let job_status = EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(100),
                 JobId::from_u128(1),

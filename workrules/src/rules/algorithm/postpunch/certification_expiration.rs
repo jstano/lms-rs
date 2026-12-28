@@ -247,7 +247,7 @@ mod tests {
             EmployeeId::from_u128(1),
             CLOCK_PROPERTY,
             "emp",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB,
@@ -417,7 +417,7 @@ mod tests {
             EmployeeId::from_u128(1),
             CLOCK_PROPERTY,
             "emp",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB,

@@ -416,7 +416,7 @@ mod tests {
     use crate::common::enums::employee_pay_type::EmployeePayType;
 
     fn status(id: EmployeeJobStatusId, job_id: JobId, home: bool) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             id,
             EmployeeId::from_u128(100),
             job_id,
@@ -532,7 +532,7 @@ mod tests {
 
     #[test]
     fn last_effective_job_status_for_period_picks_the_rate_in_force_at_periods_end() {
-        let early = EmployeeJobStatus::new(
+        let early = EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),
@@ -542,7 +542,7 @@ mod tests {
             10.0,
             false,
         );
-        let late = EmployeeJobStatus::new(
+        let late = EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(2),
             EmployeeId::from_u128(100),
             JobId::from_u128(200),

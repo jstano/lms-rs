@@ -159,7 +159,7 @@ mod tests {
         )]
     }
     fn home_job(start: LocalDate, end: LocalDate) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(EmployeeJobStatusId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), start, end, EmployeePayType::Hourly, 0.0, true)
+        EmployeeJobStatus::test(EmployeeJobStatusId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(1), start, end, EmployeePayType::Hourly, 0.0, true)
     }
 
     // ---- java_parity_tests: ScheduleLabelRunnerTest.groovy ----

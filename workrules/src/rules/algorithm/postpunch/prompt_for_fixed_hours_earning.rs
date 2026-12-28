@@ -565,7 +565,7 @@ mod tests {
     // ---- fixtures ----
     fn employee(active: bool, job_active: bool) -> Employee {
         let jobs = if job_active {
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB.as_job_id(),
@@ -765,7 +765,7 @@ mod tests {
             EmployeeId::from_u128(19),
             PROPERTY,
             "emp",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB.as_job_id(),
@@ -1099,7 +1099,7 @@ mod tests {
             EmployeeId::from_u128(19),
             PROPERTY,
             "emp",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JobId::from_u128(77),

@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn the_rate_is_the_job_rate_times_the_wage_factor() {
         let shift_date = LocalDate::of(2016, 6, 1);
-        let job_status = EmployeeJobStatus::new(
+        let job_status = EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(100),
             JobId::from_u128(1),
@@ -149,7 +149,7 @@ mod tests {
         #[test]
         fn the_hours_distribution_and_shift_rate_are_set_using_the_wage_factor_property() {
             let shift_date = LocalDate::of(2016, 6, 1);
-            let job_status = EmployeeJobStatus::new(
+            let job_status = EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(100),
                 JobId::from_u128(1),

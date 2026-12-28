@@ -380,7 +380,7 @@ mod tests {
     }
 
     fn job_status(job_id: JobId, rate: f64, start: LocalDate, end: LocalDate) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(100),
             job_id,

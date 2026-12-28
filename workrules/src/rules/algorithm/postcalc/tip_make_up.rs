@@ -102,7 +102,7 @@ pub(super) mod tests {
             EmployeeId::from_u128(27),
             PropertyId::from_u128(1),
             "Pat",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JobId::from_u128(19),

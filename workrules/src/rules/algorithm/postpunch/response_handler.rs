@@ -316,7 +316,7 @@ mod tests {
             EmployeeId::from_u128(15),
             PropertyId::from_u128(1),
             "emp",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(15),
                 JobId::from_u128(77),

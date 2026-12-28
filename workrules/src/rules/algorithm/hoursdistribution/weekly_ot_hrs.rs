@@ -323,7 +323,7 @@ mod tests {
             EmployeeId::from_u128(1),
             PROPERTY,
             "",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB,
@@ -777,7 +777,7 @@ mod java_parity_tests {
             EmployeeId::from_u128(1),
             PROPERTY,
             "",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB,

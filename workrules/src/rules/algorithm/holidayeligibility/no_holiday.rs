@@ -51,7 +51,7 @@ pub(super) mod test_support {
 
     /// An employee hired in 2020 with one home job at `rate`.
     pub fn worker(rate: f64) -> Employee {
-        let status = EmployeeJobStatus::new(
+        let status = EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(7),
             JobId::from_u128(3),

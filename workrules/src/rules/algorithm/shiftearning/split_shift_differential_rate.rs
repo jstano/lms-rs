@@ -281,7 +281,7 @@ mod tests {
     }
     fn employee() -> Employee {
         let status = |id, job, rate| {
-            EmployeeJobStatus::new(
+            EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(id),
                 EmployeeId::from_u128(1),
                 job,

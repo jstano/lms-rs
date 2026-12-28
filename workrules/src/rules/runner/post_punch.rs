@@ -227,7 +227,7 @@ mod tests {
         RuleSet::new(RuleSetId::from_u128(1), PropertyId::from_u128(1), "RS", RuleType::PostPunch, 0, items)
     }
     fn home(job: JobId, from: LocalDate) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(1),
             job,
@@ -283,7 +283,7 @@ mod tests {
         // 1: job 1; 2: no job, home job 2; 3: job 3; 4: no job and no home job that day.
         let punches = [p(1, LaborStructureId::from_u128(1)), p(2, LaborStructureId::from_u128(0)), p(3, LaborStructureId::from_u128(3)), p(3, LaborStructureId::from_u128(0))];
         // Home job 2 only on 2 January: the 3rd (punch 4) has none.
-        let statuses = vec![EmployeeJobStatus::new(
+        let statuses = vec![EmployeeJobStatus::test(
             EmployeeJobStatusId::from_u128(1),
             EmployeeId::from_u128(1),
             JobId::from_u128(2),

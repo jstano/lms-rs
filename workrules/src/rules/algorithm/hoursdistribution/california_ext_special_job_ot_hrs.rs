@@ -619,7 +619,7 @@ mod tests {
             PropertyId::from_u128(1),
             "",
             vec![
-                EmployeeJobStatus::new(
+                EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(1),
                     HOME_JOB,
@@ -629,7 +629,7 @@ mod tests {
                     7.50,
                     true,
                 ),
-                EmployeeJobStatus::new(
+                EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(2),
                     EmployeeId::from_u128(1),
                     SPECIAL_JOB,

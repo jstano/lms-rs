@@ -218,7 +218,7 @@ mod tests {
     fn employee_with_two_jobs() -> Employee {
         let d = today();
         let status = |id, job, home| {
-            EmployeeJobStatus::new(
+            EmployeeJobStatus::test(
                 id,
                 EmployeeId::from_u128(1),
                 job,

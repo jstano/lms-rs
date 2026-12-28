@@ -407,7 +407,7 @@ pub(crate) mod fixtures {
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 JOB,

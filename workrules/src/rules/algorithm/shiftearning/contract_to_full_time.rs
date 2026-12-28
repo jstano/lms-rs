@@ -178,7 +178,7 @@ mod tests {
             PropertyId::from_u128(1),
             "Pat",
             vec![
-                EmployeeJobStatus::new(
+                EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(1),
                     JOB,

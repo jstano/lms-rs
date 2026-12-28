@@ -335,7 +335,7 @@ mod tests {
             PropertyId::from_u128(1),
             "Pat",
             vec![
-                EmployeeJobStatus::new(EmployeeJobStatusId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(5), start, d(9999, 12, 31), pay_type, 20.0, true)
+                EmployeeJobStatus::test(EmployeeJobStatusId::from_u128(1), EmployeeId::from_u128(1), JobId::from_u128(5), start, d(9999, 12, 31), pay_type, 20.0, true)
                     .with_salaried_fields(0.0, 0.0, Some(40.0), None),
             ],
         )
@@ -400,7 +400,7 @@ mod tests {
             PropertyId::from_u128(1),
             "Pat",
             vec![
-                EmployeeJobStatus::new(
+                EmployeeJobStatus::test(
                     EmployeeJobStatusId::from_u128(1),
                     EmployeeId::from_u128(1),
                     JobId::from_u128(5),

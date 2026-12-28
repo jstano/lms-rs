@@ -333,7 +333,7 @@ mod tests {
     }
     fn employee() -> Employee {
         let status = |id, job, from, to, home| {
-            EmployeeJobStatus::new(id, EmployeeId::from_u128(1), job, from, to, EmployeePayType::Hourly, 10.0, home)
+            EmployeeJobStatus::test(id, EmployeeId::from_u128(1), job, from, to, EmployeePayType::Hourly, 10.0, home)
         };
         Employee::test(
             EmployeeId::from_u128(1),
@@ -527,7 +527,7 @@ mod tests {
             EmployeeId::from_u128(1),
             PropertyId::from_u128(1),
             "Pat",
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 EmployeeJobStatusId::from_u128(1),
                 EmployeeId::from_u128(1),
                 HOME_JOB,

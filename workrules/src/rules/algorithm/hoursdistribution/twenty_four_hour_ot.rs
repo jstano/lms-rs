@@ -511,7 +511,7 @@ mod tests {
         home: bool,
         pay_type: EmployeePayType,
     ) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(EmployeeJobStatusId::from_u128(1), EmployeeId::from_u128(1), job_id, day(0), day(6), pay_type, rate, home)
+        EmployeeJobStatus::test(EmployeeJobStatusId::from_u128(1), EmployeeId::from_u128(1), job_id, day(0), day(6), pay_type, rate, home)
     }
 
     pub(super) fn employee() -> Employee {
