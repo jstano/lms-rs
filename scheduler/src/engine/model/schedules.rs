@@ -189,6 +189,7 @@ impl Schedules {
 
 #[cfg(test)]
 mod tests {
+    use ids::EmployeeId;
     use ids::EmployeeShiftId;
     use super::*;
     use joda_rs::LocalDateTime;
@@ -196,6 +197,7 @@ mod tests {
     fn shift(id: u128, date: LocalDate) -> EmployeeShift {
         EmployeeShift::new(
             EmployeeShiftId::from_u128(id),
+            EmployeeId::from_u128(1),
             date,
             date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(1),
@@ -294,6 +296,7 @@ mod tests {
     fn find_first_and_last_shift_on_date_pick_by_start_time() {
         let earlier = EmployeeShift::new(
             EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             LocalDate::of(2024, 1, 10),
             LocalDateTime::of(2024, 1, 10, 7, 0, 0),
             JobId::from_u128(1),
@@ -301,6 +304,7 @@ mod tests {
         );
         let later = EmployeeShift::new(
             EmployeeShiftId::from_u128(2),
+            EmployeeId::from_u128(1),
             LocalDate::of(2024, 1, 10),
             LocalDateTime::of(2024, 1, 10, 15, 0, 0),
             JobId::from_u128(1),

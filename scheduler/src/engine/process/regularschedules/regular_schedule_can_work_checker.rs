@@ -180,6 +180,7 @@ mod tests {
 
         let employee_shift = EmployeeShift::new(
             EmployeeShiftId::from_u128(0),
+            EmployeeId::from_u128(1),
             LocalDate::of(2024, 1, 1),
             LocalDateTime::of(2024, 1, 1, 9, 0, 0),
             JobId::from_u128(1),

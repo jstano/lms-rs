@@ -81,7 +81,7 @@ impl<'a> SaveScheduleSnapshotService<'a> {
 
 #[cfg(test)]
 mod tests {
-    use ids::{EmployeeShiftId, LaborStructureId, PlannedShiftId, PropertyId};
+    use ids::{EmployeeId, EmployeeShiftId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::model::employee_list::EmployeeList;
     use crate::engine::model::job_data::JobData;
@@ -195,6 +195,7 @@ mod tests {
         );
         let scheduled_shift = EmployeeShift::new(
             EmployeeShiftId::from_u128(20),
+            EmployeeId::from_u128(1),
             LocalDate::of(2024, 1, 1),
             LocalDate::of(2024, 1, 1).at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(1),

@@ -197,7 +197,7 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 - [x] `forecaster`: `i32` newtypes and fields to the shared `Uuid` newtypes
 - [x] `scheduler`: `i32` IDs to the shared newtypes
 - [x] `workrules`: `i32` IDs to the shared newtypes
-- [ ] Check for logic that relies on integer IDs: ordering, tie-breaks, `0` or `-1` sentinels
+- [x] Check for logic that relies on integer IDs: ordering, tie-breaks, `0` or `-1` sentinels
 
 ## Phase 5: Match Rust types to the schema
 
@@ -231,6 +231,17 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 4, integer-ID check. Phase 4 is done
+
+- No code compares IDs with `0`, `-1` or nil, or relies on their numeric value.
+- Removed the last sentinel: `scheduler` `EmployeeShift::new` takes the employee ID, which
+  replaces `with_employee_id`.
+- `scheduler` `EmployeeList`, `JobList` and the job schedule logs are `BTreeMap`s, so equal names
+  keep ID order instead of changing from run to run.
+- ID order is used by holiday matching (date, ID) and the missing salary distribution rule (job
+  ID, start date). v7 IDs sort by creation time, so both stay as they were.
+- Left: Phase 5 onward.
 
 ### 2026-12-27: Phase 4, `workrules`
 

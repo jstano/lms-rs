@@ -40,6 +40,7 @@ fn create_employee_shift_from_planned_shift(
 ) -> crate::entity::employee_shift::EmployeeShift {
     crate::entity::employee_shift::EmployeeShift::new(
         EmployeeShiftId::new(),
+        employee_id,
         planned_shift.shift_date(),
         planned_shift.start_date_time(),
         planned_shift.job_id(),
@@ -48,7 +49,6 @@ fn create_employee_shift_from_planned_shift(
     .with_end_date_time(planned_shift.end_date_time())
     .with_net_hours(planned_shift.duration())
     .with_planned_shift(*planned_shift)
-    .with_employee_id(employee_id)
     .with_shift_category_id(planned_shift.shift_category_id())
 }
 
@@ -346,7 +346,7 @@ mod tests {
     //! below cover `employees_for_planned_shift`'s eligibility filter and `is_better_match`'s
     //! `EmployeeType` sort-order branch, independently derived from the production methods.
 
-    use ids::{JobId, LaborStructureId, PlannedShiftId};
+    use ids::{EmployeeId, JobId, LaborStructureId, PlannedShiftId};
     use super::*;
     use crate::autosched::exceeds_available_hours_conflict_validator::ExceedsAvailableHoursConflictValidator;
     use crate::autosched::ports::CertificationPort;
@@ -512,7 +512,7 @@ mod tests {
     }
 
     fn prior_shift(id: u128, job_id: JobId, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(id), date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
+        EmployeeShift::new(EmployeeShiftId::from_u128(id), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
             .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
             .with_net_hours(8.0)
     }

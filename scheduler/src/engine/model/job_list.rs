@@ -12,12 +12,12 @@ use crate::engine::model::job_data::JobData;
 use crate::engine::process::variable::comparators::{
     NonPreScheduledJobComparator, PreScheduledJobComparator,
 };
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 /// `JobList`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct JobList {
-    job_data: HashMap<JobId, JobData>,
+    job_data: BTreeMap<JobId, JobData>,
 }
 
 impl JobList {

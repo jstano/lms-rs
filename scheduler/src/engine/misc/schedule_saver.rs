@@ -55,7 +55,7 @@ mod tests {
     use crate::entity::planned_shift::PlannedShift;
     use crate::entity::property::Property;
     use date_range_rs::DateRange;
-    use ids::{EmployeeShiftId, JobId, PlannedShiftId, PropertyId};
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PlannedShiftId, PropertyId};
     use joda_rs::{LocalDate, LocalTime};
 
     fn saved_planned_shifts(is_new: bool) -> usize {
@@ -65,7 +65,7 @@ mod tests {
         if is_new {
             planned_shift = planned_shift.as_new();
         }
-        let employee_shift = EmployeeShift::new(EmployeeShiftId::new(), date, start, planned_shift.job_id(), None)
+        let employee_shift = EmployeeShift::new(EmployeeShiftId::new(), EmployeeId::from_u128(1), date, start, planned_shift.job_id(), None)
             .with_planned_shift(planned_shift);
         let range = DateRange::new(date, date);
         let mut schedule_model = ScheduleModel::new(Property::new(PropertyId::new(), range), range);

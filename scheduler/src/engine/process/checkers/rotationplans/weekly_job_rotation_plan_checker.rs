@@ -85,6 +85,7 @@ mod tests {
         for (index, date) in shift_dates.iter().enumerate() {
             let shift = EmployeeShift::new(
                 EmployeeShiftId::from_u128(index as u128),
+                EmployeeId::from_u128(1),
                 *date,
                 date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
                 JobId::from_u128(500),
@@ -112,6 +113,7 @@ mod tests {
         let employee_data = employee_data_with_shifts(&[mon, tue, wed]);
         let candidate_shift = EmployeeShift::new(
             EmployeeShiftId::from_u128(99),
+            EmployeeId::from_u128(1),
             thu,
             thu.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(500),
@@ -132,6 +134,7 @@ mod tests {
         let employee_data = employee_data_with_shifts(&[mon]);
         let candidate_shift = EmployeeShift::new(
             EmployeeShiftId::from_u128(99),
+            EmployeeId::from_u128(1),
             tue,
             tue.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(500),

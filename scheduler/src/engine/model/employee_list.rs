@@ -6,12 +6,15 @@
 use ids::{EmployeeId, JobId};
 use crate::engine::model::employee_data::EmployeeData;
 use joda_rs::LocalDate;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 /// `EmployeeList`.
+///
+/// Employees are kept in ID order, so every list built from them is the same on each run, and
+/// sorting by name leaves employees with the same name in ID order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EmployeeList {
-    employee_data: HashMap<EmployeeId, EmployeeData>,
+    employee_data: BTreeMap<EmployeeId, EmployeeData>,
 }
 
 impl EmployeeList {
@@ -57,8 +60,7 @@ impl EmployeeList {
         list
     }
 
-    /// `getUnsortedEmployeeDataList()` — Java's `HashMap` iteration order is unspecified; this
-    /// carries no ordering guarantee either, matching that (see `DATA_MODEL.md` §4).
+    /// `getUnsortedEmployeeDataList()` — in ID order (see `DATA_MODEL.md` §4).
     pub fn unsorted_employee_data_list(&self) -> Vec<&EmployeeData> {
         self.employee_data.values().collect()
     }
@@ -76,5 +78,47 @@ impl EmployeeList {
             .values()
             .filter(|e| e.has_job_at_any_level(job_id, date))
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entity::employee_type::EmployeeType;
+    use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
+    use crate::entity::employee::Employee;
+    use crate::entity::work_class::WorkClass;
+
+    fn employee_data(id: u128, name: &str) -> EmployeeData {
+        let employee = Employee::new(
+            EmployeeId::from_u128(id),
+            name,
+            EmployeeType::Regular,
+            None,
+            WorkClass::new(40.0, true),
+            None,
+            None,
+            None,
+            Vec::new(),
+            Vec::new(),
+        );
+        EmployeeData::new(employee, ScheduleCalcDataSet::default(), 0)
+    }
+
+    #[test]
+    fn employees_with_the_same_name_are_listed_in_id_order() {
+        let mut list = EmployeeList::new();
+        for id in [5, 2, 8, 1, 7, 3, 6, 4] {
+            list.add_employee_data(employee_data(id, "Pat"));
+        }
+        list.add_employee_data(employee_data(9, "Alex"));
+
+        let ids: Vec<EmployeeId> = list
+            .employee_data_list()
+            .iter()
+            .map(|e| e.employee().id())
+            .collect();
+
+        assert_eq!(ids, [9, 1, 2, 3, 4, 5, 6, 7, 8].map(EmployeeId::from_u128));
     }
 }

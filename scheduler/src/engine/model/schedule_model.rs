@@ -23,7 +23,7 @@ use crate::engine::model::shift_list::ShiftList;
 use crate::entity::property::Property;
 use date_range_rs::DateRange;
 use joda_rs::LocalDate;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// `ScheduleModel`. No longer `Clone`/`PartialEq` as of Phase 2 step 9 — `job_schedule_log_map`'s
 /// values hold `Box<dyn EmployeeFilter>`, which is neither. Nothing ported clones or compares a
@@ -38,7 +38,7 @@ pub struct ScheduleModel {
     job_list: Option<JobList>,
     employee_list: Option<EmployeeList>,
     current_planned_shift_log: Option<PlannedShiftLog>,
-    job_schedule_logs: HashMap<JobId, JobScheduleLog>,
+    job_schedule_logs: BTreeMap<JobId, JobScheduleLog>,
 }
 
 impl ScheduleModel {
@@ -52,7 +52,7 @@ impl ScheduleModel {
             job_list: None,
             employee_list: None,
             current_planned_shift_log: None,
-            job_schedule_logs: HashMap::new(),
+            job_schedule_logs: BTreeMap::new(),
         }
     }
 

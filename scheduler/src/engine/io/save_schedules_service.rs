@@ -317,12 +317,12 @@ mod tests {
     fn shift_at(id: u128, employee_id: EmployeeId, job_id: JobId, date: LocalDate) -> EmployeeShift {
         EmployeeShift::new(
             EmployeeShiftId::from_u128(id),
+            employee_id,
             date,
             date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             job_id,
             None,
         )
-        .with_employee_id(employee_id)
     }
 
     #[derive(Default)]

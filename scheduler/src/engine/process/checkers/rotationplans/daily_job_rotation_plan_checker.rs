@@ -110,6 +110,7 @@ mod tests {
         let mut employee_data = EmployeeData::new(employee, ScheduleCalcDataSet::default(), 0);
         employee_data.add_employee_shift(EmployeeShift::new(
             EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             shift_date,
             shift_date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(500),
@@ -128,6 +129,7 @@ mod tests {
         let employee_data = employee_data_with_one_job_status_and_shift(monday);
         let candidate_shift = EmployeeShift::new(
             EmployeeShiftId::from_u128(99),
+            EmployeeId::from_u128(1),
             tuesday,
             tuesday.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(500),
@@ -150,6 +152,7 @@ mod tests {
         let employee_data = employee_data_with_one_job_status_and_shift(monday);
         let candidate_shift = EmployeeShift::new(
             EmployeeShiftId::from_u128(99),
+            EmployeeId::from_u128(1),
             far_later,
             far_later.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(500),

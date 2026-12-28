@@ -221,6 +221,7 @@ mod java_parity_tests {
 
         let employee_shift1 = EmployeeShift::new(
             EmployeeShiftId::from_u128(1),
+            EmployeeId::from_u128(1),
             date1,
             date1.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(1),
@@ -229,6 +230,7 @@ mod java_parity_tests {
         .with_planned_shift(planned_shift1);
         let employee_shift2 = EmployeeShift::new(
             EmployeeShiftId::from_u128(2),
+            EmployeeId::from_u128(1),
             date1,
             date1.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(2),
@@ -237,6 +239,7 @@ mod java_parity_tests {
         .with_planned_shift(planned_shift2);
         let employee_shift3 = EmployeeShift::new(
             EmployeeShiftId::from_u128(3),
+            EmployeeId::from_u128(1),
             date2,
             date2.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             JobId::from_u128(1),

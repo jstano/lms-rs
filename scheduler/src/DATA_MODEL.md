@@ -131,7 +131,7 @@ Conventions: `joda_rs` for dates/times, `date_range_rs::DateRange` for ranges, p
 | `new_shift_list` | `ShiftList` | owned, always-present (Java: `final`, default-constructed) |
 | `old_shift_list` | `ShiftList` | same |
 | `cleared_employee_shifts_map` | `HashMap<PlannedShiftId, EmployeeShiftId>` | Java keys/values by entity identity via `equals`/`hashCode`, which for Hibernate entities is id-based — map by id, not by owned value |
-| `job_schedule_log_map` | `HashMap<JobId, JobScheduleLog>` | lazily populated by `get_job_schedule_log` |
+| `job_schedule_log_map` | `BTreeMap<JobId, JobScheduleLog>` | lazily populated by `get_job_schedule_log` |
 | `job_list` | `Option<JobList>` | Java: settable after construction, null until `set` |
 | `employee_list` | `Option<EmployeeList>` | same |
 | `current_planned_shift_log` | `Option<PlannedShiftLog>` | set/read during the variable-schedule step |
@@ -167,7 +167,7 @@ partitioning.
 
 | Field | Type | Notes |
 |---|---|---|
-| `job_data_map` | `HashMap<JobId, JobData>` | |
+| `job_data_map` | `BTreeMap<JobId, JobData>` | ID order, so ties are the same on each run |
 
 Methods: `get_all_jobs()` — all, sorted by job full name (case-insensitive);
 `get_non_pre_scheduled_jobs()` / `get_pre_scheduled_jobs()` — partitioned on
@@ -200,12 +200,11 @@ is calendar hours, not a working-hours default, easy to misport.
 
 | Field | Type | Notes |
 |---|---|---|
-| `employee_data_map` | `HashMap<EmployeeId, EmployeeData>` | |
+| `employee_data_map` | `BTreeMap<EmployeeId, EmployeeData>` | ID order, so ties are the same on each run |
 
 Methods: `get_employee_data_list()` sorted by employee name (case-insensitive);
-`get_unsorted_employee_data_list()` insertion/map order (Java: `HashMap` iteration order is
-unspecified — port as whatever Rust `HashMap` gives, this method never claimed a stable order in
-Java either); `get_employees_with_job(job, date)` filters via `has_job_at_any_level`.
+`get_unsorted_employee_data_list()` in ID order (Java's `HashMap` order is unspecified, but a
+Rust `HashMap` would differ from run to run); sorting by name leaves equal names in ID order; `get_employees_with_job(job, date)` filters via `has_job_at_any_level`.
 
 ### `ShiftList`
 *Java: `ShiftList.java`* — flat holder of two independent shift collections (not one list of a

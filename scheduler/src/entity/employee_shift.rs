@@ -36,7 +36,6 @@ use crate::entity::hours_distribution::HoursDistribution;
 use crate::entity::planned_shift::PlannedShift;
 use crate::entity::shift_error_type::ShiftErrorType;
 use date_range_rs::DateTimeRange;
-use ids::Uuid;
 use joda_rs::{LocalDate, LocalDateTime};
 
 /// A scheduled or worked shift for an employee. `EmployeeShift`.
@@ -60,6 +59,7 @@ pub struct EmployeeShift {
 impl EmployeeShift {
     pub fn new(
         id: EmployeeShiftId,
+        employee_id: EmployeeId,
         shift_date: LocalDate,
         start_date_time: LocalDateTime,
         job_id: JobId,
@@ -74,8 +74,7 @@ impl EmployeeShift {
             labor_structure_id,
             net_hours: 0.0,
             planned_shift: None,
-            // Unassigned until `with_employee_id`.
-            employee_id: EmployeeId::from_uuid(Uuid::nil()),
+            employee_id,
             flags: 0,
             shift_category_id: None,
             errors: Vec::new(),
@@ -101,13 +100,6 @@ impl EmployeeShift {
     #[must_use]
     pub fn with_planned_shift(mut self, planned_shift: PlannedShift) -> Self {
         self.planned_shift = Some(planned_shift);
-        self
-    }
-
-    /// `setEmployee(Employee)` — the employee's id.
-    #[must_use]
-    pub fn with_employee_id(mut self, employee_id: EmployeeId) -> Self {
-        self.employee_id = employee_id;
         self
     }
 

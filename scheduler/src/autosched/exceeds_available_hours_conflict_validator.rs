@@ -94,7 +94,7 @@ mod tests {
             Vec::new(),
             Vec::new(),
         );
-        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
             .with_hours_distributions(vec![HoursDistribution::new(date, 12.0, false)]);
 
         let mut data_set = ScheduleCalcDataSet::new(vec![shift], Vec::new(), Default::default())

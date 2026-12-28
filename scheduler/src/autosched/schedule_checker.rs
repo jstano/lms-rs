@@ -734,7 +734,7 @@ mod tests {
     }
 
     fn shift(id: u128, date: LocalDate, start: LocalTime, end: LocalTime) -> EmployeeShift {
-        EmployeeShift::new(EmployeeShiftId::from_u128(id), date, date.at_time(start), JobId::from_u128(1), None)
+        EmployeeShift::new(EmployeeShiftId::from_u128(id), EmployeeId::from_u128(1), date, date.at_time(start), JobId::from_u128(1), None)
             .with_end_date_time(date.at_time(end))
             .with_net_hours((end.hour() - start.hour()) as f64)
     }
@@ -841,7 +841,7 @@ mod tests {
             .with_date_range(DateRange::new(date, date));
         dataset.set_employee(active_employee(date));
 
-        let s = EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
+        let s = EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
             .with_end_date_time(date.at_time(LocalTime::of(8, 30, 0)))
             .with_net_hours(-0.5);
         let checker = harness.checker(&mut dataset, &exceeds, &restrictions);
@@ -959,11 +959,11 @@ mod tests {
         dataset.set_employee(employee);
 
         let shift_for_other_job =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(200), None)
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(200), None)
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
         let shift_for_own_job =
-            EmployeeShift::new(EmployeeShiftId::from_u128(2), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
+            EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
 
@@ -1013,11 +1013,11 @@ mod tests {
         dataset.set_employee(employee);
 
         let shift_for_other_labor_structure =
-            EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(200)))
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(200)))
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
         let shift_for_own_labor_structure =
-            EmployeeShift::new(EmployeeShiftId::from_u128(2), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(1)))
+            EmployeeShift::new(EmployeeShiftId::from_u128(2), EmployeeId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(1)))
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
 
