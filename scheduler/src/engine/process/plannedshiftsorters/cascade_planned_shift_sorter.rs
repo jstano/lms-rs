@@ -59,6 +59,7 @@ impl PlannedShiftSorter for CascadePlannedShiftSorter {
 
 #[cfg(test)]
 mod tests {
+    use ids::{JobId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::model::job_data::JobData;
     use crate::entity::labor_structure::LaborStructure;
@@ -68,7 +69,7 @@ mod tests {
 
     fn job() -> LaborStructure {
         LaborStructure::new(
-            1,
+            LaborStructureId::from_u128(1),
             "job",
             false,
             None,
@@ -81,10 +82,10 @@ mod tests {
         )
     }
 
-    fn shift(id: i32, date: LocalDate) -> PlannedShift {
+    fn shift(id: u128, date: LocalDate) -> PlannedShift {
         PlannedShift::new(
-            id,
-            1,
+            PlannedShiftId::from_u128(id),
+            JobId::from_u128(1),
             date,
             LocalDateTime::of(
                 date.year(),
@@ -102,7 +103,7 @@ mod tests {
     #[test]
     fn round_robins_across_dates_instead_of_exhausting_one_date_first() {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 2));
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let model = ScheduleModel::new(property, range);
 
         let mut job_data = JobData::new(job());
@@ -118,16 +119,16 @@ mod tests {
             .push(shift(3, LocalDate::of(2024, 1, 2)));
 
         let sorted = CascadePlannedShiftSorter.sort_planned_shifts(&model, &job_data);
-        let ids: Vec<i32> = sorted.iter().map(PlannedShift::id).collect();
+        let ids: Vec<PlannedShiftId> = sorted.iter().map(PlannedShift::id).collect();
 
         // One from 1/1, one from 1/2, then the leftover from 1/1 — not [1, 2, 3].
-        assert_eq!(ids, vec![1, 3, 2]);
+        assert_eq!(ids, vec![PlannedShiftId::from_u128(1), PlannedShiftId::from_u128(3), PlannedShiftId::from_u128(2)]);
     }
 
     #[test]
     fn shifts_outside_the_schedule_range_are_excluded() {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 1));
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let model = ScheduleModel::new(property, range);
 
         let mut job_data = JobData::new(job());
@@ -139,8 +140,8 @@ mod tests {
             .push(shift(2, LocalDate::of(2024, 1, 5)));
 
         let sorted = CascadePlannedShiftSorter.sort_planned_shifts(&model, &job_data);
-        let ids: Vec<i32> = sorted.iter().map(PlannedShift::id).collect();
+        let ids: Vec<PlannedShiftId> = sorted.iter().map(PlannedShift::id).collect();
 
-        assert_eq!(ids, vec![1]);
+        assert_eq!(ids, vec![PlannedShiftId::from_u128(1)]);
     }
 }

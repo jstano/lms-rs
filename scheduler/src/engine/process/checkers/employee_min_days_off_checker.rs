@@ -31,7 +31,7 @@ impl<'a> EmployeeMinDaysOffChecker<'a> {
     ) -> i32 {
         let labor_structure_id = employee_shift
             .labor_structure_id()
-            .unwrap_or(employee_shift.job_id());
+            .unwrap_or(employee_shift.job_id().into());
         let min_days_off = employee_data.min_days_off(labor_structure_id, self.labor_structures);
 
         min_days_off.min(3)

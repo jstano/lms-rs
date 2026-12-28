@@ -13,6 +13,7 @@
 //! `getEmpIDs` (build a `Set<Integer>` of employee ids) isn't a separate function — folded into
 //! `load` as a plain `.map(Employee::id).collect()`.
 
+use ids::{EmployeeId, JobId};
 use crate::common::java_random::JavaRandom;
 use crate::engine::io::ports::{EmployeePort, SchedulesTimeCardPort};
 use crate::engine::model::employee_data::EmployeeData;
@@ -43,7 +44,7 @@ impl<'a> EmployeeListLoader<'a> {
     /// `load(ScheduleModel)`.
     pub fn load(&self, schedule_model: &ScheduleModel) -> EmployeeList {
         let date_range = schedule_model.date_range();
-        let job_ids: Vec<i32> = schedule_model
+        let job_ids: Vec<JobId> = schedule_model
             .job_list()
             .map(|job_list| job_list.job_ids().collect())
             .unwrap_or_default();
@@ -51,7 +52,7 @@ impl<'a> EmployeeListLoader<'a> {
         let employees = self
             .employees
             .employees_active_with_jobs_during_period(date_range, &job_ids);
-        let employee_ids: Vec<i32> = employees.iter().map(|e| e.id()).collect();
+        let employee_ids: Vec<EmployeeId> = employees.iter().map(|e| e.id()).collect();
 
         let data_sets = self
             .schedules_time_card
@@ -63,7 +64,7 @@ impl<'a> EmployeeListLoader<'a> {
     fn create_employee_list(
         &self,
         date_range: &DateRange,
-        data_sets: HashMap<i32, ScheduleCalcDataSet>,
+        data_sets: HashMap<EmployeeId, ScheduleCalcDataSet>,
     ) -> EmployeeList {
         let seed = date_range.start_date().at_start_of_day().epoch_seconds() * 1_000;
         let mut random_generator = JavaRandom::new(seed);
@@ -91,6 +92,7 @@ impl<'a> EmployeeListLoader<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::PropertyId;
     use super::*;
     use crate::entity::employee::Employee;
     use crate::entity::employee_type::EmployeeType;
@@ -105,33 +107,33 @@ mod tests {
         fn employees_active_with_jobs_during_period(
             &self,
             _date_range: &DateRange,
-            _job_ids: &[i32],
+            _job_ids: &[JobId],
         ) -> Vec<Employee> {
             self.employees.clone()
         }
 
-        fn find_all_for_property(&self, _property_id: i32) -> Vec<Employee> {
+        fn find_all_for_property(&self, _property_id: PropertyId) -> Vec<Employee> {
             self.employees.clone()
         }
     }
 
     struct FakeSchedulesTimeCardPort {
-        data_sets: HashMap<i32, ScheduleCalcDataSet>,
+        data_sets: HashMap<EmployeeId, ScheduleCalcDataSet>,
     }
 
     impl SchedulesTimeCardPort for FakeSchedulesTimeCardPort {
         fn load_schedule_calc_dataset(
             &self,
             _date_range: &DateRange,
-            _employee_ids: &[i32],
-        ) -> HashMap<i32, ScheduleCalcDataSet> {
+            _employee_ids: &[EmployeeId],
+        ) -> HashMap<EmployeeId, ScheduleCalcDataSet> {
             self.data_sets.clone()
         }
     }
 
-    fn employee(id: i32) -> Employee {
+    fn employee(id: u128) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             EmployeeType::Regular,
             None,
@@ -150,7 +152,7 @@ mod tests {
         let mut data_sets = HashMap::new();
         let mut data_set = ScheduleCalcDataSet::default();
         data_set.set_employee(employee(1));
-        data_sets.insert(1, data_set);
+        data_sets.insert(EmployeeId::from_u128(1), data_set);
 
         let employee_port = FakeEmployeePort {
             employees: vec![employee(1)],
@@ -158,13 +160,13 @@ mod tests {
         let time_card_port = FakeSchedulesTimeCardPort { data_sets };
         let loader = EmployeeListLoader::new(&employee_port, &time_card_port);
 
-        let property = crate::entity::property::Property::new(1, range);
+        let property = crate::entity::property::Property::new(PropertyId::from_u128(1), range);
         let schedule_model = ScheduleModel::new(property, range);
 
         let employee_list = loader.load(&schedule_model);
 
-        let loaded = employee_list.employee_data(1).unwrap();
-        assert_eq!(loaded.employee().id(), 1);
+        let loaded = employee_list.employee_data(EmployeeId::from_u128(1)).unwrap();
+        assert_eq!(loaded.employee().id(), EmployeeId::from_u128(1));
         assert_eq!(
             loaded.data_set().calculation_mode(),
             Some(EmployeeCalculationMode::AutoSchedule)
@@ -179,13 +181,13 @@ mod tests {
     fn skips_data_sets_with_no_employee() {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
         let mut data_sets = HashMap::new();
-        data_sets.insert(1, ScheduleCalcDataSet::default());
+        data_sets.insert(EmployeeId::from_u128(1), ScheduleCalcDataSet::default());
 
         let employee_port = FakeEmployeePort { employees: vec![] };
         let time_card_port = FakeSchedulesTimeCardPort { data_sets };
         let loader = EmployeeListLoader::new(&employee_port, &time_card_port);
 
-        let property = crate::entity::property::Property::new(1, range);
+        let property = crate::entity::property::Property::new(PropertyId::from_u128(1), range);
         let schedule_model = ScheduleModel::new(property, range);
 
         let employee_list = loader.load(&schedule_model);

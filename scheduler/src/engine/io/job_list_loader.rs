@@ -32,6 +32,7 @@ impl<'a> JobListLoader<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{JobId, LaborStructureId, PropertyId};
     use super::*;
     use crate::entity::labor_structure::LaborStructure;
     use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
@@ -48,9 +49,9 @@ mod tests {
         }
     }
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -70,12 +71,12 @@ mod tests {
         };
         let loader = JobListLoader::new(&port);
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let params = GenerateSchedulesParameters::new(range, 1);
+        let params = GenerateSchedulesParameters::new(range, PropertyId::from_u128(1));
 
         let job_list = loader.load_job_list(&params);
 
-        assert!(job_list.contains_job(1));
-        assert!(job_list.contains_job(2));
-        assert!(!job_list.contains_job(3));
+        assert!(job_list.contains_job(JobId::from_u128(1)));
+        assert!(job_list.contains_job(JobId::from_u128(2)));
+        assert!(!job_list.contains_job(JobId::from_u128(3)));
     }
 }

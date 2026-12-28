@@ -21,6 +21,7 @@
 //! (`RegularScheduleEmployeeShiftCreator` always passes `None` explicitly to `EmployeeShiftCreator`
 //! regardless of what the created `PlannedShift` itself carries).
 
+use ids::{JobId, LaborStructureId, PlannedShiftId};
 use crate::engine::model::regular_schedule::RegularSchedule;
 use crate::engine::process::checkers::employee_labor_structure_checker::EmployeeLaborStructureChecker;
 use crate::entity::employee::Employee;
@@ -44,7 +45,7 @@ impl PlannedShiftCreator {
         let labor_structure_id = Self::workable_labor_structure(employee, pre_schedule.labor_structure_id());
 
         PlannedShift::new(
-            0,
+            PlannedShiftId::new(),
             pre_schedule.job_id(),
             pre_schedule.start_date_time().to_local_date(),
             date_time_range.start(),
@@ -54,6 +55,7 @@ impl PlannedShiftCreator {
         .with_end_date_time(date_time_range.end())
         .with_labor_structure_id(labor_structure_id)
         .with_shift_category_id(pre_schedule.shift_category_id())
+        .as_new()
     }
 
     /// `createPlannedShift(RegularSchedule, LocalDate)` — see module doc for the `job_id`
@@ -62,14 +64,14 @@ impl PlannedShiftCreator {
         &self,
         regular_schedule: &RegularSchedule,
         employee: &Employee,
-        job_id: i32,
+        job_id: JobId,
         shift_date: LocalDate,
     ) -> PlannedShift {
         let date_time_range = regular_schedule.date_time_range(shift_date);
         let labor_structure_id = Self::workable_labor_structure(employee, regular_schedule.labor_structure_id());
 
         PlannedShift::new(
-            0,
+            PlannedShiftId::new(),
             job_id,
             shift_date,
             date_time_range.start(),
@@ -78,10 +80,11 @@ impl PlannedShiftCreator {
         )
         .with_end_date_time(date_time_range.end())
         .with_labor_structure_id(labor_structure_id)
+        .as_new()
     }
 
     /// `getWorkableAssignment(Employee, Assignment)`.
-    fn workable_labor_structure(employee: &Employee, labor_structure_id: Option<i32>) -> Option<i32> {
+    fn workable_labor_structure(employee: &Employee, labor_structure_id: Option<LaborStructureId>) -> Option<LaborStructureId> {
         if EmployeeLaborStructureChecker::can_employee_work_labor_structure(employee, labor_structure_id) {
             labor_structure_id
         } else {

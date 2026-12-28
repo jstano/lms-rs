@@ -7,6 +7,7 @@
 //! factored out into a third shared helper, matching how Java itself keeps this as its own
 //! private method rather than reusing `VariableJobScheduler`.
 
+use ids::JobId;
 use crate::engine::model::logging::planned_shift_log::PlannedShiftLog;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::plannedshiftsorters::planned_shift_sorter_factory::PlannedShiftSorterFactory;
@@ -43,7 +44,7 @@ impl<'a> VariableByEmployeeSetGenerator<'a> {
     }
 
     /// `runPhases(ScheduleModel, JobData)`.
-    fn run_phases(&self, schedule_model: &mut ScheduleModel, job_id: i32) {
+    fn run_phases(&self, schedule_model: &mut ScheduleModel, job_id: JobId) {
         for employee_filter in self.employee_filters() {
             let Some(job_data) = schedule_model
                 .job_list()
@@ -91,7 +92,7 @@ impl<'a> VariableByEmployeeSetGenerator<'a> {
 
 impl VariableSchedulingGenerator for VariableByEmployeeSetGenerator<'_> {
     /// `generateSchedules(ScheduleModel, JobData)`.
-    fn generate_schedules(&self, schedule_model: &mut ScheduleModel, job_id: i32) {
+    fn generate_schedules(&self, schedule_model: &mut ScheduleModel, job_id: JobId) {
         if let Some(job_data) = schedule_model
             .job_list_mut()
             .and_then(|job_list| job_list.job_data_mut(job_id))

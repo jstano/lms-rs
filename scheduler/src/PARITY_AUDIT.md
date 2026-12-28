@@ -577,6 +577,12 @@ covering 4 transcribed rows).
     `ShiftCategoryDAO.findByID` round-trips the same id back out, so the DAO call is skipped, and
     its punch creation isn't modeled (nothing ported reads `EmployeeShift`'s punches).
 
+56. **New shifts were not checked against each other.** Java's `ScheduleChecker` skips the shift
+    being checked by object identity (`scheduledShift != employeeShift`); this port compares IDs,
+    and every new shift had ID `0`, so two of them never conflicted on overlap or minimum hours
+    off. New shifts now get a unique ID when created. `ScheduleSaver`'s `getID() == 0` test for a
+    new planned shift is `PlannedShift::is_new`.
+
 ## Where the work stands
 
 **Phase 1 ("shared machinery") is complete.** Phase 0 (scaffolding + `DATA_MODEL.md`),

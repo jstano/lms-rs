@@ -5,6 +5,7 @@
 //! `engine::io::ports::OriginalProjectedHoursResult` (it's a plain projection row, not tied to
 //! this loader's identity, and `PlannedShiftQueryPort` needs to name it in its own signature).
 
+use ids::{JobId, PropertyId};
 use crate::engine::io::ports::{OriginalProjectedHoursResult, PlannedShiftQueryPort};
 use date_range_rs::DateRange;
 
@@ -21,8 +22,8 @@ impl<'a> OriginalProjectedHoursLoader<'a> {
     /// `loadOriginalProjectedHoursByJobAndDate(int, Collection<Integer>, DateRange)`.
     pub fn load_original_projected_hours_by_job_and_date(
         &self,
-        property_id: i32,
-        job_ids: &[i32],
+        property_id: PropertyId,
+        job_ids: &[JobId],
         date_range: &DateRange,
     ) -> Vec<OriginalProjectedHoursResult> {
         self.planned_shifts

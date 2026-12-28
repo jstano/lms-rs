@@ -32,7 +32,7 @@ impl SeniorityComparator for JobRankComparator {
             } else {
                 employee_data
                     .employee()
-                    .employee_job_status(job.id(), shift_date)
+                    .employee_job_status(job.job_id(), shift_date)
                     .expect("employee has no job status for the job being ranked")
                     .rank()
             }
@@ -45,7 +45,7 @@ impl SeniorityComparator for JobRankComparator {
 impl JobRankComparator {
     /// Java compares `employeeJobStatus.getJob().getParentAssignment().getID() ==
     /// department.getID()`, which NPEs if `job` has no parent (`isDepartmentalSeniority()` jobs
-    /// are assumed to have one). Comparing `Option<i32>` instead means a parentless `job` here
+    /// are assumed to have one). Comparing `Option<LaborStructureId>` instead means a parentless `job` here
     /// would match a status whose job is also parentless, rather than panicking — narrower than
     /// Java's crash-on-misconfiguration, wider than intended. Flag if this path is ever hit with
     /// a top-level job.
@@ -72,13 +72,14 @@ impl JobRankComparator {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, JobId, LaborStructureId};
     use super::*;
     use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
     use crate::entity::work_class::WorkClass;
 
-    fn department_job(id: i32, parent_id: Option<i32>) -> LaborStructure {
+    fn department_job(id: u128, parent_id: Option<LaborStructureId>) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             "job",
             false,
             None,
@@ -92,11 +93,11 @@ mod tests {
     }
 
     fn employee_with_statuses(
-        id: i32,
+        id: u128,
         statuses: Vec<crate::entity::employee_job_status::EmployeeJobStatus>,
     ) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             "Employee",
             crate::entity::employee_type::EmployeeType::Regular,
             None,
@@ -110,8 +111,8 @@ mod tests {
     }
 
     fn status(
-        job_id: i32,
-        department_id: Option<i32>,
+        job_id: JobId,
+        department_id: Option<LaborStructureId>,
         rank: i32,
     ) -> crate::entity::employee_job_status::EmployeeJobStatus {
         crate::entity::employee_job_status::EmployeeJobStatus::new(
@@ -130,16 +131,16 @@ mod tests {
 
     #[test]
     fn departmental_seniority_picks_the_best_rank_in_the_department() {
-        let job = department_job(500, Some(100));
+        let job = department_job(500, Some(LaborStructureId::from_u128(100)));
         let shift_date = LocalDate::of(2024, 1, 1);
 
         // Employee 1 has two jobs in department 100, best (lowest) rank is 2.
         let employee1 = employee_with_statuses(
             1,
-            vec![status(501, Some(100), 5), status(502, Some(100), 2)],
+            vec![status(JobId::from_u128(501), Some(LaborStructureId::from_u128(100)), 5), status(JobId::from_u128(502), Some(LaborStructureId::from_u128(100)), 2)],
         );
         // Employee 2 has one job in department 100 at rank 3.
-        let employee2 = employee_with_statuses(2, vec![status(503, Some(100), 3)]);
+        let employee2 = employee_with_statuses(2, vec![status(JobId::from_u128(503), Some(LaborStructureId::from_u128(100)), 3)]);
 
         let data1 = EmployeeData::new(employee1, ScheduleCalcDataSet::default(), 0);
         let data2 = EmployeeData::new(employee2, ScheduleCalcDataSet::default(), 0);
@@ -153,7 +154,7 @@ mod tests {
     #[test]
     fn non_departmental_seniority_reads_the_job_specific_rank() {
         let job = LaborStructure::new(
-            500,
+            LaborStructureId::from_u128(500),
             "job",
             false,
             None,
@@ -166,8 +167,8 @@ mod tests {
         );
         let shift_date = LocalDate::of(2024, 1, 1);
 
-        let employee1 = employee_with_statuses(1, vec![status(500, None, 10)]);
-        let employee2 = employee_with_statuses(2, vec![status(500, None, 4)]);
+        let employee1 = employee_with_statuses(1, vec![status(JobId::from_u128(500), None, 10)]);
+        let employee2 = employee_with_statuses(2, vec![status(JobId::from_u128(500), None, 4)]);
 
         let data1 = EmployeeData::new(employee1, ScheduleCalcDataSet::default(), 0);
         let data2 = EmployeeData::new(employee2, ScheduleCalcDataSet::default(), 0);

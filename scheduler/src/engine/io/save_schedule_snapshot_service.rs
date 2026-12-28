@@ -7,6 +7,7 @@
 //! ports::EmployeeShiftClonerPort) — see that trait's doc; this service's own real work is the
 //! delete/load/clone/save *sequencing*, which is ported for real.
 
+use ids::{EmployeeId, JobId};
 use crate::engine::io::ports::{EmployeeShiftClonerPort, EmployeeShiftPort, PlannedShiftPort};
 use crate::engine::model::schedule_model::ScheduleModel;
 use std::collections::HashSet;
@@ -40,7 +41,7 @@ impl<'a> SaveScheduleSnapshotService<'a> {
 
     /// `deleteOldGeneratedSchedules(ScheduleModel)`.
     fn delete_old_generated_schedules(&self, schedule_model: &ScheduleModel) {
-        let job_ids: HashSet<i32> = schedule_model
+        let job_ids: HashSet<JobId> = schedule_model
             .job_list()
             .map(|jobs| jobs.job_ids().collect())
             .unwrap_or_default();
@@ -57,7 +58,7 @@ impl<'a> SaveScheduleSnapshotService<'a> {
 
     /// `copyScheduledShiftsToGeneratedShifts(ScheduleModel)`.
     fn copy_scheduled_shifts_to_generated_shifts(&self, schedule_model: &ScheduleModel) {
-        let employee_ids: HashSet<i32> = schedule_model
+        let employee_ids: HashSet<EmployeeId> = schedule_model
             .employee_list()
             .map(|employees| employees.employee_ids().collect())
             .unwrap_or_default();
@@ -80,6 +81,7 @@ impl<'a> SaveScheduleSnapshotService<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeShiftId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::model::employee_list::EmployeeList;
     use crate::engine::model::job_data::JobData;
@@ -93,9 +95,9 @@ mod tests {
     use joda_rs::LocalDate;
     use std::cell::RefCell;
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -110,18 +112,18 @@ mod tests {
 
     #[derive(Default)]
     struct FakePorts {
-        deleted_employee_shift_job_ids: RefCell<Option<HashSet<i32>>>,
-        deleted_planned_shift_job_ids: RefCell<Option<HashSet<i32>>>,
-        loaded_employee_ids: RefCell<Option<HashSet<i32>>>,
+        deleted_employee_shift_job_ids: RefCell<Option<HashSet<JobId>>>,
+        deleted_planned_shift_job_ids: RefCell<Option<HashSet<JobId>>>,
+        loaded_employee_ids: RefCell<Option<HashSet<EmployeeId>>>,
         to_load: Vec<EmployeeShift>,
         saved_employee_shifts: RefCell<Vec<EmployeeShift>>,
         saved_planned_shifts: RefCell<Vec<PlannedShift>>,
     }
 
     impl EmployeeShiftPort for FakePorts {
-        fn evict(&self, _employee_shift_id: i32) {}
+        fn evict(&self, _employee_shift_id: EmployeeShiftId) {}
 
-        fn bulk_delete_by_shift_id(&self, _shift_ids: &HashSet<i32>) {}
+        fn bulk_delete_by_shift_id(&self, _shift_ids: &HashSet<EmployeeShiftId>) {}
 
         fn save(&self, employee_shift: &EmployeeShift) {
             self.saved_employee_shifts
@@ -131,7 +133,7 @@ mod tests {
 
         fn bulk_delete_employee_shifts_for_jobs_in_current_property(
             &self,
-            job_ids: &HashSet<i32>,
+            job_ids: &HashSet<JobId>,
             _date_range: &DateRange,
         ) {
             *self.deleted_employee_shift_job_ids.borrow_mut() = Some(job_ids.clone());
@@ -139,7 +141,7 @@ mod tests {
 
         fn employee_schedule_shifts_for_period(
             &self,
-            employee_ids: &HashSet<i32>,
+            employee_ids: &HashSet<EmployeeId>,
             _date_range: &DateRange,
         ) -> Vec<EmployeeShift> {
             *self.loaded_employee_ids.borrow_mut() = Some(employee_ids.clone());
@@ -154,7 +156,7 @@ mod tests {
 
         fn bulk_delete_planned_shifts_for_current_property(
             &self,
-            job_ids: &HashSet<i32>,
+            job_ids: &HashSet<JobId>,
             _date_range: &DateRange,
         ) {
             *self.deleted_planned_shift_job_ids.borrow_mut() = Some(job_ids.clone());
@@ -178,24 +180,24 @@ mod tests {
         let mut job_list = JobList::new();
         job_list.add_job_data(JobData::new(job(1)));
 
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_job_list(job_list);
         schedule_model.set_employee_list(EmployeeList::new());
 
         let planned_shift = PlannedShift::new(
-            10,
-            1,
+            PlannedShiftId::from_u128(10),
+            JobId::from_u128(1),
             LocalDate::of(2024, 1, 1),
             LocalDate::of(2024, 1, 1).at_time(joda_rs::LocalTime::of(9, 0, 0)),
             8.0,
             None,
         );
         let scheduled_shift = EmployeeShift::new(
-            20,
+            EmployeeShiftId::from_u128(20),
             LocalDate::of(2024, 1, 1),
             LocalDate::of(2024, 1, 1).at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            1,
+            JobId::from_u128(1),
             None,
         )
         .with_planned_shift(planned_shift);
@@ -210,11 +212,11 @@ mod tests {
 
         assert_eq!(
             *ports.deleted_employee_shift_job_ids.borrow(),
-            Some(HashSet::from([1]))
+            Some(HashSet::from([JobId::from_u128(1)]))
         );
         assert_eq!(
             *ports.deleted_planned_shift_job_ids.borrow(),
-            Some(HashSet::from([1]))
+            Some(HashSet::from([JobId::from_u128(1)]))
         );
         assert_eq!(*ports.saved_employee_shifts.borrow(), vec![scheduled_shift]);
         assert_eq!(*ports.saved_planned_shifts.borrow(), vec![planned_shift]);

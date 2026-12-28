@@ -4,19 +4,20 @@
 //! JobScheduleLog.java`. Blocked since Phase 1 (`PARITY_AUDIT.md` finding 3), unblocked the same
 //! way as `ScheduleLog` (see its doc).
 //!
-//! `job_data` is stored as a plain `i32` job id, not an owned `JobData`, matching the
+//! `job_data` is stored as a `JobId`, not an owned `JobData`, matching the
 //! `entity`/`engine::model` convention of flattening back-references to ids rather than carrying
 //! a copy that could go stale (`JobData` is mutated in place by the scheduling pipeline this log
 //! belongs to). `ScheduleModel` (the one real caller) already has the `JobData` on hand when it
 //! creates one, so this loses nothing — see `job_schedule_log`'s constructor.
 
+use ids::JobId;
 use crate::engine::model::logging::schedule_log::ScheduleLog;
 use crate::engine::process::variable::filters::{EmployeeFilter, EmployeeFilterKey};
 use std::collections::HashMap;
 
 /// `JobScheduleLog`.
 pub struct JobScheduleLog {
-    job_id: i32,
+    job_id: JobId,
     employee_filter_keys: Vec<EmployeeFilterKey>,
     employee_filter_schedule_log_map: HashMap<EmployeeFilterKey, ScheduleLog>,
 }
@@ -31,7 +32,7 @@ impl std::fmt::Debug for JobScheduleLog {
 }
 
 impl JobScheduleLog {
-    pub fn new(job_id: i32) -> Self {
+    pub fn new(job_id: JobId) -> Self {
         Self {
             job_id,
             employee_filter_keys: Vec::new(),
@@ -40,7 +41,7 @@ impl JobScheduleLog {
     }
 
     /// `getJobData()` — flattened to the id; see module doc.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
@@ -83,7 +84,7 @@ mod tests {
 
     #[test]
     fn schedule_log_is_created_once_per_filter_key() {
-        let mut job_schedule_log = JobScheduleLog::new(500);
+        let mut job_schedule_log = JobScheduleLog::new(JobId::from_u128(500));
 
         job_schedule_log.schedule_log(Box::new(SalariedHomeJobOnlyEmployeeFilter));
         job_schedule_log.schedule_log(Box::new(SalariedHomeJobOnlyEmployeeFilter));

@@ -52,6 +52,7 @@ mod java_parity_tests {
     //! (no test file was found under `taps/.../autosched/`); cases below cover the three checks
     //! `validateHoursDistribution` runs, independently derived from the production method.
 
+    use ids::{EmployeeId, EmployeeShiftId, JobId};
     use super::*;
     use crate::entity::employee_job_status::EmployeeJobStatus;
     use crate::entity::employee_status::EmployeeStatus;
@@ -61,13 +62,13 @@ mod java_parity_tests {
     use crate::entity::work_class::WorkClass;
     use joda_rs::LocalTime;
 
-    fn job_status(job_id: i32, is_home: bool, date: LocalDate) -> EmployeeJobStatus {
+    fn job_status(job_id: JobId, is_home: bool, date: LocalDate) -> EmployeeJobStatus {
         EmployeeJobStatus::new(job_id, None, date, date, is_home, 0, date, 0.0, false, 0)
     }
 
     fn active_employee(date: LocalDate, job_statuses: Vec<EmployeeJobStatus>) -> Employee {
         Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             None,
@@ -85,16 +86,16 @@ mod java_parity_tests {
         )])
     }
 
-    fn shift_on(date: LocalDate, job_id: i32) -> EmployeeShift {
-        EmployeeShift::new(1, date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
+    fn shift_on(date: LocalDate, job_id: JobId) -> EmployeeShift {
+        EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
             .with_hours_distributions(vec![HoursDistribution::new(date, 8.0, false)])
     }
 
     #[test]
     fn no_errors_when_employee_is_active_with_a_home_job_status_for_the_shifts_job() {
         let date = LocalDate::of(2024, 1, 1);
-        let employee = active_employee(date, vec![job_status(1, true, date)]);
-        let shift = shift_on(date, 1);
+        let employee = active_employee(date, vec![job_status(JobId::from_u128(1), true, date)]);
+        let shift = shift_on(date, JobId::from_u128(1));
 
         assert!(validate(&shift, &employee).is_empty());
     }
@@ -102,8 +103,8 @@ mod java_parity_tests {
     #[test]
     fn no_home_job_when_no_job_status_is_home() {
         let date = LocalDate::of(2024, 1, 1);
-        let employee = active_employee(date, vec![job_status(1, false, date)]);
-        let shift = shift_on(date, 1);
+        let employee = active_employee(date, vec![job_status(JobId::from_u128(1), false, date)]);
+        let shift = shift_on(date, JobId::from_u128(1));
 
         let errors = validate(&shift, &employee);
         assert!(errors.contains(&ShiftErrorType::NoHomeJob));
@@ -112,8 +113,8 @@ mod java_parity_tests {
     #[test]
     fn job_not_active_when_no_job_status_matches_the_shifts_job() {
         let date = LocalDate::of(2024, 1, 1);
-        let employee = active_employee(date, vec![job_status(1, true, date)]);
-        let shift = shift_on(date, 2);
+        let employee = active_employee(date, vec![job_status(JobId::from_u128(1), true, date)]);
+        let shift = shift_on(date, JobId::from_u128(2));
 
         let errors = validate(&shift, &employee);
         assert!(errors.contains(&ShiftErrorType::JobNotActive));
@@ -124,13 +125,13 @@ mod java_parity_tests {
     fn not_active_when_employee_has_no_status_covering_the_date() {
         let date = LocalDate::of(2024, 1, 1);
         let other_date = LocalDate::of(2024, 2, 1);
-        let mut employee = active_employee(date, vec![job_status(1, true, date)]);
+        let mut employee = active_employee(date, vec![job_status(JobId::from_u128(1), true, date)]);
         employee = employee.with_status(vec![EmployeeStatus::new(
             other_date,
             other_date,
             EmployeeStatusType::Active,
         )]);
-        let shift = shift_on(date, 1);
+        let shift = shift_on(date, JobId::from_u128(1));
 
         let errors = validate(&shift, &employee);
         assert!(errors.contains(&ShiftErrorType::NotActive));

@@ -11,6 +11,7 @@
 //! [`LaborStructurePort`], the same shape as `workrules`'s `LaborStructurePort` (see `engine::process::
 //! ports`'s doc).
 
+use ids::{JobId, LaborStructureId};
 use crate::engine::model::weekly_available_hours::WeeklyAvailableHours;
 use crate::engine::process::ports::{LaborStructurePort, OvertimeForDateRangePort};
 use crate::entity::employee::Employee;
@@ -34,7 +35,7 @@ pub struct EmployeeData {
     data_set: ScheduleCalcDataSet,
     weight: i32,
     random: i32,
-    weekly_available_hours: HashMap<i32, WeeklyAvailableHours>,
+    weekly_available_hours: HashMap<JobId, WeeklyAvailableHours>,
     pre_schedule_check_overtime: f64,
 }
 
@@ -78,19 +79,19 @@ impl EmployeeData {
     /// `getWeeklyAvailableHours(JobData)` — get-or-insert, keyed by job id (Java keys by the
     /// `JobData` object itself; entity-identity-keyed maps become id-keyed here, see
     /// `PARITY_AUDIT.md` finding 5).
-    pub fn weekly_available_hours(&mut self, job_id: i32) -> &mut WeeklyAvailableHours {
+    pub fn weekly_available_hours(&mut self, job_id: JobId) -> &mut WeeklyAvailableHours {
         self.weekly_available_hours.entry(job_id).or_default()
     }
 
     /// `hasJobAtAnyLevel(Assignment, LocalDate)`.
-    pub fn has_job_at_any_level(&self, job_id: i32, date: LocalDate) -> bool {
+    pub fn has_job_at_any_level(&self, job_id: JobId, date: LocalDate) -> bool {
         self.employee
             .employee_job_status(job_id, date)
             .is_some_and(|status| !status.is_sub_only())
     }
 
     /// `hasJobAtLevel(Assignment, int, LocalDate)`.
-    pub fn has_job_at_level(&self, job_id: i32, job_level: i32, date: LocalDate) -> bool {
+    pub fn has_job_at_level(&self, job_id: JobId, job_level: i32, date: LocalDate) -> bool {
         self.employee
             .employee_job_statuses_for_date(date)
             .into_iter()
@@ -144,7 +145,7 @@ impl EmployeeData {
     /// `getMinHoursOff(Assignment)` — the employee's own override wins; otherwise walks
     /// `labor_structure` up its parent chain looking for the first override, `0.0` if none exists
     /// anywhere in the chain.
-    pub fn min_hours_off(&self, labor_structure_id: i32, labor_structures: &dyn LaborStructurePort) -> f64 {
+    pub fn min_hours_off(&self, labor_structure_id: LaborStructureId, labor_structures: &dyn LaborStructurePort) -> f64 {
         if let Some(hours) = self.employee.min_hours_off() {
             return hours;
         }
@@ -164,7 +165,7 @@ impl EmployeeData {
     }
 
     /// `getMinDaysOff(Assignment)` — same shape as [`min_hours_off`](Self::min_hours_off).
-    pub fn min_days_off(&self, labor_structure_id: i32, labor_structures: &dyn LaborStructurePort) -> i32 {
+    pub fn min_days_off(&self, labor_structure_id: LaborStructureId, labor_structures: &dyn LaborStructurePort) -> i32 {
         if let Some(days) = self.employee.min_days_off() {
             return days;
         }

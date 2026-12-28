@@ -21,6 +21,7 @@
 //! fallback passed to `EmployeeShiftCreator::create_shift` — is not modeled; same deferred gap as
 //! `PARITY_AUDIT.md` finding 37 (`Property.default_shift_category`), a third call site.
 
+use ids::EmployeeId;
 use crate::engine::misc::calculate_data_set::CalculateDataSet;
 use crate::engine::misc::schedule_saver::ScheduleSaver;
 use crate::engine::model::employee_data::EmployeeData;
@@ -182,7 +183,7 @@ impl<'a> PlannedShiftScheduler<'a> {
         schedule_model: &ScheduleModel,
         employee_filter: &dyn EmployeeFilter,
         planned_shift: &PlannedShift,
-    ) -> Vec<i32> {
+    ) -> Vec<EmployeeId> {
         let Some(employee_list) = schedule_model.employee_list() else {
             return Vec::new();
         };
@@ -218,6 +219,7 @@ impl<'a> PlannedShiftScheduler<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{JobId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::misc::ports::{ScheduleLunchRunnerPort, SchedulesTimeCardCalculatorPort};
     use crate::engine::model::employee_list::EmployeeList;
@@ -329,14 +331,14 @@ mod tests {
     struct NoLaborStructures;
 
     impl crate::engine::process::ports::LaborStructurePort for NoLaborStructures {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
 
     fn job() -> LaborStructure {
         LaborStructure::new(
-            500,
+            LaborStructureId::from_u128(500),
             "Job",
             false,
             None,
@@ -351,8 +353,8 @@ mod tests {
 
     fn shift() -> PlannedShift {
         PlannedShift::new(
-            1,
-            500,
+            PlannedShiftId::from_u128(1),
+            JobId::from_u128(500),
             LocalDate::of(2024, 1, 1),
             LocalDateTime::of(2024, 1, 1, 9, 0, 0),
             8.0,
@@ -360,9 +362,9 @@ mod tests {
         )
     }
 
-    fn employee_with_schedule_order(id: i32, schedule_order: i32) -> Employee {
+    fn employee_with_schedule_order(id: u128, schedule_order: i32) -> Employee {
         let status = EmployeeJobStatus::new(
-            500,
+            JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
             LocalDate::of(2099, 1, 1),
@@ -374,7 +376,7 @@ mod tests {
             schedule_order,
         );
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             EmployeeType::Regular,
             None,
@@ -393,7 +395,7 @@ mod tests {
     fn the_employee_with_the_better_schedule_order_wins_the_shift() {
         let date1 = LocalDate::of(2024, 1, 1);
         let date_range = DateRange::new(date1, date1);
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         let mut job_list = JobList::new();
@@ -457,16 +459,16 @@ mod tests {
         assert_eq!(schedule_model.new_shift_list().employee_shifts().len(), 1);
         assert_eq!(
             schedule_model.new_shift_list().employee_shifts()[0].employee_id(),
-            2
+            EmployeeId::from_u128(2)
         );
 
         // Employee 2 (schedule_order 1) won; both employees are back in the employee list.
         let employee_list = schedule_model.employee_list().unwrap();
-        assert!(employee_list.employee_data(1).is_some());
-        assert!(employee_list.employee_data(2).is_some());
+        assert!(employee_list.employee_data(EmployeeId::from_u128(1)).is_some());
+        assert!(employee_list.employee_data(EmployeeId::from_u128(2)).is_some());
         assert_eq!(
             employee_list
-                .employee_data(2)
+                .employee_data(EmployeeId::from_u128(2))
                 .unwrap()
                 .data_set()
                 .shifts()
@@ -475,7 +477,7 @@ mod tests {
         );
         assert_eq!(
             employee_list
-                .employee_data(1)
+                .employee_data(EmployeeId::from_u128(1))
                 .unwrap()
                 .data_set()
                 .shifts()

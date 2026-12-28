@@ -8,6 +8,7 @@
 //! ScheduleModel`) — ends the borrow on `schedule_model` those two reads would otherwise hold
 //! open across the mutating calls.
 
+use ids::JobId;
 use crate::engine::model::regular_schedules::RegularSchedules;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::checkers::employee_job_status_checker::EmployeeActiveOnDatePort;
@@ -32,13 +33,13 @@ impl<'a> RegularScheduleGenerator<'a> {
         regular_schedules: &RegularSchedules,
         active_on_date: &dyn EmployeeActiveOnDatePort,
     ) {
-        let job_ids: Vec<i32> = schedule_model
+        let job_ids: Vec<JobId> = schedule_model
             .job_list()
             .map(|job_list| {
                 job_list
                     .all_jobs()
                     .into_iter()
-                    .map(|job_data| job_data.job().id())
+                    .map(|job_data| job_data.job().job_id())
                     .collect()
             })
             .unwrap_or_default();

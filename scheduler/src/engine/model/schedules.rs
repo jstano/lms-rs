@@ -7,6 +7,7 @@
 //! `DateUtil.daysBetween(a, b)` is `(b - a).to_days()` in `joda_rs` terms — see
 //! [`days_between`].
 
+use ids::{JobId, LaborStructureId};
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::employee_time_off::EmployeeTimeOff;
 use joda_rs::LocalDate;
@@ -133,14 +134,14 @@ impl Schedules {
     }
 
     /// `hasShiftWithJobOnDate(Assignment, LocalDate)`.
-    pub fn has_shift_with_job_on_date(&self, job_id: i32, date: LocalDate) -> bool {
+    pub fn has_shift_with_job_on_date(&self, job_id: JobId, date: LocalDate) -> bool {
         self.employee_shifts
             .iter()
             .any(|s| s.shift_date() == date && s.job_id() == job_id)
     }
 
     /// `hasShiftWithAssignmentOnDate(Assignment, LocalDate)`.
-    pub fn has_shift_with_labor_structure_on_date(&self, labor_structure_id: i32, date: LocalDate) -> bool {
+    pub fn has_shift_with_labor_structure_on_date(&self, labor_structure_id: LaborStructureId, date: LocalDate) -> bool {
         self.employee_shifts
             .iter()
             .any(|s| s.shift_date() == date && s.labor_structure_id() == Some(labor_structure_id))
@@ -188,15 +189,16 @@ impl Schedules {
 
 #[cfg(test)]
 mod tests {
+    use ids::EmployeeShiftId;
     use super::*;
     use joda_rs::LocalDateTime;
 
-    fn shift(id: i32, date: LocalDate) -> EmployeeShift {
+    fn shift(id: u128, date: LocalDate) -> EmployeeShift {
         EmployeeShift::new(
-            id,
+            EmployeeShiftId::from_u128(id),
             date,
             date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            1,
+            JobId::from_u128(1),
             None,
         )
     }
@@ -291,17 +293,17 @@ mod tests {
     #[test]
     fn find_first_and_last_shift_on_date_pick_by_start_time() {
         let earlier = EmployeeShift::new(
-            1,
+            EmployeeShiftId::from_u128(1),
             LocalDate::of(2024, 1, 10),
             LocalDateTime::of(2024, 1, 10, 7, 0, 0),
-            1,
+            JobId::from_u128(1),
             None,
         );
         let later = EmployeeShift::new(
-            2,
+            EmployeeShiftId::from_u128(2),
             LocalDate::of(2024, 1, 10),
             LocalDateTime::of(2024, 1, 10, 15, 0, 0),
-            1,
+            JobId::from_u128(1),
             None,
         );
         let schedules = Schedules::new(vec![later, earlier], vec![]);
@@ -310,13 +312,13 @@ mod tests {
             schedules
                 .find_first_shift_on_date(LocalDate::of(2024, 1, 10))
                 .map(|s| s.id()),
-            Some(1)
+            Some(EmployeeShiftId::from_u128(1))
         );
         assert_eq!(
             schedules
                 .find_last_shift_on_date(LocalDate::of(2024, 1, 10))
                 .map(|s| s.id()),
-            Some(2)
+            Some(EmployeeShiftId::from_u128(2))
         );
     }
 }

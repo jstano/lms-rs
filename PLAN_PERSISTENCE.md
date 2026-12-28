@@ -195,7 +195,7 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 - [x] Add a shared crate `ids` for the ID newtypes and move `planner`'s into it. Add `from_uuid`,
   `uuid` and `Ord`, so stored IDs can be loaded and sorted, and `LaborStructureId`
 - [x] `forecaster`: `i32` newtypes and fields to the shared `Uuid` newtypes
-- [ ] `scheduler`: `i32` IDs to the shared newtypes
+- [x] `scheduler`: `i32` IDs to the shared newtypes
 - [ ] `workrules`: `i32` IDs to the shared newtypes
 - [ ] Check for logic that relies on integer IDs: ordering, tie-breaks, `0` or `-1` sentinels
 
@@ -231,6 +231,17 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 4, `scheduler`
+
+- All IDs are `ids` newtypes. Added `EmployeeId`, `EmployeeShiftId`, `ShiftCategoryId`,
+  `DayOffPlanId`, `PreScheduleId`, and `JobId` into `LaborStructureId`.
+- Fixed a port bug: new shifts shared ID `0`, so they were never checked against each other.
+  They get a v7 ID when created, and `PlannedShift::is_new` replaces the `id == 0` test.
+- `GenerateSchedulesParameters`: `division_id` dropped; `department_id` and `job_id` are
+  `Option`.
+- `EmployeeShift::new` holds a nil `EmployeeId` until `with_employee_id`, as it held `0` before.
+- Left: `workrules`, then the integer-ID check.
 
 ### 2026-12-27: Phase 4, `forecaster`
 

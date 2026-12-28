@@ -3,6 +3,7 @@
 //!
 //! Ground truth: `taps/.../process/variable/generators/VariableBySeniorityGenerator.java`.
 
+use ids::JobId;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::variable::generators::abstract_variable_scheduling_generator::perform_cleanup_passes;
 use crate::engine::process::variable::generators::variable_scheduling_generator::VariableSchedulingGenerator;
@@ -23,7 +24,7 @@ impl<'a> VariableBySeniorityGenerator<'a> {
 
 impl VariableSchedulingGenerator for VariableBySeniorityGenerator<'_> {
     /// `generateSchedules(ScheduleModel, JobData)`.
-    fn generate_schedules(&self, schedule_model: &mut ScheduleModel, job_id: i32) {
+    fn generate_schedules(&self, schedule_model: &mut ScheduleModel, job_id: JobId) {
         self.variable_job_scheduler
             .schedule_job(schedule_model, job_id, -1);
 

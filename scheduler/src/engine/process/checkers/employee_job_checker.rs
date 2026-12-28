@@ -4,6 +4,7 @@
 //! EmployeeJobChecker.java`. Not a `CanWorkChecker` — a different shape (checks a `PlannedShift`,
 //! not an `EmployeeShift`, and isn't invoked through the checker dispatch the others are).
 
+use ids::JobId;
 use crate::engine::model::employee_data::EmployeeData;
 use crate::entity::planned_shift::PlannedShift;
 
@@ -18,7 +19,7 @@ impl EmployeeJobChecker {
     /// `hasJobAtAnyLevel`.
     pub fn employee_has_job(
         employee_data: &EmployeeData,
-        job_id: i32,
+        job_id: JobId,
         planned_shift: PlannedShift,
         job_level: i32,
     ) -> bool {

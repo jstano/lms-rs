@@ -9,14 +9,15 @@
 //! `entity` module doc for why: the engine only ever reads the job's own id and its parent's id
 //! off `EmployeeJobStatus.getJob()`, both carried flat as `job_id`/`job_parent_labor_structure_id`.
 
+use ids::{JobId, LaborStructureId};
 use crate::entity::employee_pay_type::EmployeePayType;
 use joda_rs::LocalDate;
 
 /// One employee's standing on one job for a date range. `EmployeeJobStatus`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EmployeeJobStatus {
-    job_id: i32,
-    job_parent_labor_structure_id: Option<i32>,
+    job_id: JobId,
+    job_parent_labor_structure_id: Option<LaborStructureId>,
     start_date: LocalDate,
     end_date: LocalDate,
     is_home: bool,
@@ -31,8 +32,8 @@ pub struct EmployeeJobStatus {
 impl EmployeeJobStatus {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        job_id: i32,
-        job_parent_labor_structure_id: Option<i32>,
+        job_id: JobId,
+        job_parent_labor_structure_id: Option<LaborStructureId>,
         start_date: LocalDate,
         end_date: LocalDate,
         is_home: bool,
@@ -69,13 +70,13 @@ impl EmployeeJobStatus {
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
     /// `getJob().getParentAssignment().getID()` — the department, for the
     /// `isDepartmentalSeniority()` comparator path.
-    pub fn job_parent_labor_structure_id(&self) -> Option<i32> {
+    pub fn job_parent_labor_structure_id(&self) -> Option<LaborStructureId> {
         self.job_parent_labor_structure_id
     }
 

@@ -79,6 +79,7 @@ impl<'a> ScheduleModelLoader<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, JobId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::io::forecast_planned_shift_loader::ForecastPlannedShiftLoader;
     use crate::engine::io::original_projected_hours_loader::OriginalProjectedHoursLoader;
@@ -104,7 +105,7 @@ mod tests {
     }
 
     impl PropertyPort for FakePropertyPort {
-        fn find_by_id(&self, _id: i32) -> Option<Property> {
+        fn find_by_id(&self, _id: PropertyId) -> Option<Property> {
             Some(self.property.clone())
         }
     }
@@ -122,7 +123,7 @@ mod tests {
     struct FakePreScheduleJobPort;
 
     impl PreScheduleJobPort for FakePreScheduleJobPort {
-        fn find_all_for_property(&self, _property_id: i32) -> Vec<PreScheduleJob> {
+        fn find_all_for_property(&self, _property_id: PropertyId) -> Vec<PreScheduleJob> {
             Vec::new()
         }
     }
@@ -135,26 +136,26 @@ mod tests {
         fn employees_active_with_jobs_during_period(
             &self,
             _date_range: &DateRange,
-            _job_ids: &[i32],
+            _job_ids: &[JobId],
         ) -> Vec<Employee> {
             self.employees.clone()
         }
 
-        fn find_all_for_property(&self, _property_id: i32) -> Vec<Employee> {
+        fn find_all_for_property(&self, _property_id: PropertyId) -> Vec<Employee> {
             self.employees.clone()
         }
     }
 
     struct FakeSchedulesTimeCardPort {
-        data_sets: HashMap<i32, ScheduleCalcDataSet>,
+        data_sets: HashMap<EmployeeId, ScheduleCalcDataSet>,
     }
 
     impl SchedulesTimeCardPort for FakeSchedulesTimeCardPort {
         fn load_schedule_calc_dataset(
             &self,
             _date_range: &DateRange,
-            _employee_ids: &[i32],
-        ) -> HashMap<i32, ScheduleCalcDataSet> {
+            _employee_ids: &[EmployeeId],
+        ) -> HashMap<EmployeeId, ScheduleCalcDataSet> {
             self.data_sets.clone()
         }
     }
@@ -166,8 +167,8 @@ mod tests {
     impl PlannedShiftQueryPort for FakePlannedShiftQueryPort {
         fn forecast_planned_shifts_for_jobs_and_dates(
             &self,
-            _property_id: i32,
-            _job_ids: &[i32],
+            _property_id: PropertyId,
+            _job_ids: &[JobId],
             _date_range: &DateRange,
         ) -> Vec<PlannedShift> {
             self.shifts.clone()
@@ -175,17 +176,17 @@ mod tests {
 
         fn original_projected_hours_by_job_and_date(
             &self,
-            _property_id: i32,
-            _job_ids: &[i32],
+            _property_id: PropertyId,
+            _job_ids: &[JobId],
             _date_range: &DateRange,
         ) -> Vec<OriginalProjectedHoursResult> {
             Vec::new()
         }
     }
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -198,9 +199,9 @@ mod tests {
         )
     }
 
-    fn employee(id: i32) -> Employee {
+    fn employee(id: u128) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             EmployeeType::Regular,
             None,
@@ -219,7 +220,7 @@ mod tests {
         let range = DateRange::new(date, date);
 
         let property_port = FakePropertyPort {
-            property: Property::new(1, range),
+            property: Property::new(PropertyId::from_u128(1), range),
         };
         let job_loader_port = FakeJobLoaderPort { jobs: vec![job(1)] };
         let pre_schedule_port = FakePreScheduleJobPort;
@@ -227,7 +228,7 @@ mod tests {
         let mut data_set = ScheduleCalcDataSet::default();
         data_set.set_employee(employee(1));
         let mut data_sets = HashMap::new();
-        data_sets.insert(1, data_set);
+        data_sets.insert(EmployeeId::from_u128(1), data_set);
         let employee_port = FakeEmployeePort {
             employees: vec![employee(1)],
         };
@@ -235,8 +236,8 @@ mod tests {
 
         let planned_shift_port = FakePlannedShiftQueryPort {
             shifts: vec![PlannedShift::new(
-                1,
-                1,
+                PlannedShiftId::from_u128(1),
+                JobId::from_u128(1),
                 date,
                 LocalDateTime::of(2024, 1, 1, 9, 0, 0),
                 8.0,
@@ -255,22 +256,22 @@ mod tests {
             ),
         );
 
-        let params = GenerateSchedulesParameters::new(range, 1);
+        let params = GenerateSchedulesParameters::new(range, PropertyId::from_u128(1));
         let schedule_model = loader.load(&params).unwrap();
 
         let job_list = schedule_model.job_list().unwrap();
-        assert!(job_list.contains_job(1));
-        assert_eq!(job_list.job_data(1).unwrap().planned_shifts().len(), 1);
+        assert!(job_list.contains_job(JobId::from_u128(1)));
+        assert_eq!(job_list.job_data(JobId::from_u128(1)).unwrap().planned_shifts().len(), 1);
 
         let employee_list = schedule_model.employee_list().unwrap();
-        assert!(employee_list.employee_data(1).is_some());
+        assert!(employee_list.employee_data(EmployeeId::from_u128(1)).is_some());
     }
 
     #[test]
     fn returns_none_when_the_property_does_not_resolve() {
         struct MissingPropertyPort;
         impl PropertyPort for MissingPropertyPort {
-            fn find_by_id(&self, _id: i32) -> Option<Property> {
+            fn find_by_id(&self, _id: PropertyId) -> Option<Property> {
                 None
             }
         }
@@ -299,7 +300,7 @@ mod tests {
 
         let date = LocalDate::of(2024, 1, 1);
         let range = DateRange::new(date, date);
-        let params = GenerateSchedulesParameters::new(range, 1);
+        let params = GenerateSchedulesParameters::new(range, PropertyId::from_u128(1));
 
         assert!(loader.load(&params).is_none());
     }

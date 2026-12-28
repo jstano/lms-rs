@@ -4,6 +4,7 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/process/checkers/
 //! EmployeeAssignmentChecker.java`.
 
+use ids::LaborStructureId;
 use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::checkers::abstract_can_work_checker::set_notes_for_employee;
@@ -40,7 +41,7 @@ impl CanWorkChecker for EmployeeLaborStructureChecker {
 
 impl EmployeeLaborStructureChecker {
     /// `canEmployeeWorkAssignment(Employee, Assignment)`.
-    pub fn can_employee_work_labor_structure(employee: &Employee, labor_structure_id: Option<i32>) -> bool {
+    pub fn can_employee_work_labor_structure(employee: &Employee, labor_structure_id: Option<LaborStructureId>) -> bool {
         let Some(labor_structure_id) = labor_structure_id else {
             return true;
         };

@@ -74,6 +74,7 @@ impl DailyRotationPlanCheckerContext for DailyJobRotationPlanChecker {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId};
     use super::*;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -83,7 +84,7 @@ mod tests {
 
     fn employee_data_with_one_job_status_and_shift(shift_date: LocalDate) -> EmployeeData {
         let status = EmployeeJobStatus::new(
-            500,
+            JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
             LocalDate::of(2099, 1, 1),
@@ -95,7 +96,7 @@ mod tests {
             1,
         );
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             None,
@@ -108,10 +109,10 @@ mod tests {
         );
         let mut employee_data = EmployeeData::new(employee, ScheduleCalcDataSet::default(), 0);
         employee_data.add_employee_shift(EmployeeShift::new(
-            1,
+            EmployeeShiftId::from_u128(1),
             shift_date,
             shift_date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            500,
+            JobId::from_u128(500),
             None,
         ));
         employee_data
@@ -126,10 +127,10 @@ mod tests {
 
         let employee_data = employee_data_with_one_job_status_and_shift(monday);
         let candidate_shift = EmployeeShift::new(
-            99,
+            EmployeeShiftId::from_u128(99),
             tuesday,
             tuesday.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            500,
+            JobId::from_u128(500),
             None,
         );
 
@@ -148,10 +149,10 @@ mod tests {
 
         let employee_data = employee_data_with_one_job_status_and_shift(monday);
         let candidate_shift = EmployeeShift::new(
-            99,
+            EmployeeShiftId::from_u128(99),
             far_later,
             far_later.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            500,
+            JobId::from_u128(500),
             None,
         );
 

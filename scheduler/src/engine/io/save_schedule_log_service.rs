@@ -110,6 +110,7 @@ impl<'a> SaveScheduleLogService<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{JobId, PropertyId};
     use super::*;
     use crate::engine::process::variable::filters::{
         JobLevelEmployeeFilter, SalariedHomeJobOnlyEmployeeFilter,
@@ -157,17 +158,17 @@ mod tests {
     #[test]
     fn writes_every_job_schedule_log_for_every_filter_it_has_and_saves_the_report() {
         let date_range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(7, date_range);
+        let property = Property::new(PropertyId::from_u128(7), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         schedule_model
-            .job_schedule_log(1)
+            .job_schedule_log(JobId::from_u128(1))
             .schedule_log(Box::new(SalariedHomeJobOnlyEmployeeFilter));
         schedule_model
-            .job_schedule_log(1)
+            .job_schedule_log(JobId::from_u128(1))
             .schedule_log(Box::new(JobLevelEmployeeFilter::new(2)));
         schedule_model
-            .job_schedule_log(2)
+            .job_schedule_log(JobId::from_u128(2))
             .schedule_log(Box::new(SalariedHomeJobOnlyEmployeeFilter));
 
         let writer = SpyWriter::default();
@@ -182,7 +183,7 @@ mod tests {
 
         let saved = dao.saved.borrow();
         let saved = saved.as_ref().expect("report_library should be saved");
-        assert_eq!(saved.property_id(), 7);
+        assert_eq!(saved.property_id(), PropertyId::from_u128(7));
         assert_eq!(saved.report_name(), GENERATE_SCHEDULES_LOG);
         assert_eq!(saved.report_type(), "xml");
         assert_eq!(saved.start_date(), LocalDate::of(2024, 1, 1));

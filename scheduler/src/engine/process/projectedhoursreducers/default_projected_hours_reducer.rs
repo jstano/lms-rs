@@ -29,6 +29,7 @@ mod java_parity_tests {
     //! Transcribed from `DefaultProjectedHoursReducerTest.testReduceProjectedHours`
     //! (`taps/src/junit/.../projectedhoursreducers/DefaultProjectedHoursReducerTest.groovy`).
 
+    use ids::{LaborStructureId, PropertyId};
     use super::*;
     use crate::entity::labor_structure::LaborStructure;
     use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
@@ -38,7 +39,7 @@ mod java_parity_tests {
 
     fn job() -> LaborStructure {
         LaborStructure::new(
-            1,
+            LaborStructureId::from_u128(1),
             "Job",
             false,
             None,
@@ -55,7 +56,7 @@ mod java_parity_tests {
     fn leaves_projected_hours_untouched() {
         let date = LocalDate::of(2013, 1, 1);
         let range = DateRange::new(date, date);
-        let schedule_model = ScheduleModel::new(Property::new(1, range), range);
+        let schedule_model = ScheduleModel::new(Property::new(PropertyId::from_u128(1), range), range);
 
         let mut job_data = JobData::new(job());
         job_data

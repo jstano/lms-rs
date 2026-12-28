@@ -60,6 +60,7 @@ impl WeeklyRotationPlanCheckerContext for WeeklyJobRotationPlanChecker {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId};
     use super::*;
     use crate::entity::employee::Employee;
     use crate::entity::employee_type::EmployeeType;
@@ -68,7 +69,7 @@ mod tests {
 
     fn employee_data_with_shifts(shift_dates: &[LocalDate]) -> EmployeeData {
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             None,
@@ -83,10 +84,10 @@ mod tests {
 
         for (index, date) in shift_dates.iter().enumerate() {
             let shift = EmployeeShift::new(
-                index as i32,
+                EmployeeShiftId::from_u128(index as u128),
                 *date,
                 date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-                500,
+                JobId::from_u128(500),
                 None,
             );
             employee_data.add_employee_shift(shift);
@@ -110,10 +111,10 @@ mod tests {
 
         let employee_data = employee_data_with_shifts(&[mon, tue, wed]);
         let candidate_shift = EmployeeShift::new(
-            99,
+            EmployeeShiftId::from_u128(99),
             thu,
             thu.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            500,
+            JobId::from_u128(500),
             None,
         );
 
@@ -130,10 +131,10 @@ mod tests {
 
         let employee_data = employee_data_with_shifts(&[mon]);
         let candidate_shift = EmployeeShift::new(
-            99,
+            EmployeeShiftId::from_u128(99),
             tue,
             tue.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            500,
+            JobId::from_u128(500),
             None,
         );
 

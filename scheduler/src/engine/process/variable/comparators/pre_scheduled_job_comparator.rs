@@ -39,13 +39,14 @@ impl PreScheduledJobComparator {
 
 #[cfg(test)]
 mod tests {
+    use ids::LaborStructureId;
     use super::*;
     use crate::engine::model::pre_schedule_parameters::PreScheduleParameters;
     use crate::entity::labor_structure::LaborStructure;
 
-    fn job_data_with(id: i32, name: &str, order_no: i32) -> JobData {
+    fn job_data_with(id: u128, name: &str, order_no: i32) -> JobData {
         let labor_structure = LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             name,
             false,
             None,
@@ -89,14 +90,15 @@ mod tests {
 /// Transcribed from `PreScheduledJobComparatorTest.groovy#testCompare`'s `where:` table (5 rows).
 #[cfg(test)]
 mod java_parity_tests {
+    use ids::LaborStructureId;
     use super::*;
     use crate::engine::model::pre_schedule_parameters::PreScheduleParameters;
     use crate::entity::labor_structure::LaborStructure;
     use rstest::rstest;
 
-    fn job_data_with(id: i32, name: &str, order_no: i32) -> JobData {
+    fn job_data_with(id: u128, name: &str, order_no: i32) -> JobData {
         let labor_structure = LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             name,
             false,
             None,

@@ -2,14 +2,15 @@
 //!
 //! Ground truth not read directly — only the fields `RegularSchedule`'s constructor reads.
 
+use ids::{EmployeeId, JobId, LaborStructureId};
 use joda_rs::{DayOfWeek, LocalTime};
 
 /// One weekly recurring work period for an employee. `EmployeeRegularPeriod`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EmployeeRegularPeriod {
-    employee_id: i32,
-    job_id: Option<i32>,
-    labor_structure_id: Option<i32>,
+    employee_id: EmployeeId,
+    job_id: Option<JobId>,
+    labor_structure_id: Option<LaborStructureId>,
     day_of_week: DayOfWeek,
     start_time: LocalTime,
     end_time: LocalTime,
@@ -19,9 +20,9 @@ pub struct EmployeeRegularPeriod {
 impl EmployeeRegularPeriod {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        employee_id: i32,
-        job_id: Option<i32>,
-        labor_structure_id: Option<i32>,
+        employee_id: EmployeeId,
+        job_id: Option<JobId>,
+        labor_structure_id: Option<LaborStructureId>,
         day_of_week: DayOfWeek,
         start_time: LocalTime,
         end_time: LocalTime,
@@ -39,17 +40,17 @@ impl EmployeeRegularPeriod {
     }
 
     /// `getEmployee().getID()`.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 
     /// `getJob()` — `getID()`; `null` in Java when the period has no explicit job.
-    pub fn job_id(&self) -> Option<i32> {
+    pub fn job_id(&self) -> Option<JobId> {
         self.job_id
     }
 
     /// `getAssignment().getID()` — `null` in Java when the period has no labor structure.
-    pub fn labor_structure_id(&self) -> Option<i32> {
+    pub fn labor_structure_id(&self) -> Option<LaborStructureId> {
         self.labor_structure_id
     }
 

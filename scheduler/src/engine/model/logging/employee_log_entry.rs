@@ -5,15 +5,16 @@
 //! `DATA_MODEL.md` §5 / `PARITY_AUDIT.md` finding 5 (entity-identity-keyed collections become
 //! id-keyed here).
 
+use ids::EmployeeId;
 /// `EmployeeLogEntry`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EmployeeLogEntry {
-    employee_id: i32,
+    employee_id: EmployeeId,
     notes: Option<String>,
 }
 
 impl EmployeeLogEntry {
-    pub fn new(employee_id: i32) -> Self {
+    pub fn new(employee_id: EmployeeId) -> Self {
         Self {
             employee_id,
             notes: None,
@@ -21,7 +22,7 @@ impl EmployeeLogEntry {
     }
 
     /// `getEmployeeData()` — id only, see module doc.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 

@@ -39,6 +39,7 @@ mod java_parity_tests {
     //! Transcribed from `EmployeeDataServicesTest.testSumEmployeeAvailableHours`
     //! (`taps/src/junit/.../misc/EmployeeDataServicesTest.groovy`).
 
+    use ids::EmployeeId;
     use super::*;
     use crate::entity::employee::Employee;
     use crate::entity::employee_type::EmployeeType;
@@ -49,7 +50,7 @@ mod java_parity_tests {
         let work_class = WorkClass::new(60.0, true);
 
         let employee1 = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee 1",
             EmployeeType::Regular,
             Some(40.0),
@@ -61,7 +62,7 @@ mod java_parity_tests {
             Vec::new(),
         );
         let employee2 = Employee::new(
-            2,
+            EmployeeId::from_u128(2),
             "Employee 2",
             EmployeeType::Regular,
             None,

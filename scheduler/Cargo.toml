@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 joda_rs = "0.2.0"
 date_range_rs = "0.2.0"
-uuid = { version = "1.18.0", features = ["v4", "v7"] }
+ids = { path = "../ids" }
 
 [dev-dependencies]
 rstest = "0.26.1"

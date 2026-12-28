@@ -7,6 +7,7 @@
 //! comes from an already-resolved `JobData`), this treats it as "nothing matches", falling
 //! straight to creating a new planned shift, rather than Java's NPE on a null `jobData`.
 
+use ids::JobId;
 use crate::engine::misc::planned_shift_creator::PlannedShiftCreator;
 use crate::engine::misc::planned_shift_matcher::PlannedShiftMatcher;
 use crate::engine::model::regular_schedule::RegularSchedule;
@@ -38,7 +39,7 @@ impl<'a> PlannedShiftHelper<'a> {
         schedule_model: &ScheduleModel,
         regular_schedule: &RegularSchedule,
         employee: &Employee,
-        job_id: i32,
+        job_id: JobId,
         shift_date: LocalDate,
     ) -> PlannedShift {
         let job_data = schedule_model

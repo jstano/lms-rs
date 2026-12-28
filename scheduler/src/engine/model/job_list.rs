@@ -7,6 +7,7 @@
 //! `process/variable/comparators::{NonPreScheduledJobComparator,PreScheduledJobComparator}` (see
 //! `PARITY_AUDIT.md` finding 3, now resolved).
 
+use ids::JobId;
 use crate::engine::model::job_data::JobData;
 use crate::engine::process::variable::comparators::{
     NonPreScheduledJobComparator, PreScheduledJobComparator,
@@ -16,7 +17,7 @@ use std::collections::HashMap;
 /// `JobList`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct JobList {
-    job_data: HashMap<i32, JobData>,
+    job_data: HashMap<JobId, JobData>,
 }
 
 impl JobList {
@@ -26,16 +27,16 @@ impl JobList {
 
     /// `addJobData(JobData)`.
     pub fn add_job_data(&mut self, job_data: JobData) {
-        self.job_data.insert(job_data.job().id(), job_data);
+        self.job_data.insert(job_data.job().job_id(), job_data);
     }
 
     /// `getJobData(Assignment)` / `getJobData(int)`.
-    pub fn job_data(&self, job_id: i32) -> Option<&JobData> {
+    pub fn job_data(&self, job_id: JobId) -> Option<&JobData> {
         self.job_data.get(&job_id)
     }
 
     /// `getJobData(int)` (mutable).
-    pub fn job_data_mut(&mut self, job_id: i32) -> Option<&mut JobData> {
+    pub fn job_data_mut(&mut self, job_id: JobId) -> Option<&mut JobData> {
         self.job_data.get_mut(&job_id)
     }
 
@@ -46,17 +47,17 @@ impl JobList {
     /// call `ProjectedHoursReducer`/`EmployeeAvailableHoursBalancer`, both of which take `&
     /// ScheduleModel` (aliasing this job's own `JobList`) alongside `&mut JobData`. Pair with
     /// [`add_job_data`](Self::add_job_data) to put it back once the caller is done.
-    pub fn take_job_data(&mut self, job_id: i32) -> Option<JobData> {
+    pub fn take_job_data(&mut self, job_id: JobId) -> Option<JobData> {
         self.job_data.remove(&job_id)
     }
 
     /// `containsJob(Assignment)`.
-    pub fn contains_job(&self, job_id: i32) -> bool {
+    pub fn contains_job(&self, job_id: JobId) -> bool {
         self.job_data.contains_key(&job_id)
     }
 
     /// `getJobIDs()`.
-    pub fn job_ids(&self) -> impl Iterator<Item = i32> + '_ {
+    pub fn job_ids(&self) -> impl Iterator<Item = JobId> + '_ {
         self.job_data.keys().copied()
     }
 

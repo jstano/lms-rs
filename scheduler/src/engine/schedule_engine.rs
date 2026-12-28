@@ -24,6 +24,7 @@
 //! same take/reinsert idiom as `PreScheduleProcess` (`JobList::take_job_data`, new for this wave,
 //! mirroring `EmployeeList::take_employee_data`).
 
+use ids::JobId;
 use crate::engine::generate_schedules_parameters::GenerateSchedulesParameters;
 use crate::engine::io::save_schedules_service::SaveSchedulesService;
 use crate::engine::io::schedule_model_loader::ScheduleModelLoader;
@@ -209,7 +210,7 @@ fn adjust_projected_hours_for_jobs(
         return;
     }
 
-    let job_ids: Vec<i32> = match schedule_model.job_list() {
+    let job_ids: Vec<JobId> = match schedule_model.job_list() {
         Some(job_list) => job_list.job_ids().collect(),
         None => return,
     };
@@ -242,7 +243,7 @@ fn compute_balance_factors_for_jobs(
         return;
     }
 
-    let job_ids: Vec<i32> = match schedule_model.job_list() {
+    let job_ids: Vec<JobId> = match schedule_model.job_list() {
         Some(job_list) => job_list.job_ids().collect(),
         None => return,
     };
@@ -295,6 +296,7 @@ mod tests {
     //! the seven independent scenarios collapse into one parametrized function without losing any
     //! of Groovy's per-flag isolation.
 
+    use ids::{EmployeeId, EmployeeShiftId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::model::job_data::JobData;
     use crate::engine::model::job_list::JobList;
@@ -306,9 +308,9 @@ mod tests {
     use date_range_rs::DateRange;
     use joda_rs::LocalDate;
 
-    fn labor_structure(job_id: i32, is_balance_schedules: bool) -> LaborStructure {
+    fn labor_structure(job_id: JobId, is_balance_schedules: bool) -> LaborStructure {
         LaborStructure::new(
-            job_id,
+            job_id.into(),
             "Job",
             is_balance_schedules,
             None,
@@ -325,7 +327,7 @@ mod tests {
         schedule_mode: Option<crate::entity::schedule_mode::ScheduleMode>,
     ) -> ScheduleModel {
         let current_week = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let mut property = Property::new(1, current_week);
+        let mut property = Property::new(PropertyId::from_u128(1), current_week);
         if let Some(mode) = schedule_mode {
             property = property.with_schedule_mode(mode);
         }
@@ -336,7 +338,7 @@ mod tests {
     fn adjust_projected_hours_for_jobs_skips_non_weekly_mode() {
         let mut model = schedule_model(None);
         let mut job_list = JobList::new();
-        job_list.add_job_data(JobData::new(labor_structure(1, false)));
+        job_list.add_job_data(JobData::new(labor_structure(JobId::from_u128(1), false)));
         model.set_job_list(job_list);
 
         let default_reducer = DefaultProjectedHoursReducer::new();
@@ -347,15 +349,15 @@ mod tests {
 
         adjust_projected_hours_for_jobs(&factory, &mut model);
 
-        assert!(model.job_list().unwrap().job_data(1).is_some());
+        assert!(model.job_list().unwrap().job_data(JobId::from_u128(1)).is_some());
     }
 
     #[test]
     fn adjust_projected_hours_for_jobs_round_trips_every_job_in_weekly_mode() {
         let mut model = schedule_model(Some(crate::entity::schedule_mode::ScheduleMode::Weekly));
         let mut job_list = JobList::new();
-        job_list.add_job_data(JobData::new(labor_structure(1, false)));
-        job_list.add_job_data(JobData::new(labor_structure(2, false)));
+        job_list.add_job_data(JobData::new(labor_structure(JobId::from_u128(1), false)));
+        job_list.add_job_data(JobData::new(labor_structure(JobId::from_u128(2), false)));
         model.set_job_list(job_list);
 
         let default_reducer = DefaultProjectedHoursReducer::new();
@@ -367,16 +369,16 @@ mod tests {
         adjust_projected_hours_for_jobs(&factory, &mut model);
 
         let job_list = model.job_list().unwrap();
-        assert!(job_list.job_data(1).is_some());
-        assert!(job_list.job_data(2).is_some());
+        assert!(job_list.job_data(JobId::from_u128(1)).is_some());
+        assert!(job_list.job_data(JobId::from_u128(2)).is_some());
     }
 
     #[test]
     fn compute_balance_factors_for_jobs_only_touches_balance_schedules_jobs() {
         let mut model = schedule_model(Some(crate::entity::schedule_mode::ScheduleMode::Weekly));
         let mut job_list = JobList::new();
-        job_list.add_job_data(JobData::new(labor_structure(1, true)));
-        job_list.add_job_data(JobData::new(labor_structure(2, false)));
+        job_list.add_job_data(JobData::new(labor_structure(JobId::from_u128(1), true)));
+        job_list.add_job_data(JobData::new(labor_structure(JobId::from_u128(2), false)));
         model.set_job_list(job_list);
 
         let balancer = EmployeeAvailableHoursBalancer::new(&EMPLOYEE_DATA_SERVICES);
@@ -384,8 +386,8 @@ mod tests {
         compute_balance_factors_for_jobs(&balancer, &mut model);
 
         let job_list = model.job_list().unwrap();
-        assert!(job_list.job_data(1).is_some());
-        assert!(job_list.job_data(2).is_some());
+        assert!(job_list.job_data(JobId::from_u128(1)).is_some());
+        assert!(job_list.job_data(JobId::from_u128(2)).is_some());
     }
 
     use crate::engine::misc::employee_data_services::EmployeeDataServices;
@@ -400,7 +402,7 @@ mod tests {
     impl crate::engine::misc::ports::DayOffPlanPort for CallCountingDayOffPlanPort {
         fn find_all_for_property(
             &self,
-            _property_id: i32,
+            _property_id: PropertyId,
         ) -> Vec<crate::entity::day_off_plan::DayOffPlan> {
             self.calls.set(self.calls.get() + 1);
             Vec::new()
@@ -412,14 +414,14 @@ mod tests {
         fn employees_active_with_jobs_during_period(
             &self,
             _date_range: &DateRange,
-            _job_ids: &[i32],
+            _job_ids: &[JobId],
         ) -> Vec<crate::entity::employee::Employee> {
             unimplemented!("not exercised by rotate_day_off_plans")
         }
 
         fn find_all_for_property(
             &self,
-            _property_id: i32,
+            _property_id: PropertyId,
         ) -> Vec<crate::entity::employee::Employee> {
             Vec::new()
         }
@@ -541,7 +543,7 @@ mod tests {
         /// struct — see the enclosing module doc for why each path is dead here.
         struct DeadPort;
         impl LaborStructurePort for DeadPort {
-            fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+            fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
                 unreachable!("dead in this scenario")
             }
         }
@@ -616,7 +618,7 @@ mod tests {
             let range = DateRange::new(date, date);
 
             // --- ScheduleModelLoader: one balance-schedules job with one qualifying employee ---
-            let mut property = Property::new(1, range);
+            let mut property = Property::new(PropertyId::from_u128(1), range);
             if let Some(mode) = schedule_mode {
                 property = property.with_schedule_mode(mode);
             }
@@ -624,7 +626,7 @@ mod tests {
                 property: Property,
             }
             impl PropertyPort for FakePropertyPort {
-                fn find_by_id(&self, _id: i32) -> Option<Property> {
+                fn find_by_id(&self, _id: PropertyId) -> Option<Property> {
                     Some(self.property.clone())
                 }
             }
@@ -633,7 +635,7 @@ mod tests {
             };
 
             let job = LaborStructure::new(
-                1,
+                LaborStructureId::from_u128(1),
                 "Job",
                 true,
                 None,
@@ -658,14 +660,14 @@ mod tests {
 
             struct FakePreScheduleJobPort;
             impl PreScheduleJobPort for FakePreScheduleJobPort {
-                fn find_all_for_property(&self, _property_id: i32) -> Vec<PreScheduleJob> {
+                fn find_all_for_property(&self, _property_id: PropertyId) -> Vec<PreScheduleJob> {
                     Vec::new()
                 }
             }
             let pre_schedule_job_port = FakePreScheduleJobPort;
 
             let employee = Employee::new(
-                1,
+                EmployeeId::from_u128(1),
                 "Employee",
                 EmployeeType::Regular,
                 None,
@@ -675,7 +677,7 @@ mod tests {
                 None,
                 Vec::new(),
                 vec![EmployeeJobStatus::new(
-                    1, None, date, date, true, 0, date, 0.0, false, 0,
+                    JobId::from_u128(1), None, date, date, true, 0, date, 0.0, false, 0,
                 )],
             );
 
@@ -686,11 +688,11 @@ mod tests {
                 fn employees_active_with_jobs_during_period(
                     &self,
                     _date_range: &DateRange,
-                    _job_ids: &[i32],
+                    _job_ids: &[JobId],
                 ) -> Vec<Employee> {
                     self.employees.clone()
                 }
-                fn find_all_for_property(&self, _property_id: i32) -> Vec<Employee> {
+                fn find_all_for_property(&self, _property_id: PropertyId) -> Vec<Employee> {
                     self.employees.clone()
                 }
             }
@@ -701,17 +703,17 @@ mod tests {
             let mut data_set = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
             data_set.set_employee(employee);
             let mut data_sets = HashMap::new();
-            data_sets.insert(1, data_set);
+            data_sets.insert(EmployeeId::from_u128(1), data_set);
 
             struct FakeSchedulesTimeCardPort {
-                data_sets: HashMap<i32, ScheduleCalcDataSet>,
+                data_sets: HashMap<EmployeeId, ScheduleCalcDataSet>,
             }
             impl SchedulesTimeCardPort for FakeSchedulesTimeCardPort {
                 fn load_schedule_calc_dataset(
                     &self,
                     _date_range: &DateRange,
-                    _employee_ids: &[i32],
-                ) -> HashMap<i32, ScheduleCalcDataSet> {
+                    _employee_ids: &[EmployeeId],
+                ) -> HashMap<EmployeeId, ScheduleCalcDataSet> {
                     self.data_sets.clone()
                 }
             }
@@ -721,16 +723,16 @@ mod tests {
             impl PlannedShiftQueryPort for FakePlannedShiftQueryPort {
                 fn forecast_planned_shifts_for_jobs_and_dates(
                     &self,
-                    _property_id: i32,
-                    _job_ids: &[i32],
+                    _property_id: PropertyId,
+                    _job_ids: &[JobId],
                     _date_range: &DateRange,
                 ) -> Vec<PlannedShift> {
                     Vec::new()
                 }
                 fn original_projected_hours_by_job_and_date(
                     &self,
-                    _property_id: i32,
-                    _job_ids: &[i32],
+                    _property_id: PropertyId,
+                    _job_ids: &[JobId],
                     _date_range: &DateRange,
                 ) -> Vec<OriginalProjectedHoursResult> {
                     Vec::new()
@@ -796,18 +798,18 @@ mod tests {
             // --- SchedulePreparationService: always runs, nothing for it to do here ---
             struct NoOpEmployeeShiftPort;
             impl EmployeeShiftPort for NoOpEmployeeShiftPort {
-                fn evict(&self, _employee_shift_id: i32) {}
-                fn bulk_delete_by_shift_id(&self, _shift_ids: &HashSet<i32>) {}
+                fn evict(&self, _employee_shift_id: EmployeeShiftId) {}
+                fn bulk_delete_by_shift_id(&self, _shift_ids: &HashSet<EmployeeShiftId>) {}
                 fn save(&self, _employee_shift: &EmployeeShift) {}
                 fn bulk_delete_employee_shifts_for_jobs_in_current_property(
                     &self,
-                    _job_ids: &HashSet<i32>,
+                    _job_ids: &HashSet<JobId>,
                     _date_range: &DateRange,
                 ) {
                 }
                 fn employee_schedule_shifts_for_period(
                     &self,
-                    _employee_ids: &HashSet<i32>,
+                    _employee_ids: &HashSet<EmployeeId>,
                     _date_range: &DateRange,
                 ) -> Vec<EmployeeShift> {
                     Vec::new()
@@ -832,7 +834,7 @@ mod tests {
             impl PreScheduleDAOPort for SpyPreScheduleDAOPort {
                 fn load_pre_schedules_for_jobs_and_date_range(
                     &self,
-                    _job_ids: &[i32],
+                    _job_ids: &[JobId],
                     _date_range: &DateRange,
                 ) -> Vec<PreSchedule> {
                     self.calls.set(self.calls.get() + 1);
@@ -871,7 +873,7 @@ mod tests {
             impl EmployeeRegularPeriodDAOPort for SpyRegularPeriodDAOPort {
                 fn find_for_jobs_and_employee_type(
                     &self,
-                    _job_ids: &[i32],
+                    _job_ids: &[JobId],
                     _employee_type: EmployeeType,
                 ) -> Vec<EmployeeRegularPeriod> {
                     self.calls.set(self.calls.get() + 1);
@@ -964,14 +966,14 @@ mod tests {
                 fn save(&self, _planned_shift: &PlannedShift) {}
                 fn bulk_delete_planned_shifts_for_current_property(
                     &self,
-                    _job_ids: &HashSet<i32>,
+                    _job_ids: &HashSet<JobId>,
                     _date_range: &DateRange,
                 ) {
                 }
             }
             impl EmployeeShiftPort for SavePorts {
-                fn evict(&self, _employee_shift_id: i32) {}
-                fn bulk_delete_by_shift_id(&self, _shift_ids: &HashSet<i32>) {}
+                fn evict(&self, _employee_shift_id: EmployeeShiftId) {}
+                fn bulk_delete_by_shift_id(&self, _shift_ids: &HashSet<EmployeeShiftId>) {}
                 fn save(&self, employee_shift: &EmployeeShift) {
                     self.saved_employee_shifts
                         .borrow_mut()
@@ -979,13 +981,13 @@ mod tests {
                 }
                 fn bulk_delete_employee_shifts_for_jobs_in_current_property(
                     &self,
-                    _job_ids: &HashSet<i32>,
+                    _job_ids: &HashSet<JobId>,
                     _date_range: &DateRange,
                 ) {
                 }
                 fn employee_schedule_shifts_for_period(
                     &self,
-                    _employee_ids: &HashSet<i32>,
+                    _employee_ids: &HashSet<EmployeeId>,
                     _date_range: &DateRange,
                 ) -> Vec<EmployeeShift> {
                     Vec::new()
@@ -1016,8 +1018,8 @@ mod tests {
                 fn create_modify_audit_unscheduled(
                     &self,
                     _property: &Property,
-                    _planned_shift_id: i32,
-                    _old_employee_shift_id: i32,
+                    _planned_shift_id: PlannedShiftId,
+                    _old_employee_shift_id: EmployeeShiftId,
                 ) -> PlannedShiftAudit {
                     PlannedShiftAudit
                 }
@@ -1025,7 +1027,7 @@ mod tests {
                     &self,
                     _property: &Property,
                     _planned_shift: &PlannedShift,
-                    _old_employee_shift_id: Option<i32>,
+                    _old_employee_shift_id: Option<EmployeeShiftId>,
                     _new_employee_shift: &EmployeeShift,
                 ) -> PlannedShiftAudit {
                     PlannedShiftAudit
@@ -1035,7 +1037,7 @@ mod tests {
             impl PropertyDataKeyPort for SavePorts {
                 fn enabled_boolean_key_for_property_with_tag(
                     &self,
-                    _property_id: i32,
+                    _property_id: PropertyId,
                     _tag: PropertyDataKeyTag,
                 ) -> bool {
                     false
@@ -1050,7 +1052,7 @@ mod tests {
                 fn calculate_schedule_calc_data_set(&self, _data_set: &mut ScheduleCalcDataSet) {}
             }
             impl EmployeeAlertPort for SavePorts {
-                fn refresh_rule_alerts(&self, _employee_id: i32) {}
+                fn refresh_rule_alerts(&self, _employee_id: EmployeeId) {}
             }
             impl EmployeeShiftClonerPort for SavePorts {
                 fn clone_employee_shift_as_generated(
@@ -1105,7 +1107,7 @@ mod tests {
                 &active_on_date,
             );
 
-            let params = GenerateSchedulesParameters::new(range, 1)
+            let params = GenerateSchedulesParameters::new(range, PropertyId::from_u128(1))
                 .with_rotate_days_off(rotate_days_off)
                 .with_generate_pre_schedules(generate_pre_schedules)
                 .with_generate_permanent_schedules(generate_permanent_schedules)
@@ -1116,7 +1118,7 @@ mod tests {
             let job_data = result
                 .as_ref()
                 .and_then(|model| model.job_list())
-                .and_then(|job_list| job_list.job_data(1));
+                .and_then(|job_list| job_list.job_data(JobId::from_u128(1)));
             let balance_factor = job_data
                 .map(|job_data| job_data.balance_factor())
                 .unwrap_or(1.0);

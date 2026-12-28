@@ -4,6 +4,7 @@
 //! EmployeesWithConflicts.java`. Keyed by employee id rather than an owned `EmployeeData` — see
 //! `EmployeeLogEntry`'s doc / `PARITY_AUDIT.md` finding 5.
 
+use ids::EmployeeId;
 use crate::engine::model::logging::employee_log_entry::EmployeeLogEntry;
 use std::collections::HashMap;
 
@@ -11,7 +12,7 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EmployeesWithConflicts {
     log_entries: Vec<EmployeeLogEntry>,
-    by_employee_id: HashMap<i32, usize>,
+    by_employee_id: HashMap<EmployeeId, usize>,
 }
 
 impl EmployeesWithConflicts {
@@ -32,7 +33,7 @@ impl EmployeesWithConflicts {
     }
 
     /// `removeLogEntry(EmployeeLogEntry)`.
-    pub fn remove_log_entry(&mut self, employee_id: i32) {
+    pub fn remove_log_entry(&mut self, employee_id: EmployeeId) {
         if let Some(index) = self.by_employee_id.remove(&employee_id) {
             self.log_entries.remove(index);
             for value in self.by_employee_id.values_mut() {
@@ -49,7 +50,7 @@ impl EmployeesWithConflicts {
     /// already ranked into the log, so the case shouldn't occur in practice — but it fails
     /// silently here rather than loudly, unlike Java. Revisit if a caller proves that assumption
     /// wrong.
-    pub fn set_notes_for_employee(&mut self, employee_id: i32, notes: impl Into<String>) {
+    pub fn set_notes_for_employee(&mut self, employee_id: EmployeeId, notes: impl Into<String>) {
         if let Some(&index) = self.by_employee_id.get(&employee_id) {
             self.log_entries[index].set_notes(notes);
         }

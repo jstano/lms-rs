@@ -37,7 +37,7 @@ impl CanWorkChecker for EmployeeJobRotationChecker<'_> {
         // `employeeShift.getJob().getJobRotationPlan()` — the job's own field, no chain walk.
         let Some(rotation_plan) = self
             .labor_structures
-            .find_by_id(employee_shift.job_id())
+            .find_by_id(employee_shift.job_id().into())
             .and_then(|job| job.job_rotation_plan())
         else {
             return true;

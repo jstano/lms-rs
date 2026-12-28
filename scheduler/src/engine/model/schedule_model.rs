@@ -14,6 +14,7 @@
 //! `cleared_employee_shifts_map` carries `EmployeeShift`'s id, not an owned `EmployeeShift` —
 //! same entity-identity-keyed-map treatment as `PARITY_AUDIT.md` finding 5.
 
+use ids::{EmployeeShiftId, JobId, PlannedShiftId};
 use crate::engine::model::employee_list::EmployeeList;
 use crate::engine::model::job_list::JobList;
 use crate::engine::model::logging::job_schedule_log::JobScheduleLog;
@@ -33,11 +34,11 @@ pub struct ScheduleModel {
     date_range: DateRange,
     new_shift_list: ShiftList,
     old_shift_list: ShiftList,
-    cleared_employee_shifts: HashMap<i32, i32>,
+    cleared_employee_shifts: HashMap<PlannedShiftId, EmployeeShiftId>,
     job_list: Option<JobList>,
     employee_list: Option<EmployeeList>,
     current_planned_shift_log: Option<PlannedShiftLog>,
-    job_schedule_logs: HashMap<i32, JobScheduleLog>,
+    job_schedule_logs: HashMap<JobId, JobScheduleLog>,
 }
 
 impl ScheduleModel {
@@ -91,12 +92,12 @@ impl ScheduleModel {
     }
 
     /// `getClearedEmployeeShiftsMap()`.
-    pub fn cleared_employee_shifts(&self) -> &HashMap<i32, i32> {
+    pub fn cleared_employee_shifts(&self) -> &HashMap<PlannedShiftId, EmployeeShiftId> {
         &self.cleared_employee_shifts
     }
 
     /// `getClearedEmployeeShiftsMap()` (mutable).
-    pub fn cleared_employee_shifts_mut(&mut self) -> &mut HashMap<i32, i32> {
+    pub fn cleared_employee_shifts_mut(&mut self) -> &mut HashMap<PlannedShiftId, EmployeeShiftId> {
         &mut self.cleared_employee_shifts
     }
 
@@ -150,7 +151,7 @@ impl ScheduleModel {
     /// borrow of `self` here (`JobScheduleLog` only ever needs the id, see its own doc).
     /// `getJobScheduleLog(Assignment)` is not ported — nothing ported resolves an arbitrary
     /// labor structure id back to a full `LaborStructure` (see `PARITY_AUDIT.md` finding 40).
-    pub fn job_schedule_log(&mut self, job_id: i32) -> &mut JobScheduleLog {
+    pub fn job_schedule_log(&mut self, job_id: JobId) -> &mut JobScheduleLog {
         self.job_schedule_logs
             .entry(job_id)
             .or_insert_with(|| JobScheduleLog::new(job_id))
@@ -184,7 +185,7 @@ impl ScheduleModel {
         Option<&mut JobList>,
         Option<&mut EmployeeList>,
         &mut ShiftList,
-        &mut HashMap<i32, i32>,
+        &mut HashMap<PlannedShiftId, EmployeeShiftId>,
     ) {
         (
             self.date_range,

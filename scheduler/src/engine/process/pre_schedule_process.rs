@@ -117,6 +117,7 @@ impl<'a> PreScheduleProcess<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, JobId, LaborStructureId, PreScheduleId, PropertyId};
     use super::*;
     use crate::engine::io::ports::PreScheduleDAOPort;
     use crate::engine::misc::ports::{ScheduleLunchRunnerPort, SchedulesTimeCardCalculatorPort};
@@ -145,7 +146,7 @@ mod tests {
     impl PreScheduleDAOPort for FakePreScheduleDAOPort {
         fn load_pre_schedules_for_jobs_and_date_range(
             &self,
-            _job_ids: &[i32],
+            _job_ids: &[JobId],
             _date_range: &DateRange,
         ) -> Vec<PreSchedule> {
             self.rows.clone()
@@ -187,9 +188,9 @@ mod tests {
         }
     }
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -202,9 +203,9 @@ mod tests {
         )
     }
 
-    fn employee(id: i32) -> Employee {
+    fn employee(id: u128) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             EmployeeType::Regular,
             None,
@@ -229,8 +230,8 @@ mod tests {
         let start = date1.at_time(LocalTime::of(9, 0, 0));
         let end = date1.at_time(LocalTime::of(17, 0, 0));
 
-        let pre_schedule1 = PreSchedule::new(0, 1, 1, start, end);
-        let pre_schedule2 = PreSchedule::new(0, 2, 1, start, end);
+        let pre_schedule1 = PreSchedule::new(PreScheduleId::from_u128(0), EmployeeId::from_u128(1), JobId::from_u128(1), start, end);
+        let pre_schedule2 = PreSchedule::new(PreScheduleId::from_u128(0), EmployeeId::from_u128(2), JobId::from_u128(1), start, end);
 
         let mut data_set1 = ScheduleCalcDataSet::new(
             Vec::new(),
@@ -248,7 +249,7 @@ mod tests {
         let mut job_list = JobList::new();
         job_list.add_job_data(JobData::new(job(1)));
 
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_job_list(job_list);
         schedule_model.set_employee_list(employee_list);
@@ -280,12 +281,12 @@ mod tests {
 
         let saved_shifts = schedule_model.new_shift_list().employee_shifts();
         assert_eq!(saved_shifts.len(), 1);
-        assert_eq!(saved_shifts[0].employee_id(), 2);
+        assert_eq!(saved_shifts[0].employee_id(), EmployeeId::from_u128(2));
 
         let employee_list = schedule_model.employee_list().unwrap();
         assert!(
             employee_list
-                .employee_data(1)
+                .employee_data(EmployeeId::from_u128(1))
                 .unwrap()
                 .data_set()
                 .shifts()
@@ -293,7 +294,7 @@ mod tests {
         );
         assert_eq!(
             employee_list
-                .employee_data(2)
+                .employee_data(EmployeeId::from_u128(2))
                 .unwrap()
                 .data_set()
                 .shifts()

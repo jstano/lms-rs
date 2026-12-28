@@ -6,12 +6,13 @@
 //! as a free function every concrete `CanWorkChecker` impl calls, the same treatment
 //! `AbstractByDayPlannedShiftSorter` got in `process/plannedshiftsorters/`.
 
+use ids::EmployeeId;
 use crate::engine::model::schedule_model::ScheduleModel;
 
 /// `setNotesForEmployee(ScheduleModel, EmployeeData, String)`.
 pub fn set_notes_for_employee(
     schedule_model: &mut ScheduleModel,
-    employee_id: i32,
+    employee_id: EmployeeId,
     notes: impl Into<String>,
 ) {
     if let Some(planned_shift_log) = schedule_model.current_planned_shift_log_mut() {

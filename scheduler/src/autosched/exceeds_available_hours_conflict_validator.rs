@@ -60,6 +60,7 @@ mod tests {
     //! are derived directly from the production method (same shape as `PARITY_AUDIT.md`'s
     //! findings on other undertested `autosched`/`engine` classes).
 
+    use ids::{EmployeeId, EmployeeShiftId, JobId};
     use super::*;
     use crate::entity::employee::Employee;
     use crate::entity::employee_shift::EmployeeShift;
@@ -82,7 +83,7 @@ mod tests {
     fn data_set_exceeding_hours() -> ScheduleCalcDataSet {
         let date = LocalDate::of(2024, 1, 1);
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             Some(10.0),
@@ -93,7 +94,7 @@ mod tests {
             Vec::new(),
             Vec::new(),
         );
-        let shift = EmployeeShift::new(1, date, date.at_time(LocalTime::of(9, 0, 0)), 1, None)
+        let shift = EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
             .with_hours_distributions(vec![HoursDistribution::new(date, 12.0, false)]);
 
         let mut data_set = ScheduleCalcDataSet::new(vec![shift], Vec::new(), Default::default())

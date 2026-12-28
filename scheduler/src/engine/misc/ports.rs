@@ -14,6 +14,7 @@
 //! already ports for a different subsystem — no cross-crate dependency, per that finding's
 //! precedent).
 
+use ids::PropertyId;
 use crate::entity::day_off_plan::DayOffPlan;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
@@ -22,7 +23,7 @@ use crate::entity::schedule_calc_data_set::ScheduleCalcDataSet;
 /// `DayOffPlanRotator`'s dependency.
 pub trait DayOffPlanPort {
     /// `findAllForProperty(Property)`.
-    fn find_all_for_property(&self, property_id: i32) -> Vec<DayOffPlan>;
+    fn find_all_for_property(&self, property_id: PropertyId) -> Vec<DayOffPlan>;
 }
 
 /// `SchedulesTimeCardCalculator`, narrowed to the two overloads this crate calls.

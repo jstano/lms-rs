@@ -17,6 +17,7 @@
 //! smaller services once at the call site (mirroring Java's `@Autowired` object graph) is simpler
 //! than flattening every leaf dependency up to the top.
 
+use ids::PlannedShiftId;
 use crate::engine::io::cancel_shift_requests_service::CancelShiftRequestsService;
 use crate::engine::io::ports::{
     EmployeeAlertPort, EmployeeShiftPort, PlannedShiftAudit, PlannedShiftAuditPort,
@@ -230,7 +231,7 @@ impl<'a> SaveSchedulesService<'a> {
         &self,
         schedule_model: &ScheduleModel,
     ) -> Vec<PlannedShiftAudit> {
-        let scheduled_planned_shift_ids: HashSet<i32> = schedule_model
+        let scheduled_planned_shift_ids: HashSet<PlannedShiftId> = schedule_model
             .new_shift_list()
             .employee_shifts()
             .iter()
@@ -304,6 +305,7 @@ impl<'a> SaveSchedulesService<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, PropertyId};
     use super::*;
     use crate::entity::planned_shift::PlannedShift;
     use crate::entity::property::Property;
@@ -312,9 +314,9 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    fn shift_at(id: i32, employee_id: i32, job_id: i32, date: LocalDate) -> EmployeeShift {
+    fn shift_at(id: u128, employee_id: EmployeeId, job_id: JobId, date: LocalDate) -> EmployeeShift {
         EmployeeShift::new(
-            id,
+            EmployeeShiftId::from_u128(id),
             date,
             date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             job_id,
@@ -327,12 +329,12 @@ mod tests {
     struct FakePorts {
         saved_planned_shifts: RefCell<Vec<PlannedShift>>,
         saved_employee_shifts: RefCell<Vec<EmployeeShift>>,
-        deleted_shift_ids: RefCell<Option<HashSet<i32>>>,
+        deleted_shift_ids: RefCell<Option<HashSet<EmployeeShiftId>>>,
         property_data_keys: HashMap<PropertyDataKeyTag, bool>,
-        deleted_audits: RefCell<Vec<i32>>,
-        added_audits: RefCell<Vec<i32>>,
+        deleted_audits: RefCell<Vec<EmployeeShiftId>>,
+        added_audits: RefCell<Vec<EmployeeShiftId>>,
         saved_scheduling_audits: RefCell<usize>,
-        refreshed_employee_alerts: RefCell<Vec<i32>>,
+        refreshed_employee_alerts: RefCell<Vec<EmployeeId>>,
     }
 
     impl PlannedShiftPort for FakePorts {
@@ -342,16 +344,16 @@ mod tests {
 
         fn bulk_delete_planned_shifts_for_current_property(
             &self,
-            _job_ids: &HashSet<i32>,
+            _job_ids: &HashSet<JobId>,
             _date_range: &DateRange,
         ) {
         }
     }
 
     impl EmployeeShiftPort for FakePorts {
-        fn evict(&self, _employee_shift_id: i32) {}
+        fn evict(&self, _employee_shift_id: EmployeeShiftId) {}
 
-        fn bulk_delete_by_shift_id(&self, shift_ids: &HashSet<i32>) {
+        fn bulk_delete_by_shift_id(&self, shift_ids: &HashSet<EmployeeShiftId>) {
             *self.deleted_shift_ids.borrow_mut() = Some(shift_ids.clone());
         }
 
@@ -363,14 +365,14 @@ mod tests {
 
         fn bulk_delete_employee_shifts_for_jobs_in_current_property(
             &self,
-            _job_ids: &HashSet<i32>,
+            _job_ids: &HashSet<JobId>,
             _date_range: &DateRange,
         ) {
         }
 
         fn employee_schedule_shifts_for_period(
             &self,
-            _employee_ids: &HashSet<i32>,
+            _employee_ids: &HashSet<EmployeeId>,
             _date_range: &DateRange,
         ) -> Vec<EmployeeShift> {
             Vec::new()
@@ -405,8 +407,8 @@ mod tests {
         fn create_modify_audit_unscheduled(
             &self,
             _property: &Property,
-            _planned_shift_id: i32,
-            _old_employee_shift_id: i32,
+            _planned_shift_id: PlannedShiftId,
+            _old_employee_shift_id: EmployeeShiftId,
         ) -> PlannedShiftAudit {
             PlannedShiftAudit
         }
@@ -415,7 +417,7 @@ mod tests {
             &self,
             _property: &Property,
             _planned_shift: &PlannedShift,
-            _old_employee_shift_id: Option<i32>,
+            _old_employee_shift_id: Option<EmployeeShiftId>,
             _new_employee_shift: &EmployeeShift,
         ) -> PlannedShiftAudit {
             PlannedShiftAudit
@@ -427,7 +429,7 @@ mod tests {
     impl PropertyDataKeyPort for FakePorts {
         fn enabled_boolean_key_for_property_with_tag(
             &self,
-            _property_id: i32,
+            _property_id: PropertyId,
             tag: PropertyDataKeyTag,
         ) -> bool {
             self.property_data_keys.get(&tag).copied().unwrap_or(false)
@@ -449,7 +451,7 @@ mod tests {
     }
 
     impl EmployeeAlertPort for FakePorts {
-        fn refresh_rule_alerts(&self, employee_id: i32) {
+        fn refresh_rule_alerts(&self, employee_id: EmployeeId) {
             self.refreshed_employee_alerts
                 .borrow_mut()
                 .push(employee_id);
@@ -468,23 +470,23 @@ mod tests {
     #[test]
     fn deletes_old_shifts_by_id_and_saves_every_new_shift() {
         let date_range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         schedule_model
             .old_shift_list_mut()
-            .add_employee_shift(shift_at(1, 100, 1, LocalDate::of(2024, 1, 1)));
+            .add_employee_shift(shift_at(1, EmployeeId::from_u128(100), JobId::from_u128(1), LocalDate::of(2024, 1, 1)));
 
         let planned_shift = PlannedShift::new(
-            10,
-            1,
+            PlannedShiftId::from_u128(10),
+            JobId::from_u128(1),
             LocalDate::of(2024, 1, 1),
             LocalDate::of(2024, 1, 1).at_time(joda_rs::LocalTime::of(9, 0, 0)),
             8.0,
             None,
         );
         schedule_model.new_shift_list_mut().add_employee_shift(
-            shift_at(2, 100, 1, LocalDate::of(2024, 1, 1)).with_planned_shift(planned_shift),
+            shift_at(2, EmployeeId::from_u128(100), JobId::from_u128(1), LocalDate::of(2024, 1, 1)).with_planned_shift(planned_shift),
         );
         schedule_model
             .new_shift_list_mut()
@@ -530,7 +532,7 @@ mod tests {
 
         service.save_schedules(&mut schedule_model);
 
-        assert_eq!(*ports.deleted_shift_ids.borrow(), Some(HashSet::from([1])));
+        assert_eq!(*ports.deleted_shift_ids.borrow(), Some(HashSet::from([EmployeeShiftId::from_u128(1)])));
         assert_eq!(ports.saved_planned_shifts.borrow().len(), 1);
         assert_eq!(ports.saved_employee_shifts.borrow().len(), 1);
         assert!(schedule_model.old_shift_list().employee_shifts().is_empty());
@@ -539,15 +541,15 @@ mod tests {
     #[test]
     fn audits_deleted_and_added_shifts_when_the_audit_flag_is_enabled() {
         let date_range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         schedule_model
             .old_shift_list_mut()
-            .add_employee_shift(shift_at(1, 100, 1, LocalDate::of(2024, 1, 1)));
+            .add_employee_shift(shift_at(1, EmployeeId::from_u128(100), JobId::from_u128(1), LocalDate::of(2024, 1, 1)));
         schedule_model
             .new_shift_list_mut()
-            .add_employee_shift(shift_at(2, 200, 2, LocalDate::of(2024, 1, 2)));
+            .add_employee_shift(shift_at(2, EmployeeId::from_u128(200), JobId::from_u128(2), LocalDate::of(2024, 1, 2)));
 
         let mut property_data_keys = HashMap::new();
         property_data_keys.insert(PropertyDataKeyTag::SystemScheduleAudit, true);
@@ -592,8 +594,8 @@ mod tests {
 
         service.save_schedules(&mut schedule_model);
 
-        assert_eq!(*ports.deleted_audits.borrow(), vec![1]);
-        assert_eq!(*ports.added_audits.borrow(), vec![2]);
+        assert_eq!(*ports.deleted_audits.borrow(), vec![EmployeeShiftId::from_u128(1)]);
+        assert_eq!(*ports.added_audits.borrow(), vec![EmployeeShiftId::from_u128(2)]);
         assert_eq!(*ports.saved_scheduling_audits.borrow(), 2);
     }
 }

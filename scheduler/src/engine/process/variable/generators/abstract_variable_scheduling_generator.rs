@@ -9,6 +9,7 @@
 //! `VariableByEmployeeSetGenerator` doesn't (it has its own `resetBalanceLevel`/
 //! `incrementBalanceLevel` shape, no `performCleanupPasses` call).
 
+use ids::JobId;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::variable::variable_job_scheduler::VariableJobScheduler;
 
@@ -23,7 +24,7 @@ pub fn number_job_levels(schedule_model: &ScheduleModel) -> i32 {
     }
 }
 
-/// `performCleanupPasses(ScheduleModel, JobData, int)`. Takes `job_id: i32` rather than
+/// `performCleanupPasses(ScheduleModel, JobData, int)`. Takes `job_id: JobId` rather than
 /// `&JobData`/`&mut JobData` — every read/write re-fetches the job fresh from `schedule_model`
 /// around `variable_job_scheduler.schedule_job`'s own mutating call, the same idiom
 /// `RegularScheduleSingleDate` established for the identical `&mut ScheduleModel`-vs-`&JobData`
@@ -31,7 +32,7 @@ pub fn number_job_levels(schedule_model: &ScheduleModel) -> i32 {
 pub fn perform_cleanup_passes(
     variable_job_scheduler: &VariableJobScheduler,
     schedule_model: &mut ScheduleModel,
-    job_id: i32,
+    job_id: JobId,
     job_level: i32,
 ) {
     let starts_at_level_zero = schedule_model

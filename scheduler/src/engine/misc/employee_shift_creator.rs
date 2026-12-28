@@ -18,6 +18,7 @@
 //! straight through) makes the fallback unreachable. Flagging rather than silently assuming a
 //! future caller without a category will hit it safely — it currently just keeps `None`.
 
+use ids::{EmployeeShiftId, ShiftCategoryId};
 use crate::entity::employee::Employee;
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::planned_shift::PlannedShift;
@@ -31,13 +32,13 @@ impl EmployeeShiftCreator {
         &self,
         employee: &Employee,
         planned_shift: PlannedShift,
-        shift_category_id: Option<i32>,
+        shift_category_id: Option<ShiftCategoryId>,
         flags: i32,
     ) -> EmployeeShift {
         let date_time_range = planned_shift.to_date_time_range();
 
         EmployeeShift::new(
-            0,
+            EmployeeShiftId::new(),
             planned_shift.shift_date(),
             date_time_range.start(),
             planned_shift.job_id(),

@@ -38,6 +38,7 @@
 //! both ways at once — same "split the read and write passes" adaptation this crate has used
 //! throughout (e.g. `PermanentScheduleProcess`'s peers).
 
+use ids::EmployeeShiftId;
 use crate::autosched::exceeds_available_hours_conflict_validator::ExceedsAvailableHoursConflictValidator;
 use crate::autosched::ports::CertificationPort;
 use crate::common::datetime::duration_in_fractional_hours;
@@ -259,7 +260,7 @@ impl<'a> ScheduleChecker<'a> {
         let mut result = employee_min.unwrap_or(-1.0);
 
         if result < 0.0 {
-            let mut labor_structure_id = shift.labor_structure_id().or(Some(shift.job_id()));
+            let mut labor_structure_id = shift.labor_structure_id().or(Some(shift.job_id().into()));
             result = 0.0;
 
             while result == 0.0 {
@@ -276,14 +277,14 @@ impl<'a> ScheduleChecker<'a> {
     }
 
     fn validate_min_hours_off(&mut self) {
-        let starts: Vec<(i32, joda_rs::LocalDateTime)> = self
+        let starts: Vec<(EmployeeShiftId, joda_rs::LocalDateTime)> = self
             .dataset
             .shifts()
             .iter()
             .map(|s| (s.id(), s.start_date_time()))
             .collect();
 
-        let mut to_flag: HashSet<i32> = HashSet::new();
+        let mut to_flag: HashSet<EmployeeShiftId> = HashSet::new();
         for shift in self.dataset.shifts() {
             let min_hours_off = self.min_hours_off_for_shift(shift);
             if min_hours_off <= 0.0 {
@@ -306,9 +307,9 @@ impl<'a> ScheduleChecker<'a> {
     }
 
     fn validate_min_shift_length(&mut self) {
-        let mut to_flag: HashSet<i32> = HashSet::new();
+        let mut to_flag: HashSet<EmployeeShiftId> = HashSet::new();
         for shift in self.dataset.shifts() {
-            let Some(job) = self.labor_structures.find_by_id(shift.job_id()) else {
+            let Some(job) = self.labor_structures.find_by_id(shift.job_id().into()) else {
                 continue;
             };
             if job.min_shift() <= 0.0 {
@@ -327,9 +328,9 @@ impl<'a> ScheduleChecker<'a> {
     }
 
     fn validate_max_shift_length(&mut self) {
-        let mut to_flag: HashSet<i32> = HashSet::new();
+        let mut to_flag: HashSet<EmployeeShiftId> = HashSet::new();
         for shift in self.dataset.shifts() {
-            let Some(job) = self.labor_structures.find_by_id(shift.job_id()) else {
+            let Some(job) = self.labor_structures.find_by_id(shift.job_id().into()) else {
                 continue;
             };
             if job.max_shift() <= 0.0 {
@@ -363,7 +364,7 @@ impl<'a> ScheduleChecker<'a> {
             .collect();
 
         let calc_start = self.dataset.calculation_start_date();
-        let mut to_flag: HashSet<i32> = HashSet::new();
+        let mut to_flag: HashSet<EmployeeShiftId> = HashSet::new();
         for shift in self.dataset.shifts() {
             if !is_open_for_editing(calc_start, shift.shift_date()) {
                 continue;
@@ -394,7 +395,7 @@ impl<'a> ScheduleChecker<'a> {
             .map(|p| p.to_date_time_range())
             .collect();
 
-        let mut to_flag: HashSet<i32> = HashSet::new();
+        let mut to_flag: HashSet<EmployeeShiftId> = HashSet::new();
         for shift in self.dataset.shifts() {
             let shift_range = shift.to_date_time_range();
             if avail_periods
@@ -413,7 +414,7 @@ impl<'a> ScheduleChecker<'a> {
     }
 
     fn validate_schedule_restriction_rules(&mut self) {
-        let flagged: Vec<(i32, Vec<EmployeeShiftError>)> = self
+        let flagged: Vec<(EmployeeShiftId, Vec<EmployeeShiftError>)> = self
             .dataset
             .shifts()
             .iter()
@@ -632,6 +633,7 @@ mod tests {
     //! wiring (`testEmployeeWithInvalidCertificationsReturnsFatalError`, verified at the
     //! [`CertificationPort`] boundary since the real certification logic lives behind that port).
 
+    use ids::{EmployeeId, JobId, LaborStructureId, PlannedShiftId};
     use super::*;
     use crate::autosched::ports::CertificationPort;
     use crate::engine::process::checkers::schedule_restriction_rule_checker::ScheduleRestrictionRulesPort;
@@ -659,7 +661,7 @@ mod tests {
         fn certification_error_key(
             &self,
             _employee: &crate::entity::employee::Employee,
-            _job_id: i32,
+            _job_id: JobId,
             _shift_range: &DateRange,
         ) -> Option<&'static str> {
             None
@@ -686,17 +688,17 @@ mod tests {
     }
 
     struct FakeLaborStructures {
-        by_id: HashMap<i32, LaborStructure>,
+        by_id: HashMap<LaborStructureId, LaborStructure>,
     }
     impl LaborStructurePort for FakeLaborStructures {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             self.by_id.get(&id).cloned()
         }
     }
 
-    fn job(id: i32, min_shift: f64, max_shift: f64) -> LaborStructure {
+    fn job(id: JobId, min_shift: f64, max_shift: f64) -> LaborStructure {
         LaborStructure::new(
-            id,
+            id.into(),
             "Job",
             false,
             None,
@@ -713,7 +715,7 @@ mod tests {
 
     fn active_employee(status_date: LocalDate) -> Employee {
         Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             Some(40.0),
@@ -731,8 +733,8 @@ mod tests {
         )])
     }
 
-    fn shift(id: i32, date: LocalDate, start: LocalTime, end: LocalTime) -> EmployeeShift {
-        EmployeeShift::new(id, date, date.at_time(start), 1, None)
+    fn shift(id: u128, date: LocalDate, start: LocalTime, end: LocalTime) -> EmployeeShift {
+        EmployeeShift::new(EmployeeShiftId::from_u128(id), date, date.at_time(start), JobId::from_u128(1), None)
             .with_end_date_time(date.at_time(end))
             .with_net_hours((end.hour() - start.hour()) as f64)
     }
@@ -745,9 +747,9 @@ mod tests {
     }
 
     impl Harness {
-        fn new(job_id: i32, min_shift: f64, max_shift: f64) -> Self {
+        fn new(job_id: JobId, min_shift: f64, max_shift: f64) -> Self {
             let mut by_id = HashMap::new();
-            by_id.insert(job_id, job(job_id, min_shift, max_shift));
+            by_id.insert(job_id.into(), job(job_id, min_shift, max_shift));
             Self {
                 current_user: FakeCurrentUser { can_exceed: false },
                 certifications: FakeCertifications,
@@ -775,7 +777,7 @@ mod tests {
 
     #[test]
     fn status_violation_when_employee_is_not_active_on_the_shift_date() {
-        let harness = Harness::new(1, 0.0, 0.0);
+        let harness = Harness::new(JobId::from_u128(1), 0.0, 0.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
 
@@ -794,13 +796,13 @@ mod tests {
 
     #[test]
     fn no_conflicts_for_an_active_employee_working_their_job_with_a_positive_length_shift() {
-        let harness = Harness::new(1, 0.0, 0.0);
+        let harness = Harness::new(JobId::from_u128(1), 0.0, 0.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
 
         let date = LocalDate::of(2024, 1, 1);
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             Some(40.0),
@@ -810,7 +812,7 @@ mod tests {
             None,
             Vec::new(),
             vec![crate::entity::employee_job_status::EmployeeJobStatus::new(
-                1, None, date, date, true, 0, date, 0.0, false, 0,
+                JobId::from_u128(1), None, date, date, true, 0, date, 0.0, false, 0,
             )],
         )
         .with_status(vec![EmployeeStatus::new(
@@ -830,7 +832,7 @@ mod tests {
 
     #[test]
     fn negative_length_shift_is_a_fatal_conflict() {
-        let harness = Harness::new(1, 0.0, 0.0);
+        let harness = Harness::new(JobId::from_u128(1), 0.0, 0.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
 
@@ -839,7 +841,7 @@ mod tests {
             .with_date_range(DateRange::new(date, date));
         dataset.set_employee(active_employee(date));
 
-        let s = EmployeeShift::new(1, date, date.at_time(LocalTime::of(9, 0, 0)), 1, None)
+        let s = EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
             .with_end_date_time(date.at_time(LocalTime::of(8, 30, 0)))
             .with_net_hours(-0.5);
         let checker = harness.checker(&mut dataset, &exceeds, &restrictions);
@@ -851,9 +853,33 @@ mod tests {
         );
     }
 
+    /// Java compares shifts by identity, so two unsaved ones are still checked against each other.
+    #[test]
+    fn two_newly_created_shifts_that_overlap_are_a_fatal_conflict() {
+        let harness = Harness::new(JobId::from_u128(1), 0.0, 0.0);
+        let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
+        let restrictions = ScheduleRestrictionRules::new(&harness.rules);
+
+        let date = LocalDate::of(2024, 1, 1);
+        let employee = active_employee(date);
+        let planned_shift = crate::entity::planned_shift::PlannedShift::new(PlannedShiftId::from_u128(0), JobId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), 8.0, None)
+            .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)));
+        let creator = crate::engine::misc::employee_shift_creator::EmployeeShiftCreator;
+        let first = creator.create_shift(&employee, planned_shift, None, 0);
+        let second = creator.create_shift(&employee, planned_shift, None, 0);
+
+        let mut dataset = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default())
+            .with_date_range(DateRange::new(date, date));
+        dataset.set_employee(employee);
+        dataset.add_shift(first);
+        let checker = harness.checker(&mut dataset, &exceeds, &restrictions);
+
+        assert!(checker.fatal_conflicts(&second).contains(&"res_overlappingDuplicateShift".to_string()));
+    }
+
     #[test]
     fn overlapping_shift_is_a_fatal_conflict() {
-        let harness = Harness::new(1, 0.0, 0.0);
+        let harness = Harness::new(JobId::from_u128(1), 0.0, 0.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
 
@@ -875,7 +901,7 @@ mod tests {
 
     #[test]
     fn min_and_max_shift_length_violations_are_flagged_as_overridable_errors() {
-        let harness = Harness::new(1, 4.0, 6.0);
+        let harness = Harness::new(JobId::from_u128(1), 4.0, 6.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
 
@@ -903,13 +929,13 @@ mod tests {
     /// two shifts instead of a mutated one.
     #[test]
     fn job_violation_when_shift_job_is_not_an_active_job_for_the_employee() {
-        let harness = Harness::new(1, 0.0, 0.0);
+        let harness = Harness::new(JobId::from_u128(1), 0.0, 0.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
 
         let date = LocalDate::of(2024, 1, 1);
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             Some(40.0),
@@ -919,7 +945,7 @@ mod tests {
             None,
             Vec::new(),
             vec![crate::entity::employee_job_status::EmployeeJobStatus::new(
-                1, None, date, date, true, 0, date, 0.0, false, 0,
+                JobId::from_u128(1), None, date, date, true, 0, date, 0.0, false, 0,
             )],
         )
         .with_status(vec![EmployeeStatus::new(
@@ -933,11 +959,11 @@ mod tests {
         dataset.set_employee(employee);
 
         let shift_for_other_job =
-            EmployeeShift::new(1, date, date.at_time(LocalTime::of(9, 0, 0)), 200, None)
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(200), None)
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
         let shift_for_own_job =
-            EmployeeShift::new(2, date, date.at_time(LocalTime::of(9, 0, 0)), 1, None)
+            EmployeeShift::new(EmployeeShiftId::from_u128(2), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), None)
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
 
@@ -959,13 +985,13 @@ mod tests {
     /// mutated one" adaptation as the job-violation test above.
     #[test]
     fn labor_structure_violation_when_shift_labor_structure_is_not_active_for_the_employee() {
-        let harness = Harness::new(1, 0.0, 0.0);
+        let harness = Harness::new(JobId::from_u128(1), 0.0, 0.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
 
         let date = LocalDate::of(2024, 1, 1);
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             Some(40.0),
@@ -973,7 +999,7 @@ mod tests {
             None,
             None,
             None,
-            vec![EmployeeLaborStructure::new(1, 1, 0, true)],
+            vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(1), 1, 0, true)],
             Vec::new(),
         )
         .with_status(vec![EmployeeStatus::new(
@@ -987,11 +1013,11 @@ mod tests {
         dataset.set_employee(employee);
 
         let shift_for_other_labor_structure =
-            EmployeeShift::new(1, date, date.at_time(LocalTime::of(9, 0, 0)), 1, Some(200))
+            EmployeeShift::new(EmployeeShiftId::from_u128(1), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(200)))
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
         let shift_for_own_labor_structure =
-            EmployeeShift::new(2, date, date.at_time(LocalTime::of(9, 0, 0)), 1, Some(1))
+            EmployeeShift::new(EmployeeShiftId::from_u128(2), date, date.at_time(LocalTime::of(9, 0, 0)), JobId::from_u128(1), Some(LaborStructureId::from_u128(1)))
                 .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
                 .with_net_hours(8.0);
 
@@ -1015,7 +1041,7 @@ mod tests {
     /// `find_closest_shift_after`, matching this file's own doc comment on that method.
     #[test]
     fn min_hours_off_violation_flags_the_close_shift_and_propagates_back_to_the_earlier_one() {
-        let harness = Harness::new(1, 0.0, 0.0);
+        let harness = Harness::new(JobId::from_u128(1), 0.0, 0.0);
         let exceeds = ExceedsAvailableHoursConflictValidator::new(&harness.current_user);
         let restrictions = ScheduleRestrictionRules::new(&harness.rules);
 
@@ -1023,7 +1049,7 @@ mod tests {
         let next_date = date.plus_days(1);
 
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             Some(40.0),
@@ -1092,7 +1118,7 @@ mod tests {
             fn certification_error_key(
                 &self,
                 _employee: &Employee,
-                _job_id: i32,
+                _job_id: JobId,
                 _shift_range: &DateRange,
             ) -> Option<&'static str> {
                 Some("res_certificationExpiredError")

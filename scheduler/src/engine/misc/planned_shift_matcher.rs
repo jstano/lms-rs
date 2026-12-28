@@ -10,6 +10,7 @@
 //! real value `PartialEq` (start/end field comparison), so `==` matches Java's
 //! `DateTimeRange.equals()` exactly.
 
+use ids::LaborStructureId;
 use crate::engine::model::job_data::JobData;
 use crate::engine::model::regular_schedule::RegularSchedule;
 use crate::engine::process::checkers::employee_labor_structure_checker::EmployeeLaborStructureChecker;
@@ -56,7 +57,7 @@ impl PlannedShiftMatcher {
     fn regular_schedule_labor_structure(
         regular_schedule: &RegularSchedule,
         employee: &Employee,
-    ) -> Option<i32> {
+    ) -> Option<LaborStructureId> {
         let labor_structure_id = regular_schedule.labor_structure_id();
 
         if EmployeeLaborStructureChecker::can_employee_work_labor_structure(employee, labor_structure_id) {
@@ -79,7 +80,7 @@ impl PlannedShiftMatcher {
     }
 
     fn labor_structures_match(
-        regular_schedule_labor_structure_id: i32,
+        regular_schedule_labor_structure_id: LaborStructureId,
         planned_shift: &PlannedShift,
     ) -> bool {
         planned_shift.labor_structure_id() == Some(regular_schedule_labor_structure_id)
@@ -96,6 +97,7 @@ impl PlannedShiftMatcher {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, JobId, PlannedShiftId};
     use super::*;
     use crate::entity::employee_labor_structure::EmployeeLaborStructure;
     use crate::entity::employee_regular_period::EmployeeRegularPeriod;
@@ -109,7 +111,7 @@ mod tests {
 
     fn employee(labor_structures: Vec<EmployeeLaborStructure>) -> Employee {
         Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee 1",
             EmployeeType::Regular,
             None,
@@ -122,23 +124,23 @@ mod tests {
         )
     }
 
-    fn regular_schedule(labor_structure_id: Option<i32>) -> RegularSchedule {
+    fn regular_schedule(labor_structure_id: Option<LaborStructureId>) -> RegularSchedule {
         let period = EmployeeRegularPeriod::new(
-            1,
-            Some(1),
+            EmployeeId::from_u128(1),
+            Some(JobId::from_u128(1)),
             labor_structure_id,
             DayOfWeek::Monday,
             LocalTime::of(9, 0, 0),
             LocalTime::of(17, 0, 0),
             8.0,
         );
-        RegularSchedule::new(1, &period)
+        RegularSchedule::new(EmployeeId::from_u128(1), &period)
     }
 
-    fn planned_shift(labor_structure_id: Option<i32>) -> PlannedShift {
+    fn planned_shift(labor_structure_id: Option<LaborStructureId>) -> PlannedShift {
         PlannedShift::new(
-            1,
-            1,
+            PlannedShiftId::from_u128(1),
+            JobId::from_u128(1),
             shift_date(),
             LocalDateTime::of(2024, 1, 1, 9, 0, 0),
             8.0,
@@ -150,9 +152,9 @@ mod tests {
 
     #[test]
     fn matches_a_planned_shift_by_the_regular_schedules_own_workable_labor_structure_and_time_range() {
-        let employee = employee(vec![EmployeeLaborStructure::new(10, 0, 0, true)]);
-        let regular_schedule = regular_schedule(Some(10));
-        let candidate = planned_shift(Some(10));
+        let employee = employee(vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(10), 0, 0, true)]);
+        let regular_schedule = regular_schedule(Some(LaborStructureId::from_u128(10)));
+        let candidate = planned_shift(Some(LaborStructureId::from_u128(10)));
 
         let matched = PlannedShiftMatcher.find_matching_planned_shift(
             &regular_schedule,
@@ -170,9 +172,9 @@ mod tests {
         // Employee has no standing on labor structure 10 at all, so `EmployeeAssignmentChecker`
         // rejects it — `getRegularScheduleAssignment` returns null, falling through to the
         // "does the employee already work the planned shift's own labor structure" branch.
-        let employee = employee(vec![EmployeeLaborStructure::new(20, 0, 0, true)]);
-        let regular_schedule = regular_schedule(Some(10));
-        let candidate = planned_shift(Some(20));
+        let employee = employee(vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(20), 0, 0, true)]);
+        let regular_schedule = regular_schedule(Some(LaborStructureId::from_u128(10)));
+        let candidate = planned_shift(Some(LaborStructureId::from_u128(20)));
 
         let matched = PlannedShiftMatcher.find_matching_planned_shift(
             &regular_schedule,
@@ -186,18 +188,18 @@ mod tests {
 
     #[test]
     fn no_match_when_time_ranges_differ_even_though_labor_structures_match() {
-        let employee = employee(vec![EmployeeLaborStructure::new(10, 0, 0, true)]);
-        let regular_schedule = regular_schedule(Some(10));
+        let employee = employee(vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(10), 0, 0, true)]);
+        let regular_schedule = regular_schedule(Some(LaborStructureId::from_u128(10)));
         let mismatched_time = PlannedShift::new(
-            1,
-            1,
+            PlannedShiftId::from_u128(1),
+            JobId::from_u128(1),
             shift_date(),
             LocalDateTime::of(2024, 1, 1, 10, 0, 0),
             7.0,
             None,
         )
         .with_end_date_time(LocalDateTime::of(2024, 1, 1, 17, 0, 0))
-        .with_labor_structure_id(Some(10));
+        .with_labor_structure_id(Some(LaborStructureId::from_u128(10)));
 
         let matched = PlannedShiftMatcher.find_matching_planned_shift(
             &regular_schedule,
@@ -211,8 +213,8 @@ mod tests {
 
     #[test]
     fn no_match_when_the_candidates_labor_structure_is_none() {
-        let employee = employee(vec![EmployeeLaborStructure::new(10, 0, 0, true)]);
-        let regular_schedule = regular_schedule(Some(10));
+        let employee = employee(vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(10), 0, 0, true)]);
+        let regular_schedule = regular_schedule(Some(LaborStructureId::from_u128(10)));
         let candidate = planned_shift(None);
 
         let matched = PlannedShiftMatcher.find_matching_planned_shift(
@@ -227,7 +229,7 @@ mod tests {
 
     fn job_data_with(planned_shift: PlannedShift) -> JobData {
         let mut job_data = JobData::new(crate::entity::labor_structure::LaborStructure::new(
-            1,
+            LaborStructureId::from_u128(1),
             "Job 1",
             false,
             None,

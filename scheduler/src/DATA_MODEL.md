@@ -22,33 +22,18 @@ phases.
 `JobList` (one `JobData` per job), the `EmployeeList` (one `EmployeeData` per employee), and a
 per-job `JobScheduleLog` map used for auditing/debugging the run.
 
-## 2. Id strategy — **diverges from `planner`**
+## 2. Id strategy
 
-`planner` mints `uuid`-backed newtype ids via `id_type!` (`common/id_type.rs`) for every entity,
-because `workcontent` entities are new domain concepts with no legacy PK. `scheduler`'s model is
-different: every entity it touches (`Assignment`/job, `Employee`, `PlannedShift`, `EmployeeShift`,
-`Property`) is a **Hibernate entity with a legacy `int` primary key** — confirmed by
-`Assignment.getID()`/`Employee.getID()` (both `int`), by `JobList`/`EmployeeList` keying their
-maps on `Integer`, and by `GeneratorParameters` (`GenerateSchedulesParameters`'s base class)
-declaring `propertyID`/`divisionID`/`departmentID`/`jobID`/`jobIDs` all as `int`/`List<Integer>`.
+Every ID is a UUID newtype from the shared `ids` crate. Java's `int` keys map to them.
 
-This is exactly the case `lms-rs-java-port-conventions` calls out: *"`planner`'s UUID `id_type!`
-macro does not transfer to crates whose ids are legacy integer DB keys."* `workrules` already hit
-this and settled on bare `i32` with no newtype wrapper (see `workrules/src/entity/time_card.rs`,
-e.g. `fn employee_id(&self) -> i32`). `scheduler` follows that precedent, not `planner`'s:
+- `JobId` is a `labor_structure` node used as a job. `LaborStructureId` is any node. A `JobId`
+  converts into a `LaborStructureId`, not the reverse; `LaborStructure::job_id()` gives the job ID
+  of a node that is used as a job.
+- `EmployeeId`, `PlannedShiftId`, `EmployeeShiftId`, `PropertyId`, `ShiftCategoryId`,
+  `DayOffPlanId`, `PreScheduleId`.
 
-- `JobId` = `i32` (an `Assignment`'s id, when that assignment is a job leaf — `Assignment` and
-  "job" are the same Java type; Rust may still want a `JobId`/`LaborStructureId` distinction at the
-  type level, TBD when `LaborStructure` itself is ported)
-- `LaborStructureId` = `i32`
-- `EmployeeId` = `i32`
-- `PlannedShiftId` = `i32`
-- `EmployeeShiftId` = `i32`
-- `PropertyId` = `i32`
-
-No `id_type!` macro usage in this crate. If later phases want stronger typing than bare `i32`
-(there's real risk of mixing up job/employee/shift ids, all `i32`), that's a newtype-without-uuid
-decision to make then — noted here so it isn't silently skipped, not decided yet.
+A new shift gets its ID when it is created. Java leaves it `0` until it is saved, and
+`ScheduleSaver` reads that as "new"; `PlannedShift::is_new` carries that here.
 
 ## 3. Referenced Hibernate entities — minimal stubs only
 
@@ -124,8 +109,8 @@ Also referenced but not cataloged yet (deferred to the wave that first needs the
 | Field (Java getter) | Type | Used by |
 |---|---|---|
 | `getEmployee().getID()` | `int` | `RegularSchedules`' constructor (skip-if-absent from `EmployeeList`) |
-| `getJob()` | `Assignment` (nullable) → `Option<i32>` | `RegularSchedule::job` fallback chain |
-| `getAssignment()` | `Assignment` (nullable) → `Option<i32>` | `PlannedShiftMatcher`'s null-check |
+| `getJob()` | `Assignment` (nullable) → `Option<JobId>` | `RegularSchedule::job` fallback chain |
+| `getAssignment()` | `Assignment` (nullable) → `Option<LaborStructureId>` | `PlannedShiftMatcher`'s null-check |
 | `getDayOfWeek()` | `joda_rs::DayOfWeek` | day-of-week match |
 | `getStartTime()`/`getEndTime()` | `joda_rs::LocalTime` | `RegularSchedule::date_time_range` |
 | `getDuration()` | `double` | projected-hours gating |
@@ -243,9 +228,9 @@ type's doc), so the ported type carries `employee_id`, not an `EmployeeData` ref
 
 | Field | Type | Notes |
 |---|---|---|
-| `employee_id` | `i32` | flattened, not an owned/live `EmployeeData` reference — see above |
-| `job_id` | `Option<i32>` | may be `None` — `job(shift_date, employee)` falls back to the employee's *home* job status on that date when so |
-| `labor_structure_id` | `Option<i32>` | **corrected from a non-optional `i32`** — `PlannedShiftMatcher` (this wave's first real consumer) explicitly null-checks it |
+| `employee_id` | `EmployeeId` | flattened, not an owned/live `EmployeeData` reference — see above |
+| `job_id` | `Option<JobId>` | may be `None` — `job(shift_date, employee)` falls back to the employee's *home* job status on that date when so |
+| `labor_structure_id` | `Option<LaborStructureId>` | **corrected from a non-optional value** — `PlannedShiftMatcher` (this wave's first real consumer) explicitly null-checks it |
 | `day_of_week` | `joda_rs::DayOfWeek` | |
 | `start_time`/`end_time` | `joda_rs::LocalTime` | Java builds an intermediate `TimeRange`; ported as the two raw times directly, no intermediate type |
 | `duration` | `f64` | no `TDouble` rounding involved anywhere downstream of this field |
@@ -375,10 +360,9 @@ struct per the plan's decision (§ PLAN_SCHEDULER.md) — not shared with `plann
 | Field | Type | Source | Notes |
 |---|---|---|---|
 | `date_range` | `DateRange` | `GeneratorParameters` | range to generate schedules over |
-| `property_id` | `PropertyId` (`i32`) | `GeneratorParameters` | |
-| `division_id` | `i32` | `GeneratorParameters` | no newtype seen elsewhere in this catalog for division — plain `i32` unless/until a `DivisionId` earns its keep |
-| `department_id` | `i32` | `GeneratorParameters` | same |
-| `job_id` | `JobId` (`i32`) | `GeneratorParameters` | singular — likely "generate for this one job" mode |
+| `property_id` | `PropertyId` | `GeneratorParameters` | |
+| `department_id` | `Option<LaborStructureId>` | `GeneratorParameters` | Java's `divisionID` is not ported |
+| `job_id` | `Option<JobId>` | `GeneratorParameters` | singular — likely "generate for this one job" mode |
 | `job_ids` | `Vec<JobId>` | `GeneratorParameters` | plural — "generate for these jobs" mode; Java defaults to an empty list, never null (`setJobIDs(null)` resets to empty, not null) |
 | `clear_schedules` | `bool` | `GenerateSchedulesParameters` | |
 | `generate_pre_schedules` | `bool` | `GenerateSchedulesParameters` | gates pipeline step 6 |

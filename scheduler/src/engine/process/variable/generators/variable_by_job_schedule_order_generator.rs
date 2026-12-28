@@ -3,6 +3,7 @@
 //!
 //! Ground truth: `taps/.../process/variable/generators/VariableByJobScheduleOrderGenerator.java`.
 
+use ids::JobId;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::variable::generators::abstract_variable_scheduling_generator::{
     number_job_levels, perform_cleanup_passes,
@@ -25,7 +26,7 @@ impl<'a> VariableByJobScheduleOrderGenerator<'a> {
 
 impl VariableSchedulingGenerator for VariableByJobScheduleOrderGenerator<'_> {
     /// `generateSchedules(ScheduleModel, JobData)`.
-    fn generate_schedules(&self, schedule_model: &mut ScheduleModel, job_id: i32) {
+    fn generate_schedules(&self, schedule_model: &mut ScheduleModel, job_id: JobId) {
         let number_job_levels = number_job_levels(schedule_model);
 
         for job_level in 1..=number_job_levels {

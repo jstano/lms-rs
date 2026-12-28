@@ -3,6 +3,7 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/model/
 //! EmployeeList.java`. Id-keyed collection of `EmployeeData`; see `DATA_MODEL.md` §4.
 
+use ids::{EmployeeId, JobId};
 use crate::engine::model::employee_data::EmployeeData;
 use joda_rs::LocalDate;
 use std::collections::HashMap;
@@ -10,7 +11,7 @@ use std::collections::HashMap;
 /// `EmployeeList`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EmployeeList {
-    employee_data: HashMap<i32, EmployeeData>,
+    employee_data: HashMap<EmployeeId, EmployeeData>,
 }
 
 impl EmployeeList {
@@ -25,12 +26,12 @@ impl EmployeeList {
     }
 
     /// `getEmployeeData(Employee)`.
-    pub fn employee_data(&self, employee_id: i32) -> Option<&EmployeeData> {
+    pub fn employee_data(&self, employee_id: EmployeeId) -> Option<&EmployeeData> {
         self.employee_data.get(&employee_id)
     }
 
     /// `getEmployeeData(Employee)` (mutable).
-    pub fn employee_data_mut(&mut self, employee_id: i32) -> Option<&mut EmployeeData> {
+    pub fn employee_data_mut(&mut self, employee_id: EmployeeId) -> Option<&mut EmployeeData> {
         self.employee_data.get_mut(&employee_id)
     }
 
@@ -40,12 +41,12 @@ impl EmployeeList {
     /// it, where Java's shared object graph gives `PreScheduleProcess` both for free (see
     /// `PARITY_AUDIT.md`'s finding on `PreScheduleProcess`). Pair with
     /// [`add_employee_data`](Self::add_employee_data) to put it back once the caller is done.
-    pub fn take_employee_data(&mut self, employee_id: i32) -> Option<EmployeeData> {
+    pub fn take_employee_data(&mut self, employee_id: EmployeeId) -> Option<EmployeeData> {
         self.employee_data.remove(&employee_id)
     }
 
     /// `getEmployeeIDs()`.
-    pub fn employee_ids(&self) -> impl Iterator<Item = i32> + '_ {
+    pub fn employee_ids(&self) -> impl Iterator<Item = EmployeeId> + '_ {
         self.employee_data.keys().copied()
     }
 
@@ -70,7 +71,7 @@ impl EmployeeList {
     }
 
     /// `getEmployeesWithJob(Assignment, LocalDate)`.
-    pub fn employees_with_job(&self, job_id: i32, date: LocalDate) -> Vec<&EmployeeData> {
+    pub fn employees_with_job(&self, job_id: JobId, date: LocalDate) -> Vec<&EmployeeData> {
         self.employee_data
             .values()
             .filter(|e| e.has_job_at_any_level(job_id, date))

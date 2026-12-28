@@ -54,6 +54,7 @@ impl<'a> DayOffPlanRotator<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{DayOffPlanId, EmployeeId, JobId, PropertyId};
     use super::*;
     use crate::entity::day_off_pattern::DayOffPattern;
     use crate::entity::employee_type::EmployeeType;
@@ -67,7 +68,7 @@ mod tests {
     }
 
     impl DayOffPlanPort for FakeDayOffPlanPort {
-        fn find_all_for_property(&self, _property_id: i32) -> Vec<DayOffPlan> {
+        fn find_all_for_property(&self, _property_id: PropertyId) -> Vec<DayOffPlan> {
             self.plans.clone()
         }
     }
@@ -80,19 +81,19 @@ mod tests {
         fn employees_active_with_jobs_during_period(
             &self,
             _date_range: &date_range_rs::DateRange,
-            _job_ids: &[i32],
+            _job_ids: &[JobId],
         ) -> Vec<Employee> {
             unimplemented!("not exercised by DayOffPlanRotator's tests")
         }
 
-        fn find_all_for_property(&self, _property_id: i32) -> Vec<Employee> {
+        fn find_all_for_property(&self, _property_id: PropertyId) -> Vec<Employee> {
             self.employees.clone()
         }
     }
 
-    fn employee_on_plan(id: i32, plan: &DayOffPlan, current_pattern_no: i32) -> Employee {
+    fn employee_on_plan(id: u128, plan: &DayOffPlan, current_pattern_no: i32) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             EmployeeType::Regular,
             None,
@@ -110,10 +111,10 @@ mod tests {
     fn rotates_every_loaded_plan_against_the_full_employee_list() {
         let period_start = LocalDate::of(2024, 1, 1);
         let range = DateRange::new(period_start, period_start);
-        let property = Property::new(1, range).with_period_start_date(period_start);
+        let property = Property::new(PropertyId::from_u128(1), range).with_period_start_date(period_start);
 
         let plan1 = DayOffPlan::new(
-            1,
+            DayOffPlanId::from_u128(1),
             1,
             vec![
                 DayOffPattern::new(1, Vec::new()),
@@ -121,7 +122,7 @@ mod tests {
             ],
         );
         let plan2 = DayOffPlan::new(
-            2,
+            DayOffPlanId::from_u128(2),
             1,
             vec![
                 DayOffPattern::new(1, Vec::new()),

@@ -9,23 +9,23 @@
 //! `engine.model` package 1:1) since this type's ground truth is a different Java package
 //! entirely.
 //!
-//! All seven `bool`/id fields default `false`/`0` in Java (primitive defaults, no explicit
-//! initialization); `job_ids` defaults to an empty list (`setJobIDs(null)` resets to empty, never
+//! The `bool` and ID fields default to `false`/`0` in Java (primitive defaults, no explicit
+//! initialization); an unset ID is `None` here, and Java's `divisionID` is gone with divisions; `job_ids` defaults to an empty list (`setJobIDs(null)` resets to empty, never
 //! null). `date_range`/`property_id` are the only fields every caller must supply, so they're the
 //! only `new` parameters — the rest are `with_*` builder methods, following
 //! `entity::labor_structure::LaborStructure`'s precedent for optional-ish fields.
 
+use ids::{JobId, LaborStructureId, PropertyId};
 use date_range_rs::DateRange;
 
 /// `GenerateSchedulesParameters`, flattened with its `GeneratorParameters` base.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GenerateSchedulesParameters {
     date_range: DateRange,
-    property_id: i32,
-    division_id: i32,
-    department_id: i32,
-    job_id: i32,
-    job_ids: Vec<i32>,
+    property_id: PropertyId,
+    department_id: Option<LaborStructureId>,
+    job_id: Option<JobId>,
+    job_ids: Vec<JobId>,
     clear_schedules: bool,
     generate_pre_schedules: bool,
     generate_permanent_schedules: bool,
@@ -35,13 +35,12 @@ pub struct GenerateSchedulesParameters {
 }
 
 impl GenerateSchedulesParameters {
-    pub fn new(date_range: DateRange, property_id: i32) -> Self {
+    pub fn new(date_range: DateRange, property_id: PropertyId) -> Self {
         Self {
             date_range,
             property_id,
-            division_id: 0,
-            department_id: 0,
-            job_id: 0,
+            department_id: None,
+            job_id: None,
             job_ids: Vec::new(),
             clear_schedules: false,
             generate_pre_schedules: false,
@@ -52,30 +51,23 @@ impl GenerateSchedulesParameters {
         }
     }
 
-    /// `setDivisionID(int)`.
-    #[must_use]
-    pub fn with_division_id(mut self, division_id: i32) -> Self {
-        self.division_id = division_id;
-        self
-    }
-
     /// `setDepartmentID(int)`.
     #[must_use]
-    pub fn with_department_id(mut self, department_id: i32) -> Self {
-        self.department_id = department_id;
+    pub fn with_department_id(mut self, department_id: LaborStructureId) -> Self {
+        self.department_id = Some(department_id);
         self
     }
 
     /// `setJobID(int)`.
     #[must_use]
-    pub fn with_job_id(mut self, job_id: i32) -> Self {
-        self.job_id = job_id;
+    pub fn with_job_id(mut self, job_id: JobId) -> Self {
+        self.job_id = Some(job_id);
         self
     }
 
     /// `setJobIDs(List<Integer>)`.
     #[must_use]
-    pub fn with_job_ids(mut self, job_ids: Vec<i32>) -> Self {
+    pub fn with_job_ids(mut self, job_ids: Vec<JobId>) -> Self {
         self.job_ids = job_ids;
         self
     }
@@ -128,27 +120,22 @@ impl GenerateSchedulesParameters {
     }
 
     /// `getPropertyID()`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
-    /// `getDivisionID()`.
-    pub fn division_id(&self) -> i32 {
-        self.division_id
-    }
-
     /// `getDepartmentID()`.
-    pub fn department_id(&self) -> i32 {
+    pub fn department_id(&self) -> Option<LaborStructureId> {
         self.department_id
     }
 
     /// `getJobID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> Option<JobId> {
         self.job_id
     }
 
     /// `getJobIDs()`.
-    pub fn job_ids(&self) -> &[i32] {
+    pub fn job_ids(&self) -> &[JobId] {
         &self.job_ids
     }
 

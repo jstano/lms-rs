@@ -60,6 +60,7 @@ impl ScheduleLog {
 
 #[cfg(test)]
 mod tests {
+    use ids::{JobId, PlannedShiftId};
     use super::*;
     use crate::engine::process::variable::filters::SalariedHomeJobOnlyEmployeeFilter;
     use crate::entity::planned_shift::PlannedShift;
@@ -67,8 +68,8 @@ mod tests {
 
     fn shift() -> PlannedShift {
         PlannedShift::new(
-            1,
-            500,
+            PlannedShiftId::from_u128(1),
+            JobId::from_u128(500),
             LocalDate::of(2024, 1, 1),
             LocalDateTime::of(2024, 1, 1, 9, 0, 0),
             8.0,

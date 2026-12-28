@@ -5,6 +5,7 @@
 //! not reachable from `ScheduleModelLoader.load()`'s call graph; `PreScheduleProcess` (step 6) is
 //! its first real caller.
 
+use ids::JobId;
 use crate::engine::io::ports::PreScheduleDAOPort;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::entity::pre_schedule::PreSchedule;
@@ -21,7 +22,7 @@ impl<'a> PreScheduleLoader<'a> {
 
     /// `loadPreSchedules(ScheduleModel)`.
     pub fn load_pre_schedules(&self, schedule_model: &ScheduleModel) -> Vec<PreSchedule> {
-        let job_ids: Vec<i32> = schedule_model
+        let job_ids: Vec<JobId> = schedule_model
             .job_list()
             .map(|job_list| job_list.job_ids().collect())
             .unwrap_or_default();
@@ -33,6 +34,7 @@ impl<'a> PreScheduleLoader<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, LaborStructureId, PreScheduleId, PropertyId};
     use super::*;
     use crate::engine::model::job_data::JobData;
     use crate::engine::model::job_list::JobList;
@@ -49,16 +51,16 @@ mod tests {
     impl PreScheduleDAOPort for FakePreScheduleDAOPort {
         fn load_pre_schedules_for_jobs_and_date_range(
             &self,
-            _job_ids: &[i32],
+            _job_ids: &[JobId],
             _date_range: &DateRange,
         ) -> Vec<PreSchedule> {
             self.rows.clone()
         }
     }
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -75,14 +77,14 @@ mod tests {
     fn loads_pre_schedules_for_the_job_lists_job_ids_and_the_models_date_range() {
         let start = LocalDateTime::of(2024, 1, 1, 9, 0, 0);
         let end = LocalDateTime::of(2024, 1, 1, 17, 0, 0);
-        let pre_schedule = PreSchedule::new(1, 4001, 1, start, end);
+        let pre_schedule = PreSchedule::new(PreScheduleId::from_u128(1), EmployeeId::from_u128(4001), JobId::from_u128(1), start, end);
         let port = FakePreScheduleDAOPort {
             rows: vec![pre_schedule],
         };
         let loader = PreScheduleLoader::new(&port);
 
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
         let mut job_list = JobList::new();
         job_list.add_job_data(JobData::new(job(1)));
@@ -91,7 +93,7 @@ mod tests {
         let pre_schedules = loader.load_pre_schedules(&schedule_model);
 
         assert_eq!(pre_schedules.len(), 1);
-        assert_eq!(pre_schedules[0].employee_id(), 4001);
+        assert_eq!(pre_schedules[0].employee_id(), EmployeeId::from_u128(4001));
     }
 
     #[test]
@@ -100,7 +102,7 @@ mod tests {
         let loader = PreScheduleLoader::new(&port);
 
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let schedule_model = ScheduleModel::new(property, range);
 
         assert!(loader.load_pre_schedules(&schedule_model).is_empty());

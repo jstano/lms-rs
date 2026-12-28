@@ -14,6 +14,7 @@
 //! unset method is skipped instead of panicking — flagging the divergence rather than
 //! translating the implicit NPE literally.
 
+use ids::JobId;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::variable::generators::{
     VariableByEmployeeSetGenerator, VariableByJobScheduleOrderGenerator,
@@ -42,7 +43,7 @@ impl<'a> VariableJobSchedulingProcess<'a> {
     }
 
     /// `generateSchedulesForJobs(ScheduleModel, List<JobData>)`.
-    pub fn generate_schedules_for_jobs(&self, schedule_model: &mut ScheduleModel, job_ids: &[i32]) {
+    pub fn generate_schedules_for_jobs(&self, schedule_model: &mut ScheduleModel, job_ids: &[JobId]) {
         for &job_id in job_ids {
             let scheduling_method = schedule_model
                 .job_list()

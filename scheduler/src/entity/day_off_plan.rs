@@ -9,6 +9,7 @@
 //! `getPeriodStartDate()` fresh on every call — same "read live data through a parameter, not an
 //! owned copy" treatment as `RegularSchedule.job()` (`PARITY_AUDIT.md` finding 9).
 
+use ids::DayOffPlanId;
 use crate::entity::day_off_pattern::DayOffPattern;
 use crate::entity::employee::Employee;
 use crate::entity::property::Property;
@@ -17,14 +18,14 @@ use joda_rs::LocalDate;
 /// A day-off rotation plan, made up of numbered patterns. `DayOffPlan`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DayOffPlan {
-    id: i32,
+    id: DayOffPlanId,
     number_weeks: i32,
     last_rotated: Option<LocalDate>,
     patterns: Vec<DayOffPattern>,
 }
 
 impl DayOffPlan {
-    pub fn new(id: i32, number_weeks: i32, patterns: Vec<DayOffPattern>) -> Self {
+    pub fn new(id: DayOffPlanId, number_weeks: i32, patterns: Vec<DayOffPattern>) -> Self {
         Self {
             id,
             number_weeks,
@@ -42,7 +43,7 @@ impl DayOffPlan {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> DayOffPlanId {
         self.id
     }
 
@@ -93,6 +94,7 @@ impl DayOffPlan {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, PropertyId};
     use super::*;
     use crate::entity::employee_type::EmployeeType;
     use crate::entity::work_class::WorkClass;
@@ -101,12 +103,12 @@ mod tests {
 
     fn property_with_period_start(date: LocalDate) -> Property {
         let range = DateRange::new(date, date);
-        Property::new(1, range).with_period_start_date(date)
+        Property::new(PropertyId::from_u128(1), range).with_period_start_date(date)
     }
 
-    fn employee_on_plan(id: i32, plan: &DayOffPlan, current_pattern_no: i32) -> Employee {
+    fn employee_on_plan(id: u128, plan: &DayOffPlan, current_pattern_no: i32) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             EmployeeType::Regular,
             None,
@@ -126,7 +128,7 @@ mod tests {
         let property = property_with_period_start(period_start);
 
         let mut plan = DayOffPlan::new(
-            1,
+            DayOffPlanId::from_u128(1),
             1,
             vec![
                 DayOffPattern::new(1, Vec::new()),
@@ -147,8 +149,8 @@ mod tests {
         let period_start = LocalDate::of(2024, 1, 1);
         let property = property_with_period_start(period_start);
 
-        let mut plan = DayOffPlan::new(1, 1, vec![DayOffPattern::new(1, Vec::new())]);
-        let other_plan = DayOffPlan::new(2, 1, vec![DayOffPattern::new(1, Vec::new())]);
+        let mut plan = DayOffPlan::new(DayOffPlanId::from_u128(1), 1, vec![DayOffPattern::new(1, Vec::new())]);
+        let other_plan = DayOffPlan::new(DayOffPlanId::from_u128(2), 1, vec![DayOffPattern::new(1, Vec::new())]);
         let mut employees = vec![employee_on_plan(1, &other_plan, 1)];
 
         plan.rotate_employees(&property, &mut employees);
@@ -162,7 +164,7 @@ mod tests {
         let period_start = last_rotated.plus_weeks(1); // one week later, plan rotates every 2
         let property = property_with_period_start(period_start);
 
-        let mut plan = DayOffPlan::new(1, 2, vec![DayOffPattern::new(1, Vec::new())])
+        let mut plan = DayOffPlan::new(DayOffPlanId::from_u128(1), 2, vec![DayOffPattern::new(1, Vec::new())])
             .with_last_rotated(last_rotated);
         let mut employees = vec![employee_on_plan(1, &plan, 1)];
 

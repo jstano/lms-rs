@@ -773,9 +773,9 @@ name = "scheduler"
 version = "1.0.0"
 dependencies = [
  "date_range_rs",
+ "ids",
  "joda_rs",
  "rstest",
- "uuid",
 ]
 
 [[package]]

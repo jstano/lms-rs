@@ -35,7 +35,7 @@ impl ScheduleSaver {
             .add_employee_shift(employee_shift);
 
         if let Some(planned_shift) = planned_shift {
-            if planned_shift.id() == 0 {
+            if planned_shift.is_new() {
                 schedule_model
                     .new_shift_list_mut()
                     .add_planned_shift(Some(planned_shift));
@@ -46,5 +46,42 @@ impl ScheduleSaver {
                 job_data.remove_planned_shift(planned_shift);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entity::planned_shift::PlannedShift;
+    use crate::entity::property::Property;
+    use date_range_rs::DateRange;
+    use ids::{EmployeeShiftId, JobId, PlannedShiftId, PropertyId};
+    use joda_rs::{LocalDate, LocalTime};
+
+    fn saved_planned_shifts(is_new: bool) -> usize {
+        let date = LocalDate::of(2024, 1, 1);
+        let start = date.at_time(LocalTime::of(9, 0, 0));
+        let mut planned_shift = PlannedShift::new(PlannedShiftId::new(), JobId::new(), date, start, 8.0, None);
+        if is_new {
+            planned_shift = planned_shift.as_new();
+        }
+        let employee_shift = EmployeeShift::new(EmployeeShiftId::new(), date, start, planned_shift.job_id(), None)
+            .with_planned_shift(planned_shift);
+        let range = DateRange::new(date, date);
+        let mut schedule_model = ScheduleModel::new(Property::new(PropertyId::new(), range), range);
+
+        ScheduleSaver.save_schedule(&mut schedule_model, employee_shift);
+
+        schedule_model.new_shift_list().planned_shifts().len()
+    }
+
+    #[test]
+    fn a_new_planned_shift_is_saved_with_the_employee_shift() {
+        assert_eq!(saved_planned_shifts(true), 1);
+    }
+
+    #[test]
+    fn a_stored_planned_shift_is_not_saved_again() {
+        assert_eq!(saved_planned_shifts(false), 0);
     }
 }

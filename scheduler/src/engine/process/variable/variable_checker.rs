@@ -9,7 +9,7 @@
 //!
 //! `compareEmployees` always passes `None` for the `assignment` parameter `SeniorityComparator`s
 //! take (Java passes `plannedShift.getAssignment()`) — `PlannedShift` here only carries
-//! `labor_structure_id: Option<i32>`, and nothing in this crate resolves an arbitrary labor structure id
+//! `labor_structure_id: Option<LaborStructureId>`, and nothing in this crate resolves an arbitrary labor structure id
 //! back to a full `LaborStructure` (`JobList` only maps *job* ids to `LaborStructure`s).
 //! `LaborStructureOrderComparator`/`LaborStructureRankComparator` already treat a `None` labor structure as an
 //! automatic tie (see their own files), so this only silently skips those two tie-breakers —
@@ -114,6 +114,7 @@ impl VariableChecker {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, JobId, LaborStructureId, PlannedShiftId};
     use super::*;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -124,7 +125,7 @@ mod tests {
 
     fn job() -> LaborStructure {
         LaborStructure::new(
-            500,
+            LaborStructureId::from_u128(500),
             "job",
             false,
             None,
@@ -139,8 +140,8 @@ mod tests {
 
     fn shift() -> PlannedShift {
         PlannedShift::new(
-            1,
-            500,
+            PlannedShiftId::from_u128(1),
+            JobId::from_u128(500),
             LocalDate::of(2024, 1, 1),
             LocalDateTime::of(2024, 1, 1, 9, 0, 0),
             8.0,
@@ -150,7 +151,7 @@ mod tests {
 
     fn employee_data(is_home: bool, schedule_order: i32) -> EmployeeData {
         let status = EmployeeJobStatus::new(
-            500,
+            JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
             LocalDate::of(2099, 1, 1),
@@ -162,7 +163,7 @@ mod tests {
             schedule_order,
         );
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             None,

@@ -38,7 +38,10 @@ id_type!(
     BusinessDriverId,
     BusinessDriverSetId,
     CalendarPlanId,
+    DayOffPlanId,
     DynamicSpreadStandardId,
+    EmployeeId,
+    EmployeeShiftId,
     EnvironmentId,
     FlowPatternId,
     FlowPlanId,
@@ -49,17 +52,26 @@ id_type!(
     /// A `labor_structure` node: below the job where the row also has a job ID, otherwise any node.
     LaborStructureId,
     PlannedShiftId,
+    PreScheduleId,
     PropertyId,
     RecurringTaskStandardId,
     RevenueCenterPeriodId,
     RevenueCenterPeriodStandardSetId,
     SeasonId,
+    ShiftCategoryId,
     ShiftStandardId,
     SpreadStandardId,
     SpreadStandardValueId,
     StandardSetId,
     WorkContentId,
 );
+
+/// Every job is a `labor_structure` node. The reverse does not hold, so there is no conversion back.
+impl From<JobId> for LaborStructureId {
+    fn from(id: JobId) -> Self {
+        Self::from_uuid(id.uuid())
+    }
+}
 
 #[cfg(test)]
 mod tests {

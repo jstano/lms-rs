@@ -45,6 +45,7 @@ impl PlannedShiftSorter for PeakPlannedShiftSorter {
 
 #[cfg(test)]
 mod tests {
+    use ids::{JobId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::model::job_data::JobData;
     use crate::entity::labor_structure::LaborStructure;
@@ -55,7 +56,7 @@ mod tests {
 
     fn job() -> LaborStructure {
         LaborStructure::new(
-            1,
+            LaborStructureId::from_u128(1),
             "job",
             false,
             None,
@@ -69,14 +70,14 @@ mod tests {
     }
 
     fn schedule_model(range: DateRange) -> ScheduleModel {
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         ScheduleModel::new(property, range)
     }
 
-    fn shift(id: i32, date: LocalDate) -> PlannedShift {
+    fn shift(id: u128, date: LocalDate) -> PlannedShift {
         PlannedShift::new(
-            id,
-            1,
+            PlannedShiftId::from_u128(id),
+            JobId::from_u128(1),
             date,
             LocalDateTime::of(
                 date.year(),
@@ -117,9 +118,9 @@ mod tests {
             .push(shift(3, LocalDate::of(2024, 1, 3)));
 
         let sorted = PeakPlannedShiftSorter.sort_planned_shifts(&model, &job_data);
-        let ids: Vec<i32> = sorted.iter().map(PlannedShift::id).collect();
+        let ids: Vec<PlannedShiftId> = sorted.iter().map(PlannedShift::id).collect();
 
         // 1/2 and 1/3 tie at 8 hours and keep their original (date) order ahead of 1/1's 4 hours.
-        assert_eq!(ids, vec![2, 3, 1]);
+        assert_eq!(ids, vec![PlannedShiftId::from_u128(2), PlannedShiftId::from_u128(3), PlannedShiftId::from_u128(1)]);
     }
 }

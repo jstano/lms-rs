@@ -53,6 +53,7 @@ mod java_parity_tests {
     //! pointers to a zero-sized `DefaultProjectedHoursReducer` wouldn't reliably distinguish it
     //! from the others.
 
+    use ids::{LaborStructureId, PropertyId};
     use super::*;
     use crate::engine::model::schedule_model::ScheduleModel;
     use crate::entity::labor_structure::LaborStructure;
@@ -75,7 +76,7 @@ mod java_parity_tests {
 
     fn job(reduction_method: Option<ProjectedHoursReductionMethod>) -> LaborStructure {
         let labor_structure = LaborStructure::new(
-            1,
+            LaborStructureId::from_u128(1),
             "Job",
             false,
             None,
@@ -99,7 +100,7 @@ mod java_parity_tests {
     ) {
         let date = LocalDate::of(2013, 1, 1);
         let range = DateRange::new(date, date);
-        let schedule_model = ScheduleModel::new(Property::new(1, range), range);
+        let schedule_model = ScheduleModel::new(Property::new(PropertyId::from_u128(1), range), range);
         let mut job_data = JobData::new(job(reduction_method));
 
         factory

@@ -4,6 +4,7 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/process/checkers/
 //! EmployeeAssignmentRotationChecker.java`.
 
+use ids::LaborStructureId;
 use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::checkers::abstract_can_work_checker::set_notes_for_employee;
@@ -29,7 +30,7 @@ impl<'a> EmployeeLaborStructureRotationChecker<'a> {
 
     /// Walks `labor_structure_id` up its parent chain for the first `RotationPlan` set anywhere,
     /// `getRotationPlan()` — not `getJobRotationPlan()`, see `EmployeeJobRotationChecker`.
-    fn rotation_plan(&self, labor_structure_id: Option<i32>) -> Option<RotationPlan> {
+    fn rotation_plan(&self, labor_structure_id: Option<LaborStructureId>) -> Option<RotationPlan> {
         let mut current_id = labor_structure_id;
 
         while let Some(id) = current_id {

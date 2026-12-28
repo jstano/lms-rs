@@ -6,6 +6,7 @@
 //! `PlannedShiftQueryPort` implementation eventually issues the query, not to this wrapper — see
 //! `engine::io::ports`'s doc on what these traits do and don't cover.
 
+use ids::{JobId, PropertyId};
 use crate::engine::io::ports::PlannedShiftQueryPort;
 use crate::entity::planned_shift::PlannedShift;
 use date_range_rs::DateRange;
@@ -23,8 +24,8 @@ impl<'a> ForecastPlannedShiftLoader<'a> {
     /// `loadForecastPlannedShiftsForJobsAndDates(int, Collection<Integer>, DateRange)`.
     pub fn load_forecast_planned_shifts_for_jobs_and_dates(
         &self,
-        property_id: i32,
-        job_ids: &[i32],
+        property_id: PropertyId,
+        job_ids: &[JobId],
         date_range: &DateRange,
     ) -> Vec<PlannedShift> {
         self.planned_shifts

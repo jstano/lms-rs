@@ -3,6 +3,7 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/model/ShiftList.java`.
 //! Flat holder of two independent shift collections; see `DATA_MODEL.md` §4.
 
+use ids::{EmployeeShiftId, PlannedShiftId};
 use crate::entity::employee_shift::EmployeeShift;
 use crate::entity::planned_shift::PlannedShift;
 use std::collections::HashSet;
@@ -31,14 +32,14 @@ impl ShiftList {
     }
 
     /// `getEmployeeShiftIDs()`.
-    pub fn employee_shift_ids(&self) -> HashSet<i32> {
+    pub fn employee_shift_ids(&self) -> HashSet<EmployeeShiftId> {
         self.employee_shifts.iter().map(EmployeeShift::id).collect()
     }
 
     /// `getPlannedShiftIDs()` — Java null-checks each element before taking its id (see
     /// `PARITY_AUDIT.md` finding 6); `planned_shifts` is `Vec<Option<PlannedShift>>` here for
     /// exactly that reason, filtered here rather than at insertion.
-    pub fn planned_shift_ids(&self) -> HashSet<i32> {
+    pub fn planned_shift_ids(&self) -> HashSet<PlannedShiftId> {
         self.planned_shifts
             .iter()
             .filter_map(|s| s.as_ref())

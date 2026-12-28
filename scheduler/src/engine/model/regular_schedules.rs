@@ -9,6 +9,7 @@
 //! null job here, a divergence worth flagging rather than translating literally (same treatment as
 //! `PARITY_AUDIT.md` finding 19).
 
+use ids::JobId;
 use crate::engine::model::employee_data::EmployeeData;
 use crate::engine::model::job_data::JobData;
 use crate::engine::model::regular_schedule::RegularSchedule;
@@ -62,7 +63,7 @@ impl RegularSchedules {
         active_on_date: &dyn EmployeeActiveOnDatePort,
     ) -> Vec<RegularSchedule> {
         let job_status_checker = EmployeeJobStatusChecker::new(active_on_date);
-        let job_id = job_data.job().id();
+        let job_id = job_data.job().job_id();
 
         let mut matching: Vec<RegularSchedule> = self
             .regular_schedules
@@ -88,7 +89,7 @@ impl RegularSchedules {
     fn regular_schedule_matches(
         schedule_model: &ScheduleModel,
         regular_schedule: &RegularSchedule,
-        job_id: i32,
+        job_id: JobId,
         shift_date: LocalDate,
         job_status_checker: &EmployeeJobStatusChecker,
     ) -> bool {
@@ -135,6 +136,7 @@ impl RegularSchedules {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, LaborStructureId, PropertyId};
     use super::*;
     use crate::engine::model::employee_list::EmployeeList;
     use crate::engine::model::job_list::JobList;
@@ -157,9 +159,9 @@ mod tests {
         }
     }
 
-    fn job(id: i32, sort_order: Vec<LaborStructureSortOrder>) -> LaborStructure {
+    fn job(id: u128, sort_order: Vec<LaborStructureSortOrder>) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -172,7 +174,7 @@ mod tests {
         )
     }
 
-    fn job_status(job_id: i32) -> EmployeeJobStatus {
+    fn job_status(job_id: JobId) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
             job_id,
             None,
@@ -188,9 +190,9 @@ mod tests {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn employee(id: i32, hire_date: LocalDate, job_statuses: Vec<EmployeeJobStatus>) -> Employee {
+    fn employee(id: u128, hire_date: LocalDate, job_statuses: Vec<EmployeeJobStatus>) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             EmployeeType::Regular,
             None,
@@ -204,8 +206,8 @@ mod tests {
     }
 
     fn period(
-        employee_id: i32,
-        job_id: Option<i32>,
+        employee_id: EmployeeId,
+        job_id: Option<JobId>,
         day_of_week: DayOfWeek,
     ) -> EmployeeRegularPeriod {
         EmployeeRegularPeriod::new(
@@ -221,7 +223,7 @@ mod tests {
 
     fn model_with(employees: Vec<Employee>, job_data: JobData) -> ScheduleModel {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let mut model = ScheduleModel::new(property, range);
 
         let mut job_list = JobList::new();
@@ -244,16 +246,16 @@ mod tests {
     #[test]
     fn excludes_a_regular_schedule_whose_day_of_week_does_not_match_the_shift_date() {
         let model = model_with(
-            vec![employee(1, LocalDate::of(2020, 1, 1), vec![job_status(1)])],
+            vec![employee(1, LocalDate::of(2020, 1, 1), vec![job_status(JobId::from_u128(1))])],
             JobData::new(job(1, Vec::new())),
         );
         let regular_schedules =
-            RegularSchedules::new(&model, vec![period(1, Some(1), DayOfWeek::Tuesday)]);
+            RegularSchedules::new(&model, vec![period(EmployeeId::from_u128(1), Some(JobId::from_u128(1)), DayOfWeek::Tuesday)]);
 
         // 2024-01-01 is a Monday; the period is Tuesday-only.
         let matches = regular_schedules.regular_schedules_for_job_and_date(
             &model,
-            model.job_list().unwrap().job_data(1).unwrap(),
+            model.job_list().unwrap().job_data(JobId::from_u128(1)).unwrap(),
             LocalDate::of(2024, 1, 1),
             &AlwaysActive,
         );
@@ -265,22 +267,22 @@ mod tests {
     fn excludes_a_regular_schedule_for_a_different_job_explicit_or_via_home_status_fallback() {
         let model = model_with(
             vec![
-                employee(1, LocalDate::of(2020, 1, 1), vec![job_status(1)]),
-                employee(2, LocalDate::of(2020, 1, 1), vec![job_status(2)]),
+                employee(1, LocalDate::of(2020, 1, 1), vec![job_status(JobId::from_u128(1))]),
+                employee(2, LocalDate::of(2020, 1, 1), vec![job_status(JobId::from_u128(2))]),
             ],
             JobData::new(job(1, Vec::new())),
         );
         let regular_schedules = RegularSchedules::new(
             &model,
             vec![
-                period(1, Some(2), DayOfWeek::Monday), // explicit job 2, doesn't match job 1
-                period(2, None, DayOfWeek::Monday),    // falls back to employee 2's home job (2)
+                period(EmployeeId::from_u128(1), Some(JobId::from_u128(2)), DayOfWeek::Monday), // explicit job 2, doesn't match job 1
+                period(EmployeeId::from_u128(2), None, DayOfWeek::Monday),    // falls back to employee 2's home job (2)
             ],
         );
 
         let matches = regular_schedules.regular_schedules_for_job_and_date(
             &model,
-            model.job_list().unwrap().job_data(1).unwrap(),
+            model.job_list().unwrap().job_data(JobId::from_u128(1)).unwrap(),
             LocalDate::of(2024, 1, 1),
             &AlwaysActive,
         );
@@ -297,11 +299,11 @@ mod tests {
             JobData::new(job(1, Vec::new())),
         );
         let regular_schedules =
-            RegularSchedules::new(&model, vec![period(1, Some(1), DayOfWeek::Monday)]);
+            RegularSchedules::new(&model, vec![period(EmployeeId::from_u128(1), Some(JobId::from_u128(1)), DayOfWeek::Monday)]);
 
         let matches = regular_schedules.regular_schedules_for_job_and_date(
             &model,
-            model.job_list().unwrap().job_data(1).unwrap(),
+            model.job_list().unwrap().job_data(JobId::from_u128(1)).unwrap(),
             LocalDate::of(2024, 1, 1),
             &AlwaysActive,
         );
@@ -314,28 +316,28 @@ mod tests {
         let sort_order = vec![LaborStructureSortOrder::new(JobSortOrderType::HireDate)];
         let model = model_with(
             vec![
-                employee(1, LocalDate::of(2022, 1, 1), vec![job_status(1)]),
-                employee(2, LocalDate::of(2020, 1, 1), vec![job_status(1)]),
+                employee(1, LocalDate::of(2022, 1, 1), vec![job_status(JobId::from_u128(1))]),
+                employee(2, LocalDate::of(2020, 1, 1), vec![job_status(JobId::from_u128(1))]),
             ],
             JobData::new(job(1, sort_order)),
         );
         let regular_schedules = RegularSchedules::new(
             &model,
             vec![
-                period(1, Some(1), DayOfWeek::Monday),
-                period(2, Some(1), DayOfWeek::Monday),
+                period(EmployeeId::from_u128(1), Some(JobId::from_u128(1)), DayOfWeek::Monday),
+                period(EmployeeId::from_u128(2), Some(JobId::from_u128(1)), DayOfWeek::Monday),
             ],
         );
 
         let matches = regular_schedules.regular_schedules_for_job_and_date(
             &model,
-            model.job_list().unwrap().job_data(1).unwrap(),
+            model.job_list().unwrap().job_data(JobId::from_u128(1)).unwrap(),
             LocalDate::of(2024, 1, 1),
             &AlwaysActive,
         );
 
-        let ids: Vec<i32> = matches.iter().map(RegularSchedule::employee_id).collect();
+        let ids: Vec<EmployeeId> = matches.iter().map(RegularSchedule::employee_id).collect();
         // Employee 2 hired earlier (2020) than employee 1 (2022) — more senior, sorts first.
-        assert_eq!(ids, vec![2, 1]);
+        assert_eq!(ids, vec![EmployeeId::from_u128(2), EmployeeId::from_u128(1)]);
     }
 }

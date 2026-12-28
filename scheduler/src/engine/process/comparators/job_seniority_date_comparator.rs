@@ -31,7 +31,7 @@ impl SeniorityComparator for JobSeniorityDateComparator {
             } else {
                 employee_data
                     .employee()
-                    .employee_job_status(job.id(), shift_date)
+                    .employee_job_status(job.job_id(), shift_date)
                     .expect("employee has no job status for the job being ranked")
                     .seniority_date()
             }

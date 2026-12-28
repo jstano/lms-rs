@@ -8,6 +8,7 @@
 //! hold `&mut EmployeeData` (nested inside `ScheduleModel`'s `EmployeeList`) alongside `&mut
 //! ScheduleModel` at once.
 
+use ids::JobId;
 use crate::engine::misc::calculate_data_set::CalculateDataSet;
 use crate::engine::misc::schedule_saver::ScheduleSaver;
 use crate::engine::model::regular_schedule::RegularSchedule;
@@ -44,7 +45,7 @@ impl<'a> RegularScheduleSingleShift<'a> {
         &self,
         schedule_model: &mut ScheduleModel,
         regular_schedule: &RegularSchedule,
-        job_id: i32,
+        job_id: JobId,
         shift_date: LocalDate,
     ) {
         let Some(mut employee_data) =

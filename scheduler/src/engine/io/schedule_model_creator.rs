@@ -34,6 +34,7 @@ impl<'a> ScheduleModelCreator<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::PropertyId;
     use super::*;
     use crate::entity::property::Property;
     use date_range_rs::DateRange;
@@ -44,20 +45,20 @@ mod tests {
     }
 
     impl PropertyPort for FakePropertyPort {
-        fn find_by_id(&self, _id: i32) -> Option<Property> {
+        fn find_by_id(&self, _id: PropertyId) -> Option<Property> {
             self.property.clone()
         }
     }
 
     fn params() -> GenerateSchedulesParameters {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        GenerateSchedulesParameters::new(range, 1)
+        GenerateSchedulesParameters::new(range, PropertyId::from_u128(1))
     }
 
     #[test]
     fn builds_a_schedule_model_from_the_resolved_property_and_the_parameters_date_range() {
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let port = FakePropertyPort {
             property: Some(property.clone()),
         };

@@ -47,6 +47,7 @@ impl PlannedShiftSorter for DayOfWeekPlannedShiftSorter {
 
 #[cfg(test)]
 mod tests {
+    use ids::{JobId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::entity::labor_structure::LaborStructure;
     use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
@@ -54,10 +55,10 @@ mod tests {
     use date_range_rs::DateRange;
     use joda_rs::{DayOfWeek, LocalDateTime};
 
-    fn shift(id: i32, date: LocalDate) -> PlannedShift {
+    fn shift(id: u128, date: LocalDate) -> PlannedShift {
         PlannedShift::new(
-            id,
-            1,
+            PlannedShiftId::from_u128(id),
+            JobId::from_u128(1),
             date,
             LocalDateTime::of(
                 date.year(),
@@ -76,11 +77,11 @@ mod tests {
     fn dates_are_grouped_by_the_jobs_day_of_week_priority_order() {
         // 2024-01-01 is a Monday, 2024-01-02 Tuesday, 2024-01-03 Wednesday.
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 3));
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let model = ScheduleModel::new(property, range);
 
         let job = LaborStructure::new(
-            1,
+            LaborStructureId::from_u128(1),
             "job",
             false,
             None,
@@ -100,9 +101,9 @@ mod tests {
             .push(shift(2, LocalDate::of(2024, 1, 3)));
 
         let sorted = DayOfWeekPlannedShiftSorter.sort_planned_shifts(&model, &job_data);
-        let ids: Vec<i32> = sorted.iter().map(PlannedShift::id).collect();
+        let ids: Vec<PlannedShiftId> = sorted.iter().map(PlannedShift::id).collect();
 
         // Wednesday (1/3, id 2) comes before Monday (1/1, id 1); Tuesday has no shift.
-        assert_eq!(ids, vec![2, 1]);
+        assert_eq!(ids, vec![PlannedShiftId::from_u128(2), PlannedShiftId::from_u128(1)]);
     }
 }

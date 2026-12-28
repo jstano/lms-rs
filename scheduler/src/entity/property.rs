@@ -7,6 +7,7 @@
 //! `getPayPeriodType()` is still not modeled — every ported call site that would need it stays
 //! inside the deferred `ContractCalculator` boundary (see `PARITY_AUDIT.md` finding 10).
 
+use ids::PropertyId;
 use crate::entity::schedule_mode::ScheduleMode;
 use date_range_rs::DateRange;
 use joda_rs::LocalDate;
@@ -14,7 +15,7 @@ use joda_rs::LocalDate;
 /// A physical location. `Property`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Property {
-    id: i32,
+    id: PropertyId,
     /// `getCurrentWeek()` — a template weekly range, walked forward/backward by
     /// `getDateRangeContainingDate` to find the week that contains an arbitrary date. Built via
     /// `date_range_rs::WeeklyDateRange::with_end_date`, matching Java's `WeeklyDateRange`.
@@ -27,7 +28,7 @@ pub struct Property {
 }
 
 impl Property {
-    pub fn new(id: i32, current_week: DateRange) -> Self {
+    pub fn new(id: PropertyId, current_week: DateRange) -> Self {
         Self {
             id,
             current_week,
@@ -75,7 +76,7 @@ impl Property {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> PropertyId {
         self.id
     }
 

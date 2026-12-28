@@ -8,6 +8,7 @@
 //! to ids, same treatment as every other Hibernate parent-reference field in this crate (see
 //! `entity` module docs).
 
+use ids::{EmployeeId, JobId, LaborStructureId, PreScheduleId, ShiftCategoryId};
 use date_range_rs::DateTimeRange;
 use joda_rs::LocalDateTime;
 
@@ -15,20 +16,20 @@ use joda_rs::LocalDateTime;
 /// pipeline. `PreSchedule`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PreSchedule {
-    id: i32,
-    employee_id: i32,
-    job_id: i32,
+    id: PreScheduleId,
+    employee_id: EmployeeId,
+    job_id: JobId,
     start_date_time: LocalDateTime,
     end_date_time: LocalDateTime,
-    shift_category_id: Option<i32>,
-    labor_structure_id: Option<i32>,
+    shift_category_id: Option<ShiftCategoryId>,
+    labor_structure_id: Option<LaborStructureId>,
 }
 
 impl PreSchedule {
     pub fn new(
-        id: i32,
-        employee_id: i32,
-        job_id: i32,
+        id: PreScheduleId,
+        employee_id: EmployeeId,
+        job_id: JobId,
         start_date_time: LocalDateTime,
         end_date_time: LocalDateTime,
     ) -> Self {
@@ -45,30 +46,30 @@ impl PreSchedule {
 
     /// `setShiftCategory(ShiftCategory)`.
     #[must_use]
-    pub fn with_shift_category_id(mut self, shift_category_id: i32) -> Self {
+    pub fn with_shift_category_id(mut self, shift_category_id: ShiftCategoryId) -> Self {
         self.shift_category_id = Some(shift_category_id);
         self
     }
 
     /// `setAssignment(Assignment)`.
     #[must_use]
-    pub fn with_labor_structure_id(mut self, labor_structure_id: i32) -> Self {
+    pub fn with_labor_structure_id(mut self, labor_structure_id: LaborStructureId) -> Self {
         self.labor_structure_id = Some(labor_structure_id);
         self
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> PreScheduleId {
         self.id
     }
 
     /// `getEmployee().getID()`.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
@@ -78,12 +79,12 @@ impl PreSchedule {
     }
 
     /// `getShiftCategory().getID()` — `null` when unset.
-    pub fn shift_category_id(&self) -> Option<i32> {
+    pub fn shift_category_id(&self) -> Option<ShiftCategoryId> {
         self.shift_category_id
     }
 
     /// `getAssignment().getID()` — `null` when unset.
-    pub fn labor_structure_id(&self) -> Option<i32> {
+    pub fn labor_structure_id(&self) -> Option<LaborStructureId> {
         self.labor_structure_id
     }
 

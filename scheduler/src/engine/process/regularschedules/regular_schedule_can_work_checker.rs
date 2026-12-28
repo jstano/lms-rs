@@ -66,6 +66,7 @@ impl<'a> RegularScheduleCanWorkChecker<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, EmployeeShiftId, JobId, LaborStructureId, PropertyId};
     use super::*;
     use crate::engine::model::job_data::JobData;
     use crate::engine::model::job_list::JobList;
@@ -86,7 +87,7 @@ mod tests {
 
     struct NoLaborStructuresPort;
     impl LaborStructurePort for NoLaborStructuresPort {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
@@ -128,7 +129,7 @@ mod tests {
 
     fn job() -> LaborStructure {
         LaborStructure::new(
-            1,
+            LaborStructureId::from_u128(1),
             "Job 1",
             false,
             None,
@@ -150,7 +151,7 @@ mod tests {
             Default::default(),
         );
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee 1",
             EmployeeType::Regular,
             None,
@@ -168,7 +169,7 @@ mod tests {
     fn short_circuits_before_the_last_two_checkers_when_an_earlier_one_fails() {
         let range =
             date_range_rs::DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 1));
-        let property = crate::entity::property::Property::new(1, range);
+        let property = crate::entity::property::Property::new(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
         let mut job_list = JobList::new();
         job_list.add_job_data(JobData::new(job()));
@@ -178,10 +179,10 @@ mod tests {
         let mut employee_data = EmployeeData::new(employee, data_set, 0);
 
         let employee_shift = EmployeeShift::new(
-            0,
+            EmployeeShiftId::from_u128(0),
             LocalDate::of(2024, 1, 1),
             LocalDateTime::of(2024, 1, 1, 9, 0, 0),
-            1,
+            JobId::from_u128(1),
             None,
         )
         .with_end_date_time(LocalDateTime::of(2024, 1, 1, 17, 0, 0));

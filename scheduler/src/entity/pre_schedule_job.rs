@@ -6,16 +6,17 @@
 //! `property` isn't carried: `findAllForProperty` uses it only as a query filter, never read off
 //! the returned rows.
 
+use ids::JobId;
 /// `PreScheduleJobclass`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PreScheduleJob {
-    job_id: i32,
+    job_id: JobId,
     order_no: i32,
     group_no: i32,
 }
 
 impl PreScheduleJob {
-    pub fn new(job_id: i32, order_no: i32, group_no: i32) -> Self {
+    pub fn new(job_id: JobId, order_no: i32, group_no: i32) -> Self {
         Self {
             job_id,
             order_no,
@@ -24,7 +25,7 @@ impl PreScheduleJob {
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 

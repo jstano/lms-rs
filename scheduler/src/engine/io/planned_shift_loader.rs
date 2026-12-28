@@ -7,6 +7,7 @@
 //! (skip rows whose job isn't in `jobList`, per the "don't default to `.unwrap()` without
 //! checking the caller" rule — `PARITY_AUDIT.md` finding 7's methodology, applied here too).
 
+use ids::{JobId, PropertyId};
 use crate::engine::io::forecast_planned_shift_loader::ForecastPlannedShiftLoader;
 use crate::engine::io::original_projected_hours_loader::OriginalProjectedHoursLoader;
 use crate::engine::model::job_list::JobList;
@@ -32,7 +33,7 @@ impl<'a> PlannedShiftLoader<'a> {
     /// `loadPlannedShifts(int, DateRange, JobList)`.
     pub fn load_planned_shifts(
         &self,
-        property_id: i32,
+        property_id: PropertyId,
         date_range: &DateRange,
         job_list: &mut JobList,
     ) {
@@ -42,11 +43,11 @@ impl<'a> PlannedShiftLoader<'a> {
 
     fn load_forecast_planned_shifts(
         &self,
-        property_id: i32,
+        property_id: PropertyId,
         date_range: &DateRange,
         job_list: &mut JobList,
     ) {
-        let job_ids: Vec<i32> = job_list.job_ids().collect();
+        let job_ids: Vec<JobId> = job_list.job_ids().collect();
         let planned_shifts = self
             .forecast_planned_shifts
             .load_forecast_planned_shifts_for_jobs_and_dates(property_id, &job_ids, date_range);
@@ -60,11 +61,11 @@ impl<'a> PlannedShiftLoader<'a> {
 
     fn load_original_projected_hours(
         &self,
-        property_id: i32,
+        property_id: PropertyId,
         date_range: &DateRange,
         job_list: &mut JobList,
     ) {
-        let job_ids: Vec<i32> = job_list.job_ids().collect();
+        let job_ids: Vec<JobId> = job_list.job_ids().collect();
         let results = self
             .original_projected_hours
             .load_original_projected_hours_by_job_and_date(property_id, &job_ids, date_range);
@@ -81,6 +82,7 @@ impl<'a> PlannedShiftLoader<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{LaborStructureId, PlannedShiftId};
     use super::*;
     use crate::engine::io::ports::{OriginalProjectedHoursResult, PlannedShiftQueryPort};
     use crate::engine::model::job_data::JobData;
@@ -97,8 +99,8 @@ mod tests {
     impl PlannedShiftQueryPort for FakePlannedShiftQueryPort {
         fn forecast_planned_shifts_for_jobs_and_dates(
             &self,
-            _property_id: i32,
-            _job_ids: &[i32],
+            _property_id: PropertyId,
+            _job_ids: &[JobId],
             _date_range: &DateRange,
         ) -> Vec<PlannedShift> {
             self.shifts.clone()
@@ -106,17 +108,17 @@ mod tests {
 
         fn original_projected_hours_by_job_and_date(
             &self,
-            _property_id: i32,
-            _job_ids: &[i32],
+            _property_id: PropertyId,
+            _job_ids: &[JobId],
             _date_range: &DateRange,
         ) -> Vec<OriginalProjectedHoursResult> {
             self.hours.clone()
         }
     }
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -135,16 +137,16 @@ mod tests {
         let port = FakePlannedShiftQueryPort {
             shifts: vec![
                 PlannedShift::new(
-                    1,
-                    1,
+                    PlannedShiftId::from_u128(1),
+                    JobId::from_u128(1),
                     date,
                     LocalDateTime::of(2024, 1, 1, 9, 0, 0),
                     8.0,
                     None,
                 ),
                 PlannedShift::new(
-                    2,
-                    99,
+                    PlannedShiftId::from_u128(2),
+                    JobId::from_u128(99),
                     date,
                     LocalDateTime::of(2024, 1, 1, 9, 0, 0),
                     8.0,
@@ -152,8 +154,8 @@ mod tests {
                 ),
             ],
             hours: vec![
-                OriginalProjectedHoursResult::new(1, date, 6.0),
-                OriginalProjectedHoursResult::new(99, date, 6.0),
+                OriginalProjectedHoursResult::new(JobId::from_u128(1), date, 6.0),
+                OriginalProjectedHoursResult::new(JobId::from_u128(99), date, 6.0),
             ],
         };
         let loader = PlannedShiftLoader::new(
@@ -165,11 +167,11 @@ mod tests {
         job_list.add_job_data(JobData::new(job(1)));
 
         let date_range = DateRange::new(date, date);
-        loader.load_planned_shifts(1, &date_range, &mut job_list);
+        loader.load_planned_shifts(PropertyId::from_u128(1), &date_range, &mut job_list);
 
-        let job_data = job_list.job_data(1).unwrap();
+        let job_data = job_list.job_data(JobId::from_u128(1)).unwrap();
         assert_eq!(job_data.planned_shifts().len(), 1);
-        assert_eq!(job_data.planned_shifts()[0].id(), 1);
+        assert_eq!(job_data.planned_shifts()[0].id(), PlannedShiftId::from_u128(1));
         assert_eq!(job_data.projected_hours().hours_for_date(date), 6.0);
     }
 }

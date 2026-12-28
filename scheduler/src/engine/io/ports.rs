@@ -15,6 +15,7 @@
 //! called from `engine::misc::DayOffPlanRotator`) gets its port trait defined next to that
 //! caller instead — see `engine::misc::ports`.
 
+use ids::{EmployeeId, EmployeeShiftId, JobId, PlannedShiftId, PropertyId};
 use crate::engine::generate_schedules_parameters::GenerateSchedulesParameters;
 use crate::entity::labor_structure::LaborStructure;
 use crate::entity::employee::Employee;
@@ -38,11 +39,11 @@ use std::collections::{HashMap, HashSet};
 /// are real reads/writes a future persistence layer implements for real.
 pub trait EmployeeShiftPort {
     /// `evict(EmployeeShift)`.
-    fn evict(&self, employee_shift_id: i32);
+    fn evict(&self, employee_shift_id: EmployeeShiftId);
 
     /// `bulkDeleteByShiftID(Collection<Integer>)`. `SaveSchedulesService.deletePriorSchedules`'s
     /// dependency.
-    fn bulk_delete_by_shift_id(&self, shift_ids: &HashSet<i32>);
+    fn bulk_delete_by_shift_id(&self, shift_ids: &HashSet<EmployeeShiftId>);
 
     /// `save(EmployeeShift)`. `SaveSchedulesService.saveNewSchedules`/
     /// `SaveScheduleSnapshotService.copyScheduledShiftsToGeneratedShifts`'s dependency.
@@ -55,7 +56,7 @@ pub trait EmployeeShiftPort {
     /// argument instead of a field).
     fn bulk_delete_employee_shifts_for_jobs_in_current_property(
         &self,
-        job_ids: &HashSet<i32>,
+        job_ids: &HashSet<JobId>,
         date_range: &DateRange,
     );
 
@@ -63,7 +64,7 @@ pub trait EmployeeShiftPort {
     /// `SaveScheduleSnapshotService.loadScheduledShifts`'s dependency.
     fn employee_schedule_shifts_for_period(
         &self,
-        employee_ids: &HashSet<i32>,
+        employee_ids: &HashSet<EmployeeId>,
         date_range: &DateRange,
     ) -> Vec<EmployeeShift>;
 }
@@ -81,7 +82,7 @@ pub trait PlannedShiftPort {
     /// `EmployeeShiftPort::bulk_delete_employee_shifts_for_jobs_in_current_property`.
     fn bulk_delete_planned_shifts_for_current_property(
         &self,
-        job_ids: &HashSet<i32>,
+        job_ids: &HashSet<JobId>,
         date_range: &DateRange,
     );
 }
@@ -103,7 +104,7 @@ pub trait PropertyDataKeyPort {
     /// `enabledBooleanKeyForPropertyWithTag(int, PropertyDataKey)`.
     fn enabled_boolean_key_for_property_with_tag(
         &self,
-        property_id: i32,
+        property_id: PropertyId,
         tag: PropertyDataKeyTag,
     ) -> bool;
 }
@@ -112,7 +113,7 @@ pub trait PropertyDataKeyPort {
 /// dependency — an alerting subsystem entirely out of this crate's scope.
 pub trait EmployeeAlertPort {
     /// `refreshRuleAlerts(int)`.
-    fn refresh_rule_alerts(&self, employee_id: i32);
+    fn refresh_rule_alerts(&self, employee_id: EmployeeId);
 }
 
 /// `SchedulingShiftAudit` — an opaque write-only marker, not a modeled entity. Every field on
@@ -166,8 +167,8 @@ pub trait PlannedShiftAuditPort {
     fn create_modify_audit_unscheduled(
         &self,
         property: &Property,
-        planned_shift_id: i32,
-        old_employee_shift_id: i32,
+        planned_shift_id: PlannedShiftId,
+        old_employee_shift_id: EmployeeShiftId,
     ) -> PlannedShiftAudit;
 
     /// `createModifyAudit(Property, PlannedShift, EmployeeShift, PlannedShift, EmployeeShift)` —
@@ -178,7 +179,7 @@ pub trait PlannedShiftAuditPort {
         &self,
         property: &Property,
         planned_shift: &PlannedShift,
-        old_employee_shift_id: Option<i32>,
+        old_employee_shift_id: Option<EmployeeShiftId>,
         new_employee_shift: &EmployeeShift,
     ) -> PlannedShiftAudit;
 
@@ -193,7 +194,7 @@ pub trait PlannedShiftAuditPort {
 /// call.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReportLibrary {
-    property_id: i32,
+    property_id: PropertyId,
     report_name: String,
     generated_date_time: LocalDateTime,
     report_type: String,
@@ -206,7 +207,7 @@ pub struct ReportLibrary {
 impl ReportLibrary {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        property_id: i32,
+        property_id: PropertyId,
         report_name: impl Into<String>,
         generated_date_time: LocalDateTime,
         report_type: impl Into<String>,
@@ -228,7 +229,7 @@ impl ReportLibrary {
     }
 
     /// `getProperty().getID()`.
-    pub fn property_id(&self) -> i32 {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
@@ -277,7 +278,7 @@ pub trait ReportLibraryPort {
 /// Properties by id. `PropertyDAO`, narrowed to `findByID`. `ScheduleModelCreator`'s dependency.
 pub trait PropertyPort {
     /// `findByID(int)`.
-    fn find_by_id(&self, id: i32) -> Option<Property>;
+    fn find_by_id(&self, id: PropertyId) -> Option<Property>;
 }
 
 /// Jobs in scope for a generate-schedules run.
@@ -294,7 +295,7 @@ pub trait JobLoaderPort {
 /// `findAllForProperty`. `PreScheduleJobLoader`'s dependency.
 pub trait PreScheduleJobPort {
     /// `findAllForProperty(Property)`.
-    fn find_all_for_property(&self, property_id: i32) -> Vec<PreScheduleJob>;
+    fn find_all_for_property(&self, property_id: PropertyId) -> Vec<PreScheduleJob>;
 }
 
 /// Employees eligible for a scheduling run. `EmployeeDAO`, narrowed to
@@ -305,11 +306,11 @@ pub trait EmployeePort {
     fn employees_active_with_jobs_during_period(
         &self,
         date_range: &DateRange,
-        job_ids: &[i32],
+        job_ids: &[JobId],
     ) -> Vec<Employee>;
 
     /// `findAllForProperty(Property)`.
-    fn find_all_for_property(&self, property_id: i32) -> Vec<Employee>;
+    fn find_all_for_property(&self, property_id: PropertyId) -> Vec<Employee>;
 }
 
 /// Loaded time-card/shift data per employee. `SchedulesTimeCardDAO`, narrowed to
@@ -319,21 +320,21 @@ pub trait SchedulesTimeCardPort {
     fn load_schedule_calc_dataset(
         &self,
         date_range: &DateRange,
-        employee_ids: &[i32],
-    ) -> HashMap<i32, ScheduleCalcDataSet>;
+        employee_ids: &[EmployeeId],
+    ) -> HashMap<EmployeeId, ScheduleCalcDataSet>;
 }
 
 /// `OriginalProjectedHoursLoader.Results` — a plain projection row (job id, shift date, summed
 /// duration), not a Hibernate entity.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OriginalProjectedHoursResult {
-    job_id: i32,
+    job_id: JobId,
     shift_date: LocalDate,
     hours: f64,
 }
 
 impl OriginalProjectedHoursResult {
-    pub fn new(job_id: i32, shift_date: LocalDate, hours: f64) -> Self {
+    pub fn new(job_id: JobId, shift_date: LocalDate, hours: f64) -> Self {
         Self {
             job_id,
             shift_date,
@@ -342,7 +343,7 @@ impl OriginalProjectedHoursResult {
     }
 
     /// `getJobID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
@@ -364,16 +365,16 @@ pub trait PlannedShiftQueryPort {
     /// `ForecastPlannedShiftLoader.loadForecastPlannedShiftsForJobsAndDates`.
     fn forecast_planned_shifts_for_jobs_and_dates(
         &self,
-        property_id: i32,
-        job_ids: &[i32],
+        property_id: PropertyId,
+        job_ids: &[JobId],
         date_range: &DateRange,
     ) -> Vec<PlannedShift>;
 
     /// `OriginalProjectedHoursLoader.loadOriginalProjectedHoursByJobAndDate`.
     fn original_projected_hours_by_job_and_date(
         &self,
-        property_id: i32,
-        job_ids: &[i32],
+        property_id: PropertyId,
+        job_ids: &[JobId],
         date_range: &DateRange,
     ) -> Vec<OriginalProjectedHoursResult>;
 }
@@ -384,7 +385,7 @@ pub trait PreScheduleDAOPort {
     /// `loadPreSchedulesForJobsAndDateRange(Collection<Integer>, DateRange)`.
     fn load_pre_schedules_for_jobs_and_date_range(
         &self,
-        job_ids: &[i32],
+        job_ids: &[JobId],
         date_range: &DateRange,
     ) -> Vec<PreSchedule>;
 }
@@ -396,7 +397,7 @@ pub trait EmployeeRegularPeriodDAOPort {
     /// `findForJobsAndEmployeeType(Collection<Integer>, EmployeeType)`.
     fn find_for_jobs_and_employee_type(
         &self,
-        job_ids: &[i32],
+        job_ids: &[JobId],
         employee_type: EmployeeType,
     ) -> Vec<EmployeeRegularPeriod>;
 }

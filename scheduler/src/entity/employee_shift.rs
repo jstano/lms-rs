@@ -30,38 +30,40 @@
 //! a copy across a mutation of the original (see `PARITY_AUDIT.md`'s finding on this wave for the
 //! handful of call sites that needed `.clone()` instead of `.copied()` as a result.
 
+use ids::{EmployeeId, EmployeeShiftId, JobId, LaborStructureId, ShiftCategoryId};
 use crate::entity::employee_shift_error::EmployeeShiftError;
 use crate::entity::hours_distribution::HoursDistribution;
 use crate::entity::planned_shift::PlannedShift;
 use crate::entity::shift_error_type::ShiftErrorType;
 use date_range_rs::DateTimeRange;
+use ids::Uuid;
 use joda_rs::{LocalDate, LocalDateTime};
 
 /// A scheduled or worked shift for an employee. `EmployeeShift`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EmployeeShift {
-    id: i32,
+    id: EmployeeShiftId,
     shift_date: LocalDate,
     start_date_time: LocalDateTime,
     end_date_time: LocalDateTime,
-    job_id: i32,
-    labor_structure_id: Option<i32>,
+    job_id: JobId,
+    labor_structure_id: Option<LaborStructureId>,
     net_hours: f64,
     planned_shift: Option<PlannedShift>,
-    employee_id: i32,
+    employee_id: EmployeeId,
     flags: i32,
-    shift_category_id: Option<i32>,
+    shift_category_id: Option<ShiftCategoryId>,
     errors: Vec<EmployeeShiftError>,
     hours_distributions: Vec<HoursDistribution>,
 }
 
 impl EmployeeShift {
     pub fn new(
-        id: i32,
+        id: EmployeeShiftId,
         shift_date: LocalDate,
         start_date_time: LocalDateTime,
-        job_id: i32,
-        labor_structure_id: Option<i32>,
+        job_id: JobId,
+        labor_structure_id: Option<LaborStructureId>,
     ) -> Self {
         Self {
             id,
@@ -72,7 +74,8 @@ impl EmployeeShift {
             labor_structure_id,
             net_hours: 0.0,
             planned_shift: None,
-            employee_id: 0,
+            // Unassigned until `with_employee_id`.
+            employee_id: EmployeeId::from_uuid(Uuid::nil()),
             flags: 0,
             shift_category_id: None,
             errors: Vec::new(),
@@ -103,7 +106,7 @@ impl EmployeeShift {
 
     /// `setEmployee(Employee)` — the employee's id.
     #[must_use]
-    pub fn with_employee_id(mut self, employee_id: i32) -> Self {
+    pub fn with_employee_id(mut self, employee_id: EmployeeId) -> Self {
         self.employee_id = employee_id;
         self
     }
@@ -117,7 +120,7 @@ impl EmployeeShift {
 
     /// `setShiftCategory(ShiftCategory)`.
     #[must_use]
-    pub fn with_shift_category_id(mut self, shift_category_id: Option<i32>) -> Self {
+    pub fn with_shift_category_id(mut self, shift_category_id: Option<ShiftCategoryId>) -> Self {
         self.shift_category_id = shift_category_id;
         self
     }
@@ -130,7 +133,7 @@ impl EmployeeShift {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> EmployeeShiftId {
         self.id
     }
 
@@ -145,12 +148,12 @@ impl EmployeeShift {
     }
 
     /// `getJob().getID()`.
-    pub fn job_id(&self) -> i32 {
+    pub fn job_id(&self) -> JobId {
         self.job_id
     }
 
     /// `getAssignment().getID()` — `getAssignment()` may be `null` in Java.
-    pub fn labor_structure_id(&self) -> Option<i32> {
+    pub fn labor_structure_id(&self) -> Option<LaborStructureId> {
         self.labor_structure_id
     }
 
@@ -170,7 +173,7 @@ impl EmployeeShift {
     }
 
     /// `getEmployee().getID()`.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 
@@ -180,7 +183,7 @@ impl EmployeeShift {
     }
 
     /// `getShiftCategory().getID()` — `null` when unset.
-    pub fn shift_category_id(&self) -> Option<i32> {
+    pub fn shift_category_id(&self) -> Option<ShiftCategoryId> {
         self.shift_category_id
     }
 

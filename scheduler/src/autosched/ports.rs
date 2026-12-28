@@ -8,6 +8,7 @@
 //! already ported for its `CanWorkChecker` method) rather than a port defined here — see that
 //! module's doc for why those two methods stayed unported until now.
 
+use ids::JobId;
 use crate::entity::employee::Employee;
 use date_range_rs::DateRange;
 
@@ -25,7 +26,7 @@ pub trait CertificationPort {
     fn certification_error_key(
         &self,
         employee: &Employee,
-        job_id: i32,
+        job_id: JobId,
         shift_range: &DateRange,
     ) -> Option<&'static str>;
 }

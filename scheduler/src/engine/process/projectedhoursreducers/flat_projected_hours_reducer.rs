@@ -40,7 +40,7 @@ impl ProjectedHoursReducer for FlatProjectedHoursReducer<'_> {
             .sum_hours_for_date_range(&date_range);
 
         let employees_with_job =
-            employee_list.employees_with_job(job_data.job().id(), date_range.start_date());
+            employee_list.employees_with_job(job_data.job().job_id(), date_range.start_date());
         let available_hours = self
             .employee_data_services
             .sum_employee_available_hours(&employees_with_job);
@@ -66,6 +66,7 @@ mod java_parity_tests {
     //! whose available hours sum to 75.0 (`work_class` hours available, no per-employee
     //! override), rather than reproducing the mock's exact employee count.
 
+    use ids::{EmployeeId, JobId, LaborStructureId, PropertyId};
     use super::*;
     use crate::engine::model::employee_data::EmployeeData;
     use crate::engine::model::employee_list::EmployeeList;
@@ -81,7 +82,7 @@ mod java_parity_tests {
 
     fn job() -> LaborStructure {
         LaborStructure::new(
-            1,
+            LaborStructureId::from_u128(1),
             "Job",
             false,
             None,
@@ -110,7 +111,7 @@ mod java_parity_tests {
             .add_hours_to_date(end_date, 200.0);
 
         let job_status = EmployeeJobStatus::new(
-            1,
+            JobId::from_u128(1),
             None,
             LocalDate::of(2000, 1, 1),
             LocalDate::of(2099, 1, 1),
@@ -122,7 +123,7 @@ mod java_parity_tests {
             1,
         );
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             None,
@@ -136,7 +137,7 @@ mod java_parity_tests {
         let mut employee_list = EmployeeList::new();
         employee_list.add_employee_data(EmployeeData::new(employee, Default::default(), 0));
 
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_employee_list(employee_list);
 

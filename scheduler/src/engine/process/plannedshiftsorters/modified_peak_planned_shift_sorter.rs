@@ -58,7 +58,7 @@ impl ModifiedPeakPlannedShiftSorter {
         };
 
         employee_list
-            .employees_with_job(job_data.job().id(), date)
+            .employees_with_job(job_data.job().job_id(), date)
             .into_iter()
             .map(|employee_data| employee_data.effective_available_hours_for_date(date))
             .sum()

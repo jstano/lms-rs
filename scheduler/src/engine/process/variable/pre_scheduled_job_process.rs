@@ -6,6 +6,7 @@
 //! out (cleared in place) before being appended to the group's first job, one `job_data_mut` call
 //! at a time rather than two simultaneous ones.
 
+use ids::JobId;
 use crate::engine::model::schedule_model::ScheduleModel;
 use crate::engine::process::variable::comparators::PreScheduledJobComparator;
 use crate::engine::process::variable::variable_job_scheduling_process::VariableJobSchedulingProcess;
@@ -25,13 +26,13 @@ impl<'a> PreScheduledJobProcess<'a> {
 
     /// `generateSchedulesForJobs(ScheduleModel)`.
     pub fn generate_schedules_for_jobs(&self, schedule_model: &mut ScheduleModel) {
-        let job_ids: Vec<i32> = schedule_model
+        let job_ids: Vec<JobId> = schedule_model
             .job_list()
             .map(|job_list| {
                 job_list
                     .pre_scheduled_jobs()
                     .into_iter()
-                    .map(|job_data| job_data.job().id())
+                    .map(|job_data| job_data.job().job_id())
                     .collect()
             })
             .unwrap_or_default();
@@ -46,7 +47,7 @@ impl<'a> PreScheduledJobProcess<'a> {
     /// method — it never touches `self`.
     fn combine_planned_shifts_for_grouped_jobs(
         schedule_model: &mut ScheduleModel,
-        job_ids: &[i32],
+        job_ids: &[JobId],
     ) {
         let grouped_job_ids = Self::grouped_jobs(schedule_model, job_ids);
 
@@ -88,12 +89,12 @@ impl<'a> PreScheduledJobProcess<'a> {
     }
 
     /// `getGroupedJobs(List<JobData>)`.
-    fn grouped_jobs(schedule_model: &ScheduleModel, job_ids: &[i32]) -> HashMap<i32, Vec<i32>> {
+    fn grouped_jobs(schedule_model: &ScheduleModel, job_ids: &[JobId]) -> HashMap<i32, Vec<JobId>> {
         let Some(job_list) = schedule_model.job_list() else {
             return HashMap::new();
         };
 
-        let mut grouped: HashMap<i32, Vec<i32>> = HashMap::new();
+        let mut grouped: HashMap<i32, Vec<JobId>> = HashMap::new();
 
         for &job_id in job_ids {
             let Some(job_data) = job_list.job_data(job_id) else {
@@ -116,6 +117,7 @@ impl<'a> PreScheduledJobProcess<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::model::job_data::JobData;
     use crate::engine::model::job_list::JobList;
@@ -126,9 +128,9 @@ mod tests {
     use date_range_rs::DateRange;
     use joda_rs::{LocalDate, LocalDateTime};
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -141,9 +143,9 @@ mod tests {
         )
     }
 
-    fn shift(id: i32, job_id: i32) -> PlannedShift {
+    fn shift(id: u128, job_id: JobId) -> PlannedShift {
         PlannedShift::new(
-            id,
+            PlannedShiftId::from_u128(id),
             job_id,
             LocalDate::of(2024, 1, 1),
             LocalDateTime::of(2024, 1, 1, 9, 0, 0),
@@ -158,20 +160,20 @@ mod tests {
     #[test]
     fn merges_grouped_jobs_planned_shifts_into_the_lowest_order_no_job() {
         let date_range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 1));
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
 
         let mut job_data_10 = JobData::new(job(10));
         job_data_10.set_pre_schedule_parameters(Some(PreScheduleParameters::new(2, 1)));
-        job_data_10.planned_shifts_mut().push(shift(1, 10));
+        job_data_10.planned_shifts_mut().push(shift(1, JobId::from_u128(10)));
 
         let mut job_data_20 = JobData::new(job(20));
         job_data_20.set_pre_schedule_parameters(Some(PreScheduleParameters::new(1, 1)));
-        job_data_20.planned_shifts_mut().push(shift(2, 20));
+        job_data_20.planned_shifts_mut().push(shift(2, JobId::from_u128(20)));
 
         let mut job_data_30 = JobData::new(job(30));
         job_data_30.set_pre_schedule_parameters(Some(PreScheduleParameters::new(1, 0)));
-        job_data_30.planned_shifts_mut().push(shift(3, 30));
+        job_data_30.planned_shifts_mut().push(shift(3, JobId::from_u128(30)));
 
         let mut job_list = JobList::new();
         job_list.add_job_data(job_data_10);
@@ -181,12 +183,12 @@ mod tests {
 
         PreScheduledJobProcess::combine_planned_shifts_for_grouped_jobs(
             &mut schedule_model,
-            &[10, 20, 30],
+            &[JobId::from_u128(10), JobId::from_u128(20), JobId::from_u128(30)],
         );
 
         let job_list = schedule_model.job_list().unwrap();
-        assert_eq!(job_list.job_data(20).unwrap().planned_shifts().len(), 2);
-        assert_eq!(job_list.job_data(10).unwrap().planned_shifts().len(), 0);
-        assert_eq!(job_list.job_data(30).unwrap().planned_shifts().len(), 1);
+        assert_eq!(job_list.job_data(JobId::from_u128(20)).unwrap().planned_shifts().len(), 2);
+        assert_eq!(job_list.job_data(JobId::from_u128(10)).unwrap().planned_shifts().len(), 0);
+        assert_eq!(job_list.job_data(JobId::from_u128(30)).unwrap().planned_shifts().len(), 1);
     }
 }

@@ -93,6 +93,7 @@ mod java_parity_tests {
     //! no `JobData` in `jobList`, out of scope; `employeeShift3` (job1, date2) — `dateRange` only
     //! covers date1, out of scope. Only `employeeShift1` is ever touched.
 
+    use ids::{EmployeeId, EmployeeShiftId, JobId, LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::model::employee_data::EmployeeData;
     use crate::engine::model::employee_list::EmployeeList;
@@ -113,37 +114,37 @@ mod java_parity_tests {
 
     #[derive(Default)]
     struct SpyEmployeeShiftPort {
-        evicted: RefCell<Vec<i32>>,
+        evicted: RefCell<Vec<EmployeeShiftId>>,
     }
 
     impl EmployeeShiftPort for SpyEmployeeShiftPort {
-        fn evict(&self, employee_shift_id: i32) {
+        fn evict(&self, employee_shift_id: EmployeeShiftId) {
             self.evicted.borrow_mut().push(employee_shift_id);
         }
 
-        fn bulk_delete_by_shift_id(&self, _shift_ids: &std::collections::HashSet<i32>) {}
+        fn bulk_delete_by_shift_id(&self, _shift_ids: &std::collections::HashSet<EmployeeShiftId>) {}
 
         fn save(&self, _employee_shift: &crate::entity::employee_shift::EmployeeShift) {}
 
         fn bulk_delete_employee_shifts_for_jobs_in_current_property(
             &self,
-            _job_ids: &std::collections::HashSet<i32>,
+            _job_ids: &std::collections::HashSet<JobId>,
             _date_range: &date_range_rs::DateRange,
         ) {
         }
 
         fn employee_schedule_shifts_for_period(
             &self,
-            _employee_ids: &std::collections::HashSet<i32>,
+            _employee_ids: &std::collections::HashSet<EmployeeId>,
             _date_range: &date_range_rs::DateRange,
         ) -> Vec<crate::entity::employee_shift::EmployeeShift> {
             Vec::new()
         }
     }
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -158,7 +159,7 @@ mod java_parity_tests {
 
     fn employee() -> Employee {
         Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             None,
@@ -191,24 +192,24 @@ mod java_parity_tests {
         let date_range = DateRange::new(date1, date1);
 
         let planned_shift1 = PlannedShift::new(
-            1,
-            1,
+            PlannedShiftId::from_u128(1),
+            JobId::from_u128(1),
             date1,
             date1.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             8.0,
             None,
         );
         let planned_shift2 = PlannedShift::new(
-            2,
-            2,
+            PlannedShiftId::from_u128(2),
+            JobId::from_u128(2),
             date1,
             date1.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             8.0,
             None,
         );
         let planned_shift3 = PlannedShift::new(
-            3,
-            1,
+            PlannedShiftId::from_u128(3),
+            JobId::from_u128(1),
             date2,
             date2.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             8.0,
@@ -219,26 +220,26 @@ mod java_parity_tests {
         job_data1.planned_shifts_mut().push(planned_shift1);
 
         let employee_shift1 = EmployeeShift::new(
-            1,
+            EmployeeShiftId::from_u128(1),
             date1,
             date1.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            1,
+            JobId::from_u128(1),
             None,
         )
         .with_planned_shift(planned_shift1);
         let employee_shift2 = EmployeeShift::new(
-            2,
+            EmployeeShiftId::from_u128(2),
             date1,
             date1.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            2,
+            JobId::from_u128(2),
             None,
         )
         .with_planned_shift(planned_shift2);
         let employee_shift3 = EmployeeShift::new(
-            3,
+            EmployeeShiftId::from_u128(3),
             date2,
             date2.at_time(joda_rs::LocalTime::of(9, 0, 0)),
-            1,
+            JobId::from_u128(1),
             None,
         )
         .with_planned_shift(planned_shift3);
@@ -255,7 +256,7 @@ mod java_parity_tests {
         let mut job_list = JobList::new();
         job_list.add_job_data(job_data1);
 
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_job_list(job_list);
         schedule_model.set_employee_list(employee_list);
@@ -295,7 +296,7 @@ mod java_parity_tests {
 
         assert!(port.evicted.borrow().is_empty());
 
-        let job_data1 = schedule_model.job_list().unwrap().job_data(1).unwrap();
+        let job_data1 = schedule_model.job_list().unwrap().job_data(JobId::from_u128(1)).unwrap();
         assert!(!job_data1.planned_shifts().contains(&planned_shift1));
 
         let shifts = employee_data(&schedule_model).data_set().shifts();
@@ -337,7 +338,7 @@ mod java_parity_tests {
 
         // job_data1 still holds planned_shift1 — the clear-schedules branch never calls
         // `remove_planned_shift` (only the non-clear branch does).
-        let job_data1 = schedule_model.job_list().unwrap().job_data(1).unwrap();
+        let job_data1 = schedule_model.job_list().unwrap().job_data(JobId::from_u128(1)).unwrap();
         assert!(job_data1.planned_shifts().contains(&planned_shift1));
 
         let shifts = employee_data(&schedule_model).data_set().shifts();
@@ -355,7 +356,7 @@ mod java_parity_tests {
         schedule_model
             .employee_list()
             .unwrap()
-            .employee_data(1)
+            .employee_data(EmployeeId::from_u128(1))
             .unwrap()
     }
 }

@@ -7,6 +7,7 @@
 //! through as `None` explicitly rather than left to a future "fix" that looks up a default.
 //! `EmployeeShiftFlagConstants.REGULAR_FLAG = 65536`.
 
+use ids::JobId;
 use crate::engine::misc::employee_shift_creator::EmployeeShiftCreator;
 use crate::engine::misc::planned_shift_helper::PlannedShiftHelper;
 use crate::engine::model::regular_schedule::RegularSchedule;
@@ -41,7 +42,7 @@ impl<'a> RegularScheduleEmployeeShiftCreator<'a> {
         schedule_model: &ScheduleModel,
         regular_schedule: &RegularSchedule,
         employee: &Employee,
-        job_id: i32,
+        job_id: JobId,
         shift_date: LocalDate,
     ) -> EmployeeShift {
         let planned_shift = self

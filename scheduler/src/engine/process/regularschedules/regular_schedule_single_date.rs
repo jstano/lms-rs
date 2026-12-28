@@ -4,7 +4,7 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/scheduler/engine/process/
 //! regularschedules/RegularScheduleSingleDate.java`.
 //!
-//! **Takes `job_id: i32`, not `&JobData`.** Java holds a `JobData` reference across this whole
+//! **Takes `job_id: JobId`, not `&JobData`.** Java holds a `JobData` reference across this whole
 //! loop, reading it again after each shift to decide whether to stop — safe there because
 //! `ScheduleSaver`/`CalculateDataSet` mutate that same shared object in place. Rust can't hold
 //! `&JobData` across a call needing `&mut ScheduleModel`, and unlike `EmployeeData` it can't be
@@ -22,6 +22,7 @@
 //! on-call) employees too, and the gate still applies to them; the guard is per-employee, not
 //! process-wide.
 
+use ids::JobId;
 use crate::engine::misc::projected_hours_checker::ProjectedHoursChecker;
 use crate::engine::model::regular_schedules::RegularSchedules;
 use crate::engine::model::schedule_model::ScheduleModel;
@@ -52,7 +53,7 @@ impl<'a> RegularScheduleSingleDate<'a> {
         &self,
         schedule_model: &mut ScheduleModel,
         regular_schedules: &RegularSchedules,
-        job_id: i32,
+        job_id: JobId,
         shift_date: LocalDate,
         active_on_date: &dyn EmployeeActiveOnDatePort,
     ) {
@@ -121,6 +122,7 @@ impl<'a> RegularScheduleSingleDate<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, LaborStructureId, PropertyId};
     use super::*;
     use crate::engine::misc::calculate_data_set::CalculateDataSet;
     use crate::engine::misc::employee_shift_creator::EmployeeShiftCreator;
@@ -196,7 +198,7 @@ mod tests {
 
     struct NoLaborStructuresPort;
     impl LaborStructurePort for NoLaborStructuresPort {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
@@ -233,9 +235,9 @@ mod tests {
         }
     }
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -248,7 +250,7 @@ mod tests {
         )
     }
 
-    fn employee(id: i32, employee_type: EmployeeType, job_id: i32) -> Employee {
+    fn employee(id: u128, employee_type: EmployeeType, job_id: JobId) -> Employee {
         let job_status = EmployeeJobStatus::new(
             job_id,
             None,
@@ -263,7 +265,7 @@ mod tests {
         );
 
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             employee_type,
             None,
@@ -276,7 +278,7 @@ mod tests {
         )
     }
 
-    fn regular_period(employee_id: i32, job_id: i32, duration: f64) -> EmployeeRegularPeriod {
+    fn regular_period(employee_id: EmployeeId, job_id: JobId, duration: f64) -> EmployeeRegularPeriod {
         EmployeeRegularPeriod::new(
             employee_id,
             Some(job_id),
@@ -346,7 +348,7 @@ mod tests {
             single_date.schedule_date(
                 schedule_model,
                 regular_schedules,
-                1,
+                JobId::from_u128(1),
                 LocalDate::of(2024, 1, 1),
                 &AlwaysActive,
             );
@@ -361,7 +363,7 @@ mod tests {
     fn exceeding_projected_hours_stops_scheduling_the_rest_of_the_date_not_just_one_shift() {
         let date = LocalDate::of(2024, 1, 1);
         let range = DateRange::new(date, date);
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
 
         let mut job_data = JobData::new(job(1));
@@ -373,7 +375,7 @@ mod tests {
         let mut employee_list = EmployeeList::new();
         for id in [1, 2, 3] {
             employee_list.add_employee_data(EmployeeData::new(
-                employee(id, EmployeeType::Regular, 1),
+                employee(id, EmployeeType::Regular, JobId::from_u128(1)),
                 ScheduleCalcDataSet::default(),
                 0,
             ));
@@ -383,22 +385,22 @@ mod tests {
         let regular_schedules = RegularSchedules::new(
             &schedule_model,
             vec![
-                regular_period(1, 1, 5.0),
-                regular_period(2, 1, 100.0),
-                regular_period(3, 1, 0.0),
+                regular_period(EmployeeId::from_u128(1), JobId::from_u128(1), 5.0),
+                regular_period(EmployeeId::from_u128(2), JobId::from_u128(1), 100.0),
+                regular_period(EmployeeId::from_u128(3), JobId::from_u128(1), 0.0),
             ],
         );
 
         Fixture::new().run(&mut schedule_model, &regular_schedules);
 
-        let scheduled_employee_ids: Vec<i32> = schedule_model
+        let scheduled_employee_ids: Vec<EmployeeId> = schedule_model
             .new_shift_list()
             .employee_shifts()
             .iter()
             .map(EmployeeShift::employee_id)
             .collect();
 
-        assert_eq!(scheduled_employee_ids, vec![1]);
+        assert_eq!(scheduled_employee_ids, vec![EmployeeId::from_u128(1)]);
     }
 
     /// A permanent employee bypasses the projected-hours gate entirely (schedules despite
@@ -409,7 +411,7 @@ mod tests {
     fn permanent_employees_bypass_the_projected_hours_gate_but_others_in_the_list_still_get_it() {
         let date = LocalDate::of(2024, 1, 1);
         let range = DateRange::new(date, date);
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
 
         let mut job_data = JobData::new(job(1));
@@ -420,12 +422,12 @@ mod tests {
 
         let mut employee_list = EmployeeList::new();
         employee_list.add_employee_data(EmployeeData::new(
-            employee(1, EmployeeType::Permanent, 1),
+            employee(1, EmployeeType::Permanent, JobId::from_u128(1)),
             ScheduleCalcDataSet::default(),
             0,
         ));
         employee_list.add_employee_data(EmployeeData::new(
-            employee(2, EmployeeType::Regular, 1),
+            employee(2, EmployeeType::Regular, JobId::from_u128(1)),
             ScheduleCalcDataSet::default(),
             0,
         ));
@@ -433,18 +435,18 @@ mod tests {
 
         let regular_schedules = RegularSchedules::new(
             &schedule_model,
-            vec![regular_period(1, 1, 10.0), regular_period(2, 1, 10.0)],
+            vec![regular_period(EmployeeId::from_u128(1), JobId::from_u128(1), 10.0), regular_period(EmployeeId::from_u128(2), JobId::from_u128(1), 10.0)],
         );
 
         Fixture::new().run(&mut schedule_model, &regular_schedules);
 
-        let scheduled_employee_ids: Vec<i32> = schedule_model
+        let scheduled_employee_ids: Vec<EmployeeId> = schedule_model
             .new_shift_list()
             .employee_shifts()
             .iter()
             .map(EmployeeShift::employee_id)
             .collect();
 
-        assert_eq!(scheduled_employee_ids, vec![1]);
+        assert_eq!(scheduled_employee_ids, vec![EmployeeId::from_u128(1)]);
     }
 }

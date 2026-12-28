@@ -54,7 +54,7 @@ impl CanWorkChecker for EmployeeWeeklyAvailableHoursChecker<'_> {
         let job_balance_level = self.job_data.balance_level();
         let job_average_shift_length = self.job_data.average_shift_length();
         let time_off_requests = employee_data.data_set().time_off_requests().to_vec();
-        let job_id = job.id();
+        let job_id = job.job_id();
 
         let employee = employee_data.employee().clone();
         let hours_available = employee_data

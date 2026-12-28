@@ -10,6 +10,7 @@
 //! (`with_*`, following `workrules::entity::labor_structure::LaborStructure::with_pay_rates`) so adding
 //! another narrow slice later doesn't grow an already-long positional constructor.
 
+use ids::{JobId, LaborStructureId};
 use crate::entity::labor_structure_sort_order::LaborStructureSortOrder;
 use crate::entity::planned_shift_sorting_method::PlannedShiftSortingMethod;
 use crate::entity::projected_hours_reduction_method::ProjectedHoursReductionMethod;
@@ -20,12 +21,12 @@ use joda_rs::DayOfWeek;
 /// A job / labor-structure node. `Assignment`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LaborStructure {
-    id: i32,
+    id: LaborStructureId,
     full_name: String,
     is_balance_schedules: bool,
     min_hours_off: Option<f64>,
     min_days_off: Option<i32>,
-    parent_labor_structure_id: Option<i32>,
+    parent_labor_structure_id: Option<LaborStructureId>,
     is_departmental_seniority: bool,
     sort_order: Vec<LaborStructureSortOrder>,
     day_of_week_order: Vec<DayOfWeek>,
@@ -41,12 +42,12 @@ pub struct LaborStructure {
 impl LaborStructure {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        id: i32,
+        id: LaborStructureId,
         full_name: impl Into<String>,
         is_balance_schedules: bool,
         min_hours_off: Option<f64>,
         min_days_off: Option<i32>,
-        parent_labor_structure_id: Option<i32>,
+        parent_labor_structure_id: Option<LaborStructureId>,
         is_departmental_seniority: bool,
         sort_order: Vec<LaborStructureSortOrder>,
         day_of_week_order: Vec<DayOfWeek>,
@@ -124,7 +125,12 @@ impl LaborStructure {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    /// The ID of a node that is used as a job.
+    pub fn job_id(&self) -> JobId {
+        JobId::from_uuid(self.id.uuid())
+    }
+
+    pub fn id(&self) -> LaborStructureId {
         self.id
     }
 
@@ -166,7 +172,7 @@ impl LaborStructure {
     }
 
     /// `getParentAssignment().getID()`.
-    pub fn parent_labor_structure_id(&self) -> Option<i32> {
+    pub fn parent_labor_structure_id(&self) -> Option<LaborStructureId> {
         self.parent_labor_structure_id
     }
 

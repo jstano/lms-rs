@@ -4,6 +4,7 @@
 //! (Java's private helper) is inlined directly rather than kept as a separate method — it's a
 //! one-line delegation to `PlannedShiftSorterFactory`/`PlannedShiftSorter` with no other caller.
 
+use ids::JobId;
 use crate::engine::model::job_data::JobData;
 use crate::engine::model::logging::planned_shift_log::PlannedShiftLog;
 use crate::engine::model::schedule_model::ScheduleModel;
@@ -24,7 +25,7 @@ impl<'a> VariableJobScheduler<'a> {
     }
 
     /// `scheduleJob(ScheduleModel, JobData, int)`.
-    pub fn schedule_job(&self, schedule_model: &mut ScheduleModel, job_id: i32, job_level: i32) {
+    pub fn schedule_job(&self, schedule_model: &mut ScheduleModel, job_id: JobId, job_level: i32) {
         let job_level_employee_filter = JobLevelEmployeeFilter::new(job_level);
 
         let Some(job_data) = schedule_model
@@ -72,6 +73,7 @@ impl<'a> VariableJobScheduler<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{LaborStructureId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::engine::misc::calculate_data_set::CalculateDataSet;
     use crate::engine::misc::ports::{ScheduleLunchRunnerPort, SchedulesTimeCardCalculatorPort};
@@ -181,14 +183,14 @@ mod tests {
 
     struct NoLaborStructures;
     impl crate::engine::process::ports::LaborStructurePort for NoLaborStructures {
-        fn find_by_id(&self, _id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, _id: LaborStructureId) -> Option<LaborStructure> {
             None
         }
     }
 
     fn job() -> LaborStructure {
         LaborStructure::new(
-            500,
+            LaborStructureId::from_u128(500),
             "Job",
             false,
             None,
@@ -203,8 +205,8 @@ mod tests {
 
     fn shift_on(date: LocalDate, duration: f64) -> PlannedShift {
         PlannedShift::new(
-            0,
-            500,
+            PlannedShiftId::from_u128(0),
+            JobId::from_u128(500),
             date,
             date.at_time(joda_rs::LocalTime::of(9, 0, 0)),
             duration,
@@ -235,7 +237,7 @@ mod tests {
         let mut job_list = JobList::new();
         job_list.add_job_data(job_data);
 
-        let property = Property::new(1, date_range);
+        let property = Property::new(PropertyId::from_u128(1), date_range);
         let mut schedule_model = ScheduleModel::new(property, date_range);
         schedule_model.set_job_list(job_list);
         schedule_model.set_employee_list(EmployeeList::new());
@@ -271,9 +273,9 @@ mod tests {
 
         let variable_job_scheduler = VariableJobScheduler::new(&planned_shift_scheduler);
 
-        variable_job_scheduler.schedule_job(&mut schedule_model, 500, 1);
+        variable_job_scheduler.schedule_job(&mut schedule_model, JobId::from_u128(500), 1);
 
-        let job_schedule_log = schedule_model.job_schedule_log(500);
+        let job_schedule_log = schedule_model.job_schedule_log(JobId::from_u128(500));
         let keys = job_schedule_log.employee_filter_keys().to_vec();
         assert_eq!(keys.len(), 1);
         let schedule_log = job_schedule_log.schedule_log(Box::new(JobLevelEmployeeFilter::new(1)));

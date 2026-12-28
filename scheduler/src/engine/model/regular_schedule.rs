@@ -8,6 +8,7 @@
 //! an owned/live reference, the same divergence as `WeeklyAvailableHours` — see that module's doc
 //! for why.
 
+use ids::{EmployeeId, JobId, LaborStructureId};
 use crate::entity::employee::Employee;
 use crate::entity::employee_regular_period::EmployeeRegularPeriod;
 use date_range_rs::DateTimeRange;
@@ -16,9 +17,9 @@ use joda_rs::{DayOfWeek, LocalDate};
 /// `RegularSchedule`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RegularSchedule {
-    employee_id: i32,
-    job_id: Option<i32>,
-    labor_structure_id: Option<i32>,
+    employee_id: EmployeeId,
+    job_id: Option<JobId>,
+    labor_structure_id: Option<LaborStructureId>,
     day_of_week: DayOfWeek,
     start_time: joda_rs::LocalTime,
     end_time: joda_rs::LocalTime,
@@ -26,7 +27,7 @@ pub struct RegularSchedule {
 }
 
 impl RegularSchedule {
-    pub fn new(employee_id: i32, employee_regular_period: &EmployeeRegularPeriod) -> Self {
+    pub fn new(employee_id: EmployeeId, employee_regular_period: &EmployeeRegularPeriod) -> Self {
         Self {
             employee_id,
             job_id: employee_regular_period.job_id(),
@@ -39,13 +40,13 @@ impl RegularSchedule {
     }
 
     /// `getEmployeeData()` / `getEmployee()` — id only, see module doc.
-    pub fn employee_id(&self) -> i32 {
+    pub fn employee_id(&self) -> EmployeeId {
         self.employee_id
     }
 
     /// `getJob(LocalDate)` — falls back to the employee's home job status on `shift_date` when
     /// the period itself has no explicit job.
-    pub fn job(&self, shift_date: LocalDate, employee: &Employee) -> Option<i32> {
+    pub fn job(&self, shift_date: LocalDate, employee: &Employee) -> Option<JobId> {
         self.job_id.or_else(|| {
             employee
                 .home_employee_job_status(shift_date)
@@ -54,7 +55,7 @@ impl RegularSchedule {
     }
 
     /// `getAssignment()` — `null` in Java when the period has no labor structure.
-    pub fn labor_structure_id(&self) -> Option<i32> {
+    pub fn labor_structure_id(&self) -> Option<LaborStructureId> {
         self.labor_structure_id
     }
 

@@ -49,6 +49,7 @@ impl EmployeeFilter for JobLevelEmployeeFilter {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, JobId, PlannedShiftId, PropertyId};
     use super::*;
     use crate::entity::employee::Employee;
     use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -59,8 +60,8 @@ mod tests {
 
     fn shift() -> PlannedShift {
         PlannedShift::new(
-            1,
-            500,
+            PlannedShiftId::from_u128(1),
+            JobId::from_u128(500),
             LocalDate::of(2024, 1, 1),
             LocalDateTime::of(2024, 1, 1, 9, 0, 0),
             8.0,
@@ -71,14 +72,14 @@ mod tests {
     fn model() -> ScheduleModel {
         let range =
             date_range_rs::DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 1));
-        let property = crate::entity::property::Property::new(1, range);
+        let property = crate::entity::property::Property::new(PropertyId::from_u128(1), range);
         ScheduleModel::new(property, range)
     }
 
     #[test]
     fn includes_employee_with_job_at_any_level_when_level_is_negative() {
         let status = EmployeeJobStatus::new(
-            500,
+            JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
             LocalDate::of(2099, 1, 1),
@@ -90,7 +91,7 @@ mod tests {
             0,
         );
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             None,
@@ -109,7 +110,7 @@ mod tests {
     #[test]
     fn excludes_employee_without_the_job() {
         let employee = Employee::new(
-            1,
+            EmployeeId::from_u128(1),
             "Employee",
             EmployeeType::Regular,
             None,

@@ -8,6 +8,7 @@
 //! `EmployeeOvertimeChecker`. `isActiveJobOnDate` **is** real: it's just
 //! `getEmployeeJobStatus(job, date) != null`, already grounded.
 
+use ids::JobId;
 use crate::entity::employee::Employee;
 use joda_rs::LocalDate;
 
@@ -31,7 +32,7 @@ impl<'a> EmployeeJobStatusChecker<'a> {
     pub fn can_employee_work_job_on_date(
         &self,
         employee: &Employee,
-        job_id: Option<i32>,
+        job_id: Option<JobId>,
         date: LocalDate,
     ) -> bool {
         if !self.active.is_active_on_date(employee, date) {

@@ -32,7 +32,7 @@ impl CanWorkChecker for EmployeeMinHoursOffChecker<'_> {
     ) -> bool {
         let labor_structure_id = schedule_shift
             .labor_structure_id()
-            .unwrap_or(schedule_shift.job_id());
+            .unwrap_or(schedule_shift.job_id().into());
         let min_hours_off = employee_data.min_hours_off(labor_structure_id, self.labor_structures);
 
         let schedule_shift_range = schedule_shift.to_date_time_range();

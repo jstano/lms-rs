@@ -19,6 +19,7 @@
 //! `CalculateDataSet` (Phase 2 step 6) need the same port, so it moved to this shared module
 //! rather than staying checker-local. See `PARITY_AUDIT.md` finding 16 for its origin.
 
+use ids::LaborStructureId;
 use crate::engine::model::employee_data::EmployeeData;
 use crate::entity::labor_structure::LaborStructure;
 use date_range_rs::DateRange;
@@ -27,7 +28,7 @@ use date_range_rs::DateRange;
 /// needs.
 pub trait LaborStructurePort {
     /// `AssignmentDAO.findByID(int)`.
-    fn find_by_id(&self, id: i32) -> Option<LaborStructure>;
+    fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure>;
 }
 
 /// `ScheduleCalcDataSet.getOvertimeForDateRange(DateRange)` — a real overtime calculation

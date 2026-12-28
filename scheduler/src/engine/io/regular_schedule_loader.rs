@@ -5,6 +5,7 @@
 //! not reachable from `ScheduleModelLoader.load()`'s call graph; `PermanentScheduleProcess`/
 //! `RegularScheduleProcess` (steps 7-8) are its first real callers.
 
+use ids::JobId;
 use crate::engine::io::ports::EmployeeRegularPeriodDAOPort;
 use crate::engine::model::regular_schedules::RegularSchedules;
 use crate::engine::model::schedule_model::ScheduleModel;
@@ -28,7 +29,7 @@ impl<'a> RegularScheduleLoader<'a> {
         schedule_model: &ScheduleModel,
         employee_type: EmployeeType,
     ) -> RegularSchedules {
-        let job_ids: Vec<i32> = schedule_model
+        let job_ids: Vec<JobId> = schedule_model
             .job_list()
             .map(|job_list| job_list.job_ids().collect())
             .unwrap_or_default();
@@ -43,6 +44,7 @@ impl<'a> RegularScheduleLoader<'a> {
 
 #[cfg(test)]
 mod tests {
+    use ids::{EmployeeId, LaborStructureId, PropertyId};
     use super::*;
     use crate::engine::model::employee_data::EmployeeData;
     use crate::engine::model::employee_list::EmployeeList;
@@ -65,16 +67,16 @@ mod tests {
     impl EmployeeRegularPeriodDAOPort for FakeEmployeeRegularPeriodDAOPort {
         fn find_for_jobs_and_employee_type(
             &self,
-            _job_ids: &[i32],
+            _job_ids: &[JobId],
             _employee_type: EmployeeType,
         ) -> Vec<EmployeeRegularPeriod> {
             self.rows.clone()
         }
     }
 
-    fn job(id: i32) -> LaborStructure {
+    fn job(id: u128) -> LaborStructure {
         LaborStructure::new(
-            id,
+            LaborStructureId::from_u128(id),
             format!("Job {id}"),
             false,
             None,
@@ -87,9 +89,9 @@ mod tests {
         )
     }
 
-    fn employee(id: i32) -> Employee {
+    fn employee(id: u128) -> Employee {
         let job_status = crate::entity::employee_job_status::EmployeeJobStatus::new(
-            1,
+            JobId::from_u128(1),
             None,
             LocalDate::of(2024, 1, 1),
             LocalDate::of(2024, 1, 7),
@@ -102,7 +104,7 @@ mod tests {
         );
 
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             format!("Employee {id}"),
             EmployeeType::Permanent,
             None,
@@ -118,8 +120,8 @@ mod tests {
     #[test]
     fn loads_regular_schedules_for_employees_in_the_schedule_model() {
         let period = EmployeeRegularPeriod::new(
-            1,
-            Some(1),
+            EmployeeId::from_u128(1),
+            Some(JobId::from_u128(1)),
             None,
             DayOfWeek::Monday,
             LocalTime::of(9, 0, 0),
@@ -130,7 +132,7 @@ mod tests {
         let loader = RegularScheduleLoader::new(&dao);
 
         let range = DateRange::new(LocalDate::of(2024, 1, 1), LocalDate::of(2024, 1, 7));
-        let property = Property::new(1, range);
+        let property = Property::new(PropertyId::from_u128(1), range);
         let mut schedule_model = ScheduleModel::new(property, range);
 
         let mut job_list = JobList::new();
@@ -150,13 +152,13 @@ mod tests {
 
         let matches = regular_schedules.regular_schedules_for_job_and_date(
             &schedule_model,
-            schedule_model.job_list().unwrap().job_data(1).unwrap(),
+            schedule_model.job_list().unwrap().job_data(JobId::from_u128(1)).unwrap(),
             LocalDate::of(2024, 1, 1),
             &AlwaysActive,
         );
 
         assert_eq!(matches.len(), 1);
-        assert_eq!(matches[0].employee_id(), 1);
+        assert_eq!(matches[0].employee_id(), EmployeeId::from_u128(1));
     }
 
     struct AlwaysActive;

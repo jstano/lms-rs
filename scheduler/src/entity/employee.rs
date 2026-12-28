@@ -13,6 +13,7 @@
 //! EmployeeDayOffRotationPlanChecker`) are `with_*` builder fields, following
 //! `entity::labor_structure::LaborStructure`'s pattern for the same reason.
 
+use ids::{EmployeeId, JobId, LaborStructureId};
 use crate::entity::day_off_plan::DayOffPlan;
 use crate::entity::employee_labor_structure::EmployeeLaborStructure;
 use crate::entity::employee_job_status::EmployeeJobStatus;
@@ -26,7 +27,7 @@ use joda_rs::LocalDate;
 /// `Employee`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Employee {
-    id: i32,
+    id: EmployeeId,
     name: String,
     employee_type: EmployeeType,
     hours_available: Option<f64>,
@@ -44,7 +45,7 @@ pub struct Employee {
 impl Employee {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        id: i32,
+        id: EmployeeId,
         name: impl Into<String>,
         employee_type: EmployeeType,
         hours_available: Option<f64>,
@@ -88,7 +89,7 @@ impl Employee {
     }
 
     /// `getID()`.
-    pub fn id(&self) -> i32 {
+    pub fn id(&self) -> EmployeeId {
         self.id
     }
 
@@ -133,7 +134,7 @@ impl Employee {
     }
 
     /// `getAssignment(int)` — first (only, by construction) standing for that labor structure.
-    pub fn labor_structure(&self, labor_structure_id: i32) -> Option<&EmployeeLaborStructure> {
+    pub fn labor_structure(&self, labor_structure_id: LaborStructureId) -> Option<&EmployeeLaborStructure> {
         self.labor_structures
             .iter()
             .find(|a| a.labor_structure_id() == labor_structure_id)
@@ -163,7 +164,7 @@ impl Employee {
 
     /// `getEmployeeJobStatus(int, LocalDate)` — first status for `job_id` whose range contains
     /// `date`.
-    pub fn employee_job_status(&self, job_id: i32, date: LocalDate) -> Option<EmployeeJobStatus> {
+    pub fn employee_job_status(&self, job_id: JobId, date: LocalDate) -> Option<EmployeeJobStatus> {
         self.employee_job_statuses
             .iter()
             .copied()
@@ -231,14 +232,14 @@ impl Employee {
     }
 
     /// `isActiveJobDuringPeriod(int, DateRange)`.
-    pub fn is_active_job_during_period(&self, job_id: i32, period: &DateRange) -> bool {
+    pub fn is_active_job_during_period(&self, job_id: JobId, period: &DateRange) -> bool {
         self.employee_job_statuses
             .iter()
             .any(|status| status.overlaps_period(period) && status.job_id() == job_id)
     }
 
     /// `getActiveAssignmentIDs()`.
-    pub fn active_labor_structure_ids(&self) -> Vec<i32> {
+    pub fn active_labor_structure_ids(&self) -> Vec<LaborStructureId> {
         self.labor_structures
             .iter()
             .filter(|a| a.is_active())

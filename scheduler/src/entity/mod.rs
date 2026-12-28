@@ -3,9 +3,8 @@
 //! Ground truth: `taps/src/java/com/unifocus/watson/server/hibernate/entity/`. Those are large
 //! JPA entities — `Assignment` is 1,133 lines, `Employee` far more — but the scheduling engine
 //! reads a narrow slice of each. Only that slice comes across here, following `workrules`'s
-//! precedent (`workrules/src/entity/`): back-references become plain `i32` ids (see
-//! `DATA_MODEL.md` §2 — no `id_type!` uuid wrapper, these are legacy DB keys) instead of live
-//! object references, so the entity graph here is one-way. Every field/method is added only when
+//! precedent (`workrules/src/entity/`): back-references become ID newtypes from the `ids`
+//! crate (see `DATA_MODEL.md` §2) instead of live object references, so the entity graph here is one-way. Every field/method is added only when
 //! a ported `scheduler` file actually reads it — see `PARITY_AUDIT.md` for what's driven each
 //! addition.
 //!
@@ -15,7 +14,7 @@
 //!   engine is the job's own id and *its* parent's id (`JobRankComparator`/
 //!   `JobSeniorityDateComparator`'s department-seniority path) — carrying a full `LaborStructure`
 //!   there would be an unused, ever-stale copy.
-//! - [`RegularSchedule`] (in `engine::model`, not here) stores its job as `Option<i32>`, not a
+//! - [`RegularSchedule`] (in `engine::model`, not here) stores its job as `Option<JobId>`, not a
 //!   `LaborStructure`, for the same reason.
 
 pub mod labor_structure;

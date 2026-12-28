@@ -25,6 +25,7 @@
 //! creation isn't modeled (nothing ported reads `EmployeeShift`'s punches — see that entity's
 //! doc).
 
+use ids::{EmployeeId, EmployeeShiftId};
 use crate::autosched::schedule_checker::ScheduleChecker;
 use crate::engine::misc::ports::SchedulesTimeCardCalculatorPort;
 use crate::entity::planned_shift::PlannedShift;
@@ -35,10 +36,10 @@ use joda_rs::LocalDate;
 /// `ScheduleUtils.createEmployeeShiftFromPlannedShift(PlannedShift, Employee, int, String)`.
 fn create_employee_shift_from_planned_shift(
     planned_shift: &PlannedShift,
-    employee_id: i32,
+    employee_id: EmployeeId,
 ) -> crate::entity::employee_shift::EmployeeShift {
     crate::entity::employee_shift::EmployeeShift::new(
-        0,
+        EmployeeShiftId::new(),
         planned_shift.shift_date(),
         planned_shift.start_date_time(),
         planned_shift.job_id(),
@@ -94,11 +95,11 @@ impl<'a> ScheduleMatcher<'a> {
         planned_shift: &PlannedShift,
         shift_overlap: i32,
         include_approved_time_off_employees: bool,
-        datasets: &mut std::collections::HashMap<i32, ScheduleCalcDataSet>,
-    ) -> Vec<(i32, i32)> {
-        let mut ranked: Vec<(i32, i32)> = Vec::new();
+        datasets: &mut std::collections::HashMap<EmployeeId, ScheduleCalcDataSet>,
+    ) -> Vec<(EmployeeId, i32)> {
+        let mut ranked: Vec<(EmployeeId, i32)> = Vec::new();
 
-        let employee_ids: Vec<i32> = datasets.keys().copied().collect();
+        let employee_ids: Vec<EmployeeId> = datasets.keys().copied().collect();
 
         for employee_id in employee_ids {
             if !self.employee_is_eligible_for_shift(
@@ -202,7 +203,7 @@ impl<'a> ScheduleMatcher<'a> {
         let Some(job) = self
             .checker_deps
             .labor_structures
-            .find_by_id(planned_shift.job_id())
+            .find_by_id(planned_shift.job_id().into())
         else {
             return false;
         };
@@ -235,10 +236,10 @@ impl<'a> ScheduleMatcher<'a> {
                 },
                 JobSortOrderType::SkillDate => {
                     let date1 = emp1
-                        .employee_job_status(job.id(), planned_shift.shift_date())
+                        .employee_job_status(job.job_id(), planned_shift.shift_date())
                         .map(|s| s.seniority_date());
                     let date2 = emp2
-                        .employee_job_status(job.id(), planned_shift.shift_date())
+                        .employee_job_status(job.job_id(), planned_shift.shift_date())
                         .map(|s| s.seniority_date());
 
                     match (date1, date2) {
@@ -249,11 +250,11 @@ impl<'a> ScheduleMatcher<'a> {
                 }
                 JobSortOrderType::SkillRank => {
                     let rank1 = emp1
-                        .employee_job_status(job.id(), planned_shift.shift_date())
+                        .employee_job_status(job.job_id(), planned_shift.shift_date())
                         .map(|s| s.rank())
                         .unwrap_or(0);
                     let rank2 = emp2
-                        .employee_job_status(job.id(), planned_shift.shift_date())
+                        .employee_job_status(job.job_id(), planned_shift.shift_date())
                         .map(|s| s.rank())
                         .unwrap_or(0);
 
@@ -345,6 +346,7 @@ mod tests {
     //! below cover `employees_for_planned_shift`'s eligibility filter and `is_better_match`'s
     //! `EmployeeType` sort-order branch, independently derived from the production methods.
 
+    use ids::{JobId, LaborStructureId, PlannedShiftId};
     use super::*;
     use crate::autosched::exceeds_available_hours_conflict_validator::ExceedsAvailableHoursConflictValidator;
     use crate::autosched::ports::CertificationPort;
@@ -379,7 +381,7 @@ mod tests {
         fn certification_error_key(
             &self,
             _employee: &Employee,
-            _job_id: i32,
+            _job_id: JobId,
             _shift_range: &DateRange,
         ) -> Option<&'static str> {
             None
@@ -416,23 +418,23 @@ mod tests {
     }
 
     struct FakeLaborStructures {
-        by_id: HashMap<i32, LaborStructure>,
+        by_id: HashMap<LaborStructureId, LaborStructure>,
     }
     impl LaborStructurePort for FakeLaborStructures {
-        fn find_by_id(&self, id: i32) -> Option<LaborStructure> {
+        fn find_by_id(&self, id: LaborStructureId) -> Option<LaborStructure> {
             self.by_id.get(&id).cloned()
         }
     }
 
     fn employee(
-        id: i32,
+        id: u128,
         name: &str,
         employee_type: EmployeeType,
-        job_id: i32,
+        job_id: JobId,
         date: LocalDate,
     ) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             name,
             employee_type,
             Some(40.0),
@@ -452,9 +454,9 @@ mod tests {
         )])
     }
 
-    fn planned_shift(job_id: i32, date: LocalDate) -> PlannedShift {
+    fn planned_shift(job_id: JobId, date: LocalDate) -> PlannedShift {
         PlannedShift::new(
-            1,
+            PlannedShiftId::from_u128(1),
             job_id,
             date,
             date.at_time(LocalTime::of(9, 0, 0)),
@@ -469,9 +471,9 @@ mod tests {
     /// everything else (active status, one job status for `job_id`) constant.
     #[allow(clippy::too_many_arguments)]
     fn employee_with(
-        id: i32,
+        id: u128,
         name: &str,
-        job_id: i32,
+        job_id: JobId,
         date: LocalDate,
         hire_date: Option<LocalDate>,
         seniority_date: LocalDate,
@@ -480,7 +482,7 @@ mod tests {
         employee_labor_structures: Vec<EmployeeLaborStructure>,
     ) -> Employee {
         Employee::new(
-            id,
+            EmployeeId::from_u128(id),
             name,
             EmployeeType::Regular,
             Some(40.0),
@@ -509,8 +511,8 @@ mod tests {
         )])
     }
 
-    fn prior_shift(id: i32, job_id: i32, date: LocalDate) -> EmployeeShift {
-        EmployeeShift::new(id, date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
+    fn prior_shift(id: u128, job_id: JobId, date: LocalDate) -> EmployeeShift {
+        EmployeeShift::new(EmployeeShiftId::from_u128(id), date, date.at_time(LocalTime::of(9, 0, 0)), job_id, None)
             .with_end_date_time(date.at_time(LocalTime::of(17, 0, 0)))
             .with_net_hours(8.0)
     }
@@ -534,9 +536,9 @@ mod tests {
         )
     }
 
-    fn job_with_sort_order(job_id: i32, sort_order: Vec<LaborStructureSortOrder>) -> LaborStructure {
+    fn job_with_sort_order(job_id: JobId, sort_order: Vec<LaborStructureSortOrder>) -> LaborStructure {
         LaborStructure::new(
-            job_id,
+            job_id.into(),
             "Job",
             false,
             None,
@@ -551,13 +553,13 @@ mod tests {
 
     #[test]
     fn excludes_employees_without_an_active_job_status_for_the_shifts_job() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
-                job_id,
+                job_id.into(),
                 LaborStructure::new(
-                    job_id,
+                    job_id.into(),
                     "Job",
                     false,
                     None,
@@ -597,9 +599,9 @@ mod tests {
         let mut ineligible_dataset =
             ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default())
                 .with_date_range(DateRange::new(date, date));
-        ineligible_dataset.set_employee(employee(2, "Ineligible", EmployeeType::Regular, 2, date));
+        ineligible_dataset.set_employee(employee(2, "Ineligible", EmployeeType::Regular, JobId::from_u128(2), date));
 
-        let mut datasets = HashMap::from([(1, eligible_dataset), (2, ineligible_dataset)]);
+        let mut datasets = HashMap::from([(EmployeeId::from_u128(1), eligible_dataset), (EmployeeId::from_u128(2), ineligible_dataset)]);
 
         let ranked = matcher.employees_for_planned_shift(
             &planned_shift(job_id, date),
@@ -608,17 +610,17 @@ mod tests {
             &mut datasets,
         );
 
-        let ranked_ids: Vec<i32> = ranked.iter().map(|(id, _)| *id).collect();
-        assert!(ranked_ids.contains(&1));
-        assert!(!ranked_ids.contains(&2));
+        let ranked_ids: Vec<EmployeeId> = ranked.iter().map(|(id, _)| *id).collect();
+        assert!(ranked_ids.contains(&EmployeeId::from_u128(1)));
+        assert!(!ranked_ids.contains(&EmployeeId::from_u128(2)));
     }
 
     #[test]
     fn is_better_match_prefers_the_earlier_employee_type_in_the_sort_order() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let job = LaborStructure::new(
-            job_id,
+            job_id.into(),
             "Job",
             false,
             None,
@@ -630,7 +632,7 @@ mod tests {
             None,
         );
         let labor_structures = FakeLaborStructures {
-            by_id: HashMap::from([(job_id, job)]),
+            by_id: HashMap::from([(job_id.into(), job)]),
         };
 
         let current_user = FakeCurrentUser;
@@ -679,10 +681,10 @@ mod tests {
 
     #[test]
     fn eligible_employees_are_scheduled_and_ranked_then_the_added_shift_is_removed_afterward() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
-            by_id: HashMap::from([(job_id, job_with_sort_order(job_id, Vec::new()))]),
+            by_id: HashMap::from([(job_id.into(), job_with_sort_order(job_id, Vec::new()))]),
         };
         let current_user = FakeCurrentUser;
         let certifications = FakeCertifications;
@@ -706,7 +708,7 @@ mod tests {
             .with_date_range(DateRange::new(date, date));
         dataset2.set_employee(employee(2, "Two", EmployeeType::Regular, job_id, date));
 
-        let mut datasets = HashMap::from([(1, dataset1), (2, dataset2)]);
+        let mut datasets = HashMap::from([(EmployeeId::from_u128(1), dataset1), (EmployeeId::from_u128(2), dataset2)]);
 
         let ranked = matcher.employees_for_planned_shift(
             &planned_shift(job_id, date),
@@ -715,19 +717,19 @@ mod tests {
             &mut datasets,
         );
 
-        let ranked_ids: Vec<i32> = ranked.iter().map(|(id, _)| *id).collect();
-        assert!(ranked_ids.contains(&1));
-        assert!(ranked_ids.contains(&2));
-        assert!(datasets[&1].shifts().is_empty());
-        assert!(datasets[&2].shifts().is_empty());
+        let ranked_ids: Vec<EmployeeId> = ranked.iter().map(|(id, _)| *id).collect();
+        assert!(ranked_ids.contains(&EmployeeId::from_u128(1)));
+        assert!(ranked_ids.contains(&EmployeeId::from_u128(2)));
+        assert!(datasets[&EmployeeId::from_u128(1)].shifts().is_empty());
+        assert!(datasets[&EmployeeId::from_u128(2)].shifts().is_empty());
     }
 
     #[test]
     fn employees_with_overlapping_approved_time_off_are_excluded_unless_included() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
-            by_id: HashMap::from([(job_id, job_with_sort_order(job_id, Vec::new()))]),
+            by_id: HashMap::from([(job_id.into(), job_with_sort_order(job_id, Vec::new()))]),
         };
         let current_user = FakeCurrentUser;
         let certifications = FakeCertifications;
@@ -758,7 +760,7 @@ mod tests {
             job_id,
             date,
         ));
-        let mut excluding_datasets = HashMap::from([(1, excluding_dataset)]);
+        let mut excluding_datasets = HashMap::from([(EmployeeId::from_u128(1), excluding_dataset)]);
 
         let excluded = matcher.employees_for_planned_shift(
             &planned_shift(job_id, date),
@@ -778,7 +780,7 @@ mod tests {
             job_id,
             date,
         ));
-        let mut including_datasets = HashMap::from([(1, including_dataset)]);
+        let mut including_datasets = HashMap::from([(EmployeeId::from_u128(1), including_dataset)]);
 
         let included = matcher.employees_for_planned_shift(
             &planned_shift(job_id, date),
@@ -786,15 +788,15 @@ mod tests {
             true,
             &mut including_datasets,
         );
-        assert!(included.iter().any(|(id, _)| *id == 1));
+        assert!(included.iter().any(|(id, _)| *id == EmployeeId::from_u128(1)));
     }
 
     #[test]
     fn balance_schedules_prefers_the_employee_scheduled_longer_ago_on_the_same_job() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 3, 1);
         let job = LaborStructure::new(
-            job_id,
+            job_id.into(),
             "Job",
             true,
             None,
@@ -806,7 +808,7 @@ mod tests {
             None,
         );
         let labor_structures = FakeLaborStructures {
-            by_id: HashMap::from([(job_id, job)]),
+            by_id: HashMap::from([(job_id.into(), job)]),
         };
         let current_user = FakeCurrentUser;
         let certifications = FakeCertifications;
@@ -868,10 +870,10 @@ mod tests {
 
     #[test]
     fn is_better_match_returns_false_when_either_dataset_or_employee_is_missing() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
-            by_id: HashMap::from([(job_id, job_with_sort_order(job_id, Vec::new()))]),
+            by_id: HashMap::from([(job_id.into(), job_with_sort_order(job_id, Vec::new()))]),
         };
         let current_user = FakeCurrentUser;
         let certifications = FakeCertifications;
@@ -901,7 +903,7 @@ mod tests {
 
     #[test]
     fn is_better_match_returns_false_when_the_job_is_not_found() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::new(),
@@ -934,11 +936,11 @@ mod tests {
 
     #[test]
     fn is_better_match_hire_date_prefers_the_earlier_hire_date() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
-                job_id,
+                job_id.into(),
                 job_with_sort_order(
                     job_id,
                     vec![LaborStructureSortOrder::new(JobSortOrderType::HireDate)],
@@ -991,11 +993,11 @@ mod tests {
 
     #[test]
     fn is_better_match_skill_date_prefers_the_earlier_seniority_date() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
-                job_id,
+                job_id.into(),
                 job_with_sort_order(
                     job_id,
                     vec![LaborStructureSortOrder::new(JobSortOrderType::SkillDate)],
@@ -1048,11 +1050,11 @@ mod tests {
 
     #[test]
     fn is_better_match_skill_rank_prefers_the_lower_rank() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
-                job_id,
+                job_id.into(),
                 job_with_sort_order(
                     job_id,
                     vec![LaborStructureSortOrder::new(JobSortOrderType::SkillRank)],
@@ -1105,12 +1107,12 @@ mod tests {
 
     #[test]
     fn is_better_match_labor_structure_rank_prefers_the_lower_rank() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let labor_structure_id = 5;
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
-                job_id,
+                job_id.into(),
                 job_with_sort_order(
                     job_id,
                     vec![LaborStructureSortOrder::new(JobSortOrderType::LaborStructureRank)],
@@ -1141,7 +1143,7 @@ mod tests {
             date,
             0,
             true,
-            vec![EmployeeLaborStructure::new(labor_structure_id, 1, 1, true)],
+            vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(labor_structure_id), 1, 1, true)],
         ));
         let mut low_rank = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
         low_rank.set_employee(employee_with(
@@ -1153,22 +1155,22 @@ mod tests {
             date,
             0,
             true,
-            vec![EmployeeLaborStructure::new(labor_structure_id, 1, 5, true)],
+            vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(labor_structure_id), 1, 5, true)],
         ));
 
-        let shift = planned_shift(job_id, date).with_labor_structure_id(Some(labor_structure_id));
+        let shift = planned_shift(job_id, date).with_labor_structure_id(Some(LaborStructureId::from_u128(labor_structure_id)));
         assert!(matcher.is_better_match(&shift, Some(&top_rank), Some(&low_rank)));
         assert!(!matcher.is_better_match(&shift, Some(&low_rank), Some(&top_rank)));
     }
 
     #[test]
     fn is_better_match_labor_structure_rank_falls_back_to_order_no_when_ranks_are_equal() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let labor_structure_id = 5;
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
-                job_id,
+                job_id.into(),
                 job_with_sort_order(
                     job_id,
                     vec![LaborStructureSortOrder::new(JobSortOrderType::LaborStructureRank)],
@@ -1199,7 +1201,7 @@ mod tests {
             date,
             0,
             true,
-            vec![EmployeeLaborStructure::new(labor_structure_id, 1, 2, true)],
+            vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(labor_structure_id), 1, 2, true)],
         ));
         let mut low_order = ScheduleCalcDataSet::new(Vec::new(), Vec::new(), Default::default());
         low_order.set_employee(employee_with(
@@ -1211,21 +1213,21 @@ mod tests {
             date,
             0,
             true,
-            vec![EmployeeLaborStructure::new(labor_structure_id, 5, 2, true)],
+            vec![EmployeeLaborStructure::new(LaborStructureId::from_u128(labor_structure_id), 5, 2, true)],
         ));
 
-        let shift = planned_shift(job_id, date).with_labor_structure_id(Some(labor_structure_id));
+        let shift = planned_shift(job_id, date).with_labor_structure_id(Some(LaborStructureId::from_u128(labor_structure_id)));
         assert!(matcher.is_better_match(&shift, Some(&top_order), Some(&low_order)));
         assert!(!matcher.is_better_match(&shift, Some(&low_order), Some(&top_order)));
     }
 
     #[test]
     fn is_better_match_fulltime_prefers_fulltime_employees() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
-                job_id,
+                job_id.into(),
                 job_with_sort_order(
                     job_id,
                     vec![LaborStructureSortOrder::new(JobSortOrderType::Fulltime)],
@@ -1278,11 +1280,11 @@ mod tests {
 
     #[test]
     fn is_better_match_default_orders_by_name() {
-        let job_id = 1;
+        let job_id = JobId::from_u128(1);
         let date = LocalDate::of(2024, 1, 1);
         let labor_structures = FakeLaborStructures {
             by_id: HashMap::from([(
-                job_id,
+                job_id.into(),
                 job_with_sort_order(
                     job_id,
                     vec![LaborStructureSortOrder::new(JobSortOrderType::Default)],
