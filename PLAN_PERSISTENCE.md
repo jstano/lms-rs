@@ -186,7 +186,7 @@ Build and test after each crate. Don't run `cargo fmt` over a crate with no `rus
 - [x] `scheduler`: `PreScheduleJobclass` to `PreScheduleJob`; its job-level fields to `job_id`
 - [x] All crates: replace any other "jobclass" spelling with "job" (ports, modules, variables, comments)
 - [x] `workrules`: `Assignment*` to `LaborStructure*`; `assignment_id` to `labor_structure_id`
-- [ ] Update `DATA_MODEL.md` and `PARITY_AUDIT.md` files with the new names
+- [x] Update `DATA_MODEL.md` and `PARITY_AUDIT.md` files with the new names
 
 ## Phase 4: UUID IDs
 
@@ -229,6 +229,16 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-27: Phase 3, `.md` files. Phase 3 is done
+
+- Updated Rust names in the `DATA_MODEL.md` and `PARITY_AUDIT.md` files. Java names are unchanged.
+- In `planner` `DATA_MODEL.md`, also dropped the proposed `LaborLevel` and `Unit` entities and
+  `unit_id`, in favour of `LaborStructure.is_job`. The rest of that design was not checked against
+  `schema.xml`.
+- Not updated: `DATA_MODEL-original.md`, the `*_PLAN.md` files and `PERSISTENCE_ENTITIES.md`
+  (the last has a Phase 6 item).
+- Left: Phase 4 onward.
 
 ### 2026-12-27: Phase 3, `workrules`
 

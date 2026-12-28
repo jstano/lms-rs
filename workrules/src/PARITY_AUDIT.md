@@ -633,7 +633,7 @@ Missing, roughly in the order the recommended porting order needs them:
 - **`PayRateCalculator.getPeriodSalary(Employee, LocalDate)`** — a calculator
   service, not a DAO; used only by `AnnualSalaryOverHoursRegRateRuleImpl`. Not
   ported, not scoped in detail yet.
-- **`Assignment.getParentAssignment()`** (only `parent_assignment_id()` exists
+- **`Assignment.getParentAssignment()`** (only `parent_labor_structure_id()` exists
   today — needs either a resolving port or the caller doing the lookup) and
   **`Assignment.getEffectiveHourlyPayRate(LocalDate)`**. Read by
   `HomeDeptRegRateRuleImpl`, `HomeDeptOTRateRuleImpl`, `HomeDeptDTRateRuleImpl`,
@@ -740,8 +740,8 @@ half wrong**, the same lesson `hoursdistribution` left behind:
   already its own field (`EmployeeShift::worked_hours`), ported with the
   `TimeCard` surface and never revisited since.
 - **What genuinely needed adding**: `EmployeeShift.reg_rate` and
-  `.shift_category_id`; `AssignmentPayRate` plus
-  `Assignment::effective_hourly_pay_rate`; the `ShiftCategory` entity;
+  `.shift_category_id`; `LaborStructurePayRate` plus
+  `LaborStructure::effective_hourly_pay_rate`; the `ShiftCategory` entity;
   `Employee::effective_job_status`/`last_effective_job_status_for_period`
   (the job-specific siblings of the already-ported home-job methods).
 
@@ -761,10 +761,10 @@ still "the same job").
 
 ### Deliberate divergences (continued)
 
-54. **`AssignmentPayRate` resolves through the existing `AssignmentPort`, not
-    a new one.** `Assignment::effective_hourly_pay_rate` needs to walk the
-    parent-assignment chain exactly as `HomeDeptRegRateRuleImpl` already
-    needed `AssignmentPort` for; one port serves both.
+54. **`LaborStructurePayRate` resolves through the existing `LaborStructurePort`, not
+    a new one.** `LaborStructure::effective_hourly_pay_rate` needs to walk the
+    parent-node chain exactly as `HomeDeptRegRateRuleImpl` already
+    needed `LaborStructurePort` for; one port serves both.
 
 55. **`ShiftCategory` is carried by id only.** `EmployeeShift` stores
     `shift_category_id: Option<i32>`, the same shape as `job_id`, rather than
@@ -791,7 +791,7 @@ entries have an algorithm: `JobDTRateRuleImpl`, `HomeJobDTRateRuleImpl`,
 `HomeDeptDTRateRuleImpl`, `FLSADTRateRuleImpl`, `CommissionBasedDTRateRuleImpl`.
 Ported second, per the recommended order in "Scoping — the rate families":
 smallest family, and it needed nothing beyond what `regularrate` had already
-proven out (`AssignmentPort`, `MinWagePort`) plus `PropertyPort` and
+proven out (`LaborStructurePort`, `MinWagePort`) plus `PropertyPort` and
 `TimeCard::flsa_data_map`, both already in place from Wave 0/3.
 
 | Ported | Java spec cases |
@@ -941,8 +941,8 @@ left behind:
   plus the new [`AccrualTransaction`](crate::entity::accrual_transaction::AccrualTransaction)
   entity; [`HolidayDataPort`](crate::rules::ports::HolidayDataPort) plus the
   [`EligibleHours`](crate::rules::ports::EligibleHours) DTO; and
-  `EmployeeEarningPort::banked_rate_for_rule`. Everything else — `AssignmentPort`,
-  `MinWagePort`, `EarningTypePort`, `PropertyPort`, `Assignment::effective_hourly_pay_rate`,
+  `EmployeeEarningPort::banked_rate_for_rule`. Everything else — `LaborStructurePort`,
+  `MinWagePort`, `EarningTypePort`, `PropertyPort`, `LaborStructure::effective_hourly_pay_rate`,
   `Employee::home_employee_job_status`/`employee_job_status` — `regularrate`
   had already proved out.
 
@@ -2848,7 +2848,7 @@ the calculus — flag it if one appears.
 | `rules/rule_utils.rs` | `RuleUtils.getRuleSet`, `getSourcedRuleSets` |
 | `rules/dispatch.rs` | `RuleImplFactory`, `RuleConfigFactory` |
 | `rules/ports.rs` | `com.unifocus.watson.server.dao.*` |
-| `entity/{employee,property,assignment,employee_job_status,earning_type,employee_earning,hours_distribution}.rs` | the corresponding entities |
+| `entity/{employee,property,labor_structure,employee_job_status,earning_type,employee_earning,hours_distribution}.rs` | the corresponding entities |
 
 ### Findings
 
@@ -2895,7 +2895,7 @@ the calculus — flag it if one appears.
 ### DAO ports — partial by design
 
 **As of Wave 3, eight are defined** — the five Wave 0 started with
-(`PropertyDataPort`, `EarningTypePort`, `AssignmentPort`, `EmployeeEarningPort`,
+(`PropertyDataPort`, `EarningTypePort`, `LaborStructurePort`, `EmployeeEarningPort`,
 `EmployeeShiftPort`) plus `HolidayPort` and `EmployeeShiftConsecutiveDaysPort`,
 which `hoursdistribution` brought, and `MinWagePort`, which is not a DAO port at
 all (divergence 38). The remaining eleven DAOs are listed in `rules/ports.rs`
@@ -4275,7 +4275,7 @@ now carries a `priority` (it is the only config in the family that extends
   `ContractGuarantee` test draft assumed 20 hours for a bi-weekly period and got
   10; the Java was right.
 - **`ContractGuarantee`'s home-department test is identity on the parent
-  assignment** and the contract hours count the shift's *stored* `netHours`, not
+  labor structure** and the contract hours count the shift's *stored* `netHours`, not
   recomputed ones, while `ContractToFullTime` uses `ShiftUtil.getNetHours`.
 - **The runner clears three rule types**, not one: shift differential, hours
   distribution and post-calc. A shift-differential run discards the other two
@@ -4958,7 +4958,7 @@ framework every rule hangs off, plus the trivial rule:
   `RequestForPostPunchResponse`, `OfflinePostPunchRuleItem` and `TimekeepingEarning`.
 - **`shift_matcher`** — `PostPunchShiftMatcher`'s three flavours.
 - **`NoOpPostPunch`** and its config.
-- On `PunchLog`: the employee id and the job punched into (`emp_id`, `assignment_id`,
+- On `PunchLog`: the employee id and the job punched into (`emp_id`, `labor_structure_id`,
   both defaulting to empty/zero) and `set_punch_type`.
 
 13 new tests, 5 of them transcribed (`PostPunchResponseTest` 2, `PostPunchResponseDTOCreatorTest`
@@ -5058,7 +5058,7 @@ in tips an hour than the job's tip rate, it asks ACCEPT / ADD MORE TIPS; the ans
 I had planned `CertificationExpiration` alongside it; it needs a certification entity and port that
 do not exist yet, so it moves to a later slice.
 
-New surface: `AssignmentPayRate::tip_rate` and `Assignment::effective_tip_rate` (found the same way as
+New surface: `LaborStructurePayRate::tip_rate` and `LaborStructure::effective_tip_rate` (found the same way as
 the hourly rate, up the parent chain); `DefaultLocalePort` (the server's default language); and
 `common/json_resource_map.rs` — a lenient parser for the `{"en":"Hello"}` language-to-message settings
 (Java's `org.json.JSONObject` accepts single quotes, unquoted keys and bare values, as the specs
@@ -5076,7 +5076,7 @@ test over its 15-row table), `UnderReportedTipsOnOutRuleConfigTest` (2) and
 - **The matched shift must itself be error-free** (it is found by `PostPunchShiftMatcher`'s default
   flavour), but the pooled hours skip errored shifts independently.
 - **A job with no tip rate (zero) never prompts**; the rate is the effective one on the shift's date,
-  inherited from the parent assignment like the hourly rate.
+  inherited from the parent labor structure like the hourly rate.
 - **The message** is the `resourceMessageMap` entry for the server's *default language*, else
   `defaultMessage`. Only the language code counts (`es_ES` reads the `es` key).
 - **Config validation messages carry no rule-name prefix**, unlike most configs: `Default Message must
@@ -5096,8 +5096,8 @@ a shift without a meal break in time, up to two requests ask ENTER BREAK / DID N
 answers drive the clock and generate no earning. `RequestForPostPunchResponse` gained its
 `extra_data` map (`ExtraDataValue`: text, a possibly-null time, a number), which this rule fills.
 
-I had planned `AssignmentSelection` with it; it needs the labor-level tree (`getAssignmentsAndSubAssignments`,
-`getFullNameFromJob`), `EmployeeAssignment` and an `ActualAssignmentLogger` port, none of which exist,
+I had planned `LaborStructureSelection` with it; it needs the labor-level tree (`getAssignmentsAndSubAssignments`,
+`getFullNameFromJob`), `EmployeeLaborStructure` and an `ActualAssignmentLogger` port, none of which exist,
 so it moves to its own slice. 11 new tests; **6 transcribed**: `MissingMealBreakRuleImplTest` (its four
 `where:` groups) and `MissingMealBreakRuleConfigTest` (2).
 
@@ -5177,7 +5177,7 @@ and `stopDaysUntilExpiration` 15). On a switched-on punch it shows one OK-only m
 employee's certifications about to lapse. It also ports the one method it uses of
 `EmployeeCertificationValidator`, `hasJobStatusForCertificationOnDateInProperty`.
 
-New surface: `Assignment::certification_ids` (the certifications a job requires),
+New surface: `LaborStructure::certification_ids` (the certifications a job requires),
 `Employee::active_job_statuses_for_date` (every status in effect, not only the home one) and
 `CurrentPropertyIdPort` (the time clock's property id). 13 new tests (11 rule, 2 config); **7 transcribed**:
 `CertificationExpirationRuleImplTest` (its five cases, the first over IN and OUT) and
@@ -5201,7 +5201,7 @@ New surface: `Assignment::certification_ids` (the certifications a job requires)
 
 ### Deliberate divergences (continued)
 
-149. **A job status's property is its job's property** (`Assignment::property_id`): the Rust `EmployeeJobStatus`
+149. **A job status's property is its job's property** (`LaborStructure::property_id`): the Rust `EmployeeJobStatus`
      carries no property of its own, where Java's `getPropertyId()` reads the status's. They are the same in
      practice.
 
@@ -5300,9 +5300,9 @@ and `ScheduleValidationAttestationPostPunchRuleConfigTest` (defaults and validat
 ## `postpunch` — slice 9: `PostPunchRuleRunner` and the registry
 
 **`PostPunchRuleRunner`** (`rules/runner/post_punch.rs`, 88 Java lines) and **`PostPunchRegistry`**
-(dispatch for the eight ported rule classes; `missing()` lists `AssignmentSelectionPpr`). Also
-`AssignmentSelectionRuleConfig` (a `PriorityRuleConfig` with no settings of its own) so the runner can rank
-`AssignmentSelection` items even though the rule is not ported. 9 new tests (7 runner, 1 registry, 1 config);
+(dispatch for the eight ported rule classes; `missing()` lists `LaborStructureSelectionPpr`). Also
+`LaborStructureSelectionRuleConfig` (a `PriorityRuleConfig` with no settings of its own) so the runner can rank
+`LaborStructureSelection` items even though the rule is not ported. 9 new tests (7 runner, 1 registry, 1 config);
 **2 transcribed** from `PostPunchRuleRunnerTest`.
 
 For each punch in the batch, the runner finds the job (the punch's own, else the home job that day), resolves the
@@ -5328,39 +5328,39 @@ back later through `handle_response`, from the time-clock service.
 
 ### State of the family
 
-Eight of nine rules were ported by this point; `AssignmentSelection` followed in slice 10.
+Eight of nine rules were ported by this point; `LaborStructureSelection` followed in slice 10.
 
-## `postpunch` — slice 10: `AssignmentSelection`, completing the family
+## `postpunch` — slice 10: `LaborStructureSelection`, completing the family
 
-**`AssignmentSelection`** (`assignment_selection.rs`) and its registry entry; `PostPunchRegistry` now dispatches
-all nine classes (`missing()` is empty). On an IN or BACK into a job that has sub-assignments the employee may
-work, it asks "Please choose the assignment to log with your punch", the answers being each such assignment
+**`LaborStructureSelection`** (`labor_structure_selection.rs`) and its registry entry; `PostPunchRegistry` now dispatches
+all nine classes (`missing()` is empty). On an IN or BACK into a job that has nodes below it that the employee may
+work, it asks "Please choose the job to log with your punch", the answers being each such node
 (shown as its name path from the job, `job\ass6\sub`) plus **None**, which stands for the job itself. The chosen
-assignment is logged as the one actually worked, effective at the punch time; nothing is generated.
+labor structure is logged as the one actually worked, effective at the punch time; nothing is generated.
 
-New surface: on `Assignment`, the abbreviation, the job level flag, child ids, `assignments_and_sub_assignments`
-and `full_name_from_job`; the `EmployeeAssignment` entity and `Employee::assignments_employee_has_access_to`;
-`ActualAssignmentLogPort`; two `PostPunchError` variants. The Rust entity graph is one-way, so the tree is walked
-through `AssignmentPort` lookups of child and parent ids. 9 new tests (the rule's, the tree's and an extra config
+New surface: on `LaborStructure`, the abbreviation, the job level flag, child ids, `labor_structures_and_sub_labor_structures`
+and `full_name_from_job`; the `EmployeeLaborStructure` entity and `Employee::labor_structures_employee_has_access_to`;
+`ActualLaborStructureLogPort`; two `PostPunchError` variants. The Rust entity graph is one-way, so the tree is walked
+through `LaborStructurePort` lookups of child and parent ids. 9 new tests (the rule's, the tree's and an extra config
 test); **5 transcribed** — all five cases of `AssignmentSelectionRuleImplTest`.
 
 ### Findings
 
-- **The answers are the job's assignments at any depth that the employee holds an *active* `EmployeeAssignment`
+- **The answers are the job's descendants at any depth that the employee holds an *active* `EmployeeLaborStructure`
   for**, listed children first and then, child by child, each child's descendants (`getAssignmentsAndSubAssignments`),
-  so a sub-assignment follows its parent's siblings, not its parent.
-- **Names stop at the job level**: `getFullNameFromJob` uses each assignment's *abbreviation* when it has one and
-  walks up only until a job-level assignment, so the department above the job never appears.
-- **"None" carries the job's own id**, so choosing it logs the job itself as the actual assignment.
+  so a grandchild follows its parent's siblings, not its parent.
+- **Names stop at the job level**: `getFullNameFromJob` uses each node's *abbreviation* when it has one and
+  walks up only until a job-level node, so the department above the job never appears.
+- **"None" carries the job's own id**, so choosing it logs the job itself as the actual labor structure.
 - **The job is looked up before the punch type is checked**, and a punch naming no known job throws in Java
   (`assignmentsEmployeeHasAccessTo(null)`); here it asks nothing.
-- **`handleResponse` logs and returns no earning**; the answer's code is the assignment id (a non-numeric code throws
+- **`handleResponse` logs and returns no earning**; the answer's code is the labor structure id (a non-numeric code throws
   `NumberFormatException` in Java, an error here).
 
 ### Deliberate divergences (continued)
 
 153. **A punch naming an unknown job asks nothing** (and a response whose punch names one is
-     `PostPunchError::UnknownAssignment`) where Java dereferences null.
+     `PostPunchError::UnknownLaborStructure`) where Java dereferences null.
 
 ### State of the family
 

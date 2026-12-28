@@ -9,7 +9,7 @@
 
 - Confirmed via direct read of `KBI.java`: no cross-module Java dependency, legacy `int` PKs
   throughout, module-name is not a trap (the `engine` package is the real algorithm).
-- Id strategy: thin non-uuid newtypes (`KbiId`, `PropertyId`, `UnitId`, `KbiConfigId`,
+- Id strategy: thin non-uuid newtypes (`BusinessDriverId`, `PropertyId`, `BusinessDriverConfigId`,
   `StandardSetId`), diverging from `scheduler`'s bare-`i32` precedent — rationale in
   `DATA_MODEL.md` §1.
 - No Java test suite exists (`src/test/java`, `src/test/groovy` both empty) — deviation from the
@@ -19,7 +19,7 @@
 
 Ported `FormulaReader`, `Operation`/`AddOperation`/.../`ModulusOperation`, `KBICode`, `Function`
 (all ~15 dispatch targets), and `KBIFormula.parse()`/`calculateFast()` into
-`formula/{reader,operation,kbi_code,function,token,guard,context}.rs`. 26 unit tests, all green;
+`formula/{reader,operation,business_driver_code,function,token,guard,context}.rs`. 26 unit tests, all green;
 `cargo build --workspace` and `cargo clippy -p forecaster --all-targets` both clean (one intentional
 warning: `FormulaReader::next` is named to match `FormulaReader.next()` in Java, not
 `Iterator::next`).
@@ -33,15 +33,15 @@ Findings / deliberate deviations, in order of how much they matter:
   position (already past the call's closing paren, into whatever formula text follows) and
   unconditionally overwrite the default. The 1-/2-argument shortcut therefore either throws
   `NumberFormatException` or silently misparses trailing formula text — a latent bug, not a
-  documented feature. The Rust port (`function.rs::parse_read_labor_kbi`/`parse_read_budget_kbi`)
+  documented feature. The Rust port (`function.rs::parse_read_labor_business_driver`/`parse_read_budget_business_driver`)
   requires the full argument form and does not special-case the shortcut, matching what the Java
   engine actually does at runtime rather than what its javadoc claims.
-- **KBI-id resolution moved from parse time to evaluate time.** Java's `KBICode` prefers
+- **Business-driver-id resolution moved from parse time to evaluate time.** Java's `KBICode` prefers
   `KBIList.getKBI(code)` and falls back to a raw SQL query; `ReadLaborKBIFunction`/
   `ReadBudgetKBIFunction`/`SameDayLastMonthFunction`/`PastAverageFunction` instead *always* run that
   SQL query, and do so eagerly from inside their constructors (i.e., during formula *parsing*).
-  Since Phase 1 must stay DB-free, all five now resolve their referenced KBI id through
-  `FormulaContext::kbi_id_for_code` at evaluation time instead — the same trait method, called at a
+  Since Phase 1 must stay DB-free, all five now resolve their referenced business driver id through
+  `FormulaContext::business_driver_id_for_code` at evaluation time instead — the same trait method, called at a
   different point in the pipeline. No behavioral difference once Phase 3 backs the trait, since
   Java's own `KBIList`-first path already amounts to "resolve on demand."
 - **`DAYSINPERIOD` is a Java no-op, preserved as one.** `DaysInPeriodFunction.calculate()` always
@@ -50,7 +50,7 @@ Findings / deliberate deviations, in order of how much they matter:
   a literal translation of dead-looking-but-real behavior.
 - **`@STAT` / `StatisticalFunction` is not ported.** It is never reachable from
   `Function.createFunction`'s dispatch chain in the Java source — confirmed dead code.
-- **Three DB-backed read paths collapsed into one `FormulaContext::read_kbi_stat_value` method.**
+- **Three DB-backed read paths collapsed into one `FormulaContext::read_business_driver_stat_value` method.**
   `KBICode.calculate`, `ReadLaborKBIFunction.calculate`, and `SameDayLastMonthFunction.calculate`
   each independently implement "read the override value, else the per-stat-type value, defaulting
   to 0.0" — `ReadLaborKBIFunction`/`SameDayLastMonthFunction` additionally branch on the concrete
@@ -70,17 +70,17 @@ Findings / deliberate deviations, in order of how much they matter:
   wired into `evaluate()`.** Tracing the actual Java re-entrancy path shows the guard only matters
   at `CalculatedKBI.computeValue()` calling back into its own cached `KBIFormula.calculate()`
   through a `#code` reference resolved by `KBIList.getKBI` — nothing in the pure formula
-  AST/evaluator itself re-enters a KBI's own computation (`KBICode`/`Function` only read already-
+  AST/evaluator itself re-enters a business driver's own computation (`KBICode`/`Function` only read already-
   materialized values through `FormulaContext`). `FormulaGuard` is ready (tested: direct recursion,
-  release-then-reenter, unrelated KBIs don't collide) for Phase 2 to thread through
-  `Kbi::compute_value` once that method exists, rather than wiring it in prematurely here.
+  release-then-reenter, unrelated business drivers don't collide) for Phase 2 to thread through
+  `BusinessDriver::compute_value` once that method exists, rather than wiring it in prematurely here.
 
-## Phase 2 — KBI domain + statistical analyzers
+## Phase 2 — business driver domain + statistical analyzers
 
-Ported the `KbiType`/`KbiMode`/`StatOpType` enums (`kbi/{kbi_type,kbi_mode,stat_op_type}.rs`), the
-`StatKbiType`/`StatRelatedKbi`/`StatKbi` trio (`kbi/stat_kbi.rs`), the `Kbi` domain enum
-(`kbi/domain.rs`), and the full statistical-analyzer stack (`analyzers/{row_data,stats,rstats,taes,
-past_average,percent_of_base,statistical_kbi_analyzer,regression}.rs`). 74 unit tests total (up
+Ported the `BusinessDriverType`/`BusinessDriverMode`/`StatOpType` enums (`business_driver/{business_driver_type,business_driver_mode,stat_op_type}.rs`), the
+`BusinessDriverStatType`/`StatRelatedBusinessDriver`/`StatBusinessDriver` trio (`business_driver/stat_business_driver.rs`), the `BusinessDriver` domain enum
+(`business_driver/domain.rs`), and the full statistical-analyzer stack (`analyzers/{row_data,stats,rstats,taes,
+past_average,percent_of_base,statistical_business_driver_analyzer,regression}.rs`). 74 unit tests total (up
 from Phase 1's 26), all green; `cargo build --workspace` clean.
 
 Findings / deliberate deviations, roughly in order of how much they matter:
@@ -89,7 +89,7 @@ Findings / deliberate deviations, roughly in order of how much they matter:
   description assumed.** The plan grouped `RegressionAnalyzer` with `RStats`/`TAESCalculator` under
   "pure numeric algorithms." Reading `RegressionAnalyzer.java`/`RowData.java` directly shows nearly
   every branch reads through `KBIReaderWriter`/`LaborKBIReaderWriter` (season/environment lookups,
-  four different KBI-value read paths, `readKBIStatData`). It is ported in full regardless —
+  four different business-driver-value read paths, `readKBIStatData`). It is ported in full regardless —
   `analyzers/regression.rs`'s `RegressionLookupPort` trait has one method per DB access surface
   (`DATA_MODEL.md` §3's "narrow port trait" treatment), and `RegressionAnalyzer::calculate` mirrors
   the Java control flow line-for-line, including the compress-loop/outlier-rejection/
@@ -107,9 +107,9 @@ Findings / deliberate deviations, roughly in order of how much they matter:
   code and was not ported — the same precedent `formula::context` already established in Phase 1.
 - **`INDEPENDENT_VALUE_OVERRIDE_QUIRK` (`analyzers/regression.rs`).** In
   `RegressionAnalyzer.calculate`'s independent-value-lookup block, the non-actual-mode branch for a
-  related KBI that is *not* the analyzed KBI still calls `kbiReaderWriter.readKBIOverrideValue(kbi,
-  date)` — the analyzed KBI's own override, not the related KBI's. Looks like a copy-paste bug
-  (every sibling branch is keyed off whichever KBI is actually in scope) but it's what production
+  related business driver that is *not* the analyzed business driver still calls `kbiReaderWriter.readKBIOverrideValue(kbi,
+  date)` — the analyzed business driver's own override, not the related business driver's. Looks like a copy-paste bug
+  (every sibling branch is keyed off whichever business driver is actually in scope) but it's what production
   runs today; ported verbatim, flagged with a doc comment at the call site rather than "fixed."
 - **`RStats.gaussJordan`'s row-swap bug ported verbatim, not fixed.** Java's row-swap loop reads
   `invary[row * numCol + 1]` — a literal `1` instead of the loop variable `l` — so every swapped
@@ -131,24 +131,24 @@ Findings / deliberate deviations, roughly in order of how much they matter:
   real `TaesLookupPort`.
 - **`StatKBI.numberDataPoints` is dead state, kept for documentation only.** `StatKBI` has a
   getter/setter for it (implying a `PAST_AVERAGE` stat mode), but `StatKBIType` only has
-  `TAES`/`REGRESSION` variants, and `StatisticalKBI.load()` never sets it. `kbi::StatKbi` carries
+  `TAES`/`REGRESSION` variants, and `StatisticalKBI.load()` never sets it. `business_driver::StatBusinessDriver` carries
   the field with a doc comment explaining why it's unused rather than dropping it silently.
-- **`Kbi::compute_value` is not implemented.** Every `KBI` subtype's `computeValue()` override in
+- **`BusinessDriver::compute_value` is not implemented.** Every `KBI` subtype's `computeValue()` override in
   Java does nothing but delegate to a `KBIReaderWriter` method (`computeInputKBI`/
   `computeCalculatedKBI`/etc.) — that's the Phase 3/4 I/O boundary, not domain logic. What's pure —
-  `isEditableKBI`/`isDanglingKBI`/`isOpen` — is ported in `kbi/domain.rs`; `compute_value` itself
+  `isEditableKBI`/`isDanglingKBI`/`isOpen` — is ported in `business_driver/domain.rs`; `compute_value` itself
   waits for Phase 4's orchestrator to have real ports to dispatch through.
 - **`ForecastMode` is still not ported**, per `DATA_MODEL.md` §2's original Phase 4 scoping.
   `RegressionAnalyzer`'s one dependency on it (`getMode() == ForecastMode.ACTUAL`) is modeled as a
   single `RegressionLookupPort::is_actual_mode() -> bool` instead of pulling the whole enum forward.
-- **`PercentOfBaseKbiAnalyzer` drops Java's `computing` recursion guard.** That flag only guards the
+- **`PercentOfBaseBusinessDriverAnalyzer` drops Java's `computing` recursion guard.** That flag only guards the
   budget-mode branch's recursive `baseKBI.computeValue(...)` call, which collapsed into
-  `PercentOfBaseLookupPort::read_base_kbi_value` (per the `LaborKBIReaderWriter`-only
+  `PercentOfBaseLookupPort::read_base_business_driver_value` (per the `LaborKBIReaderWriter`-only
   simplification) — there's no recursion left at this layer to guard.
 - **`StatisticalKBIAnalyzer`'s only DB dependency is `KBIReaderWriter.getDates()` → `TDatePeriod
   .getAbsoluteDayIndex`**, collapsed into one `StatisticalDispatch::absolute_day_index` port method
-  (`analyzers/statistical_kbi_analyzer.rs`). The dispatch decision itself (TAES vs. regression,
-  which related-KBI list to hand off) is a plain match, ported and tested directly — no fake needed
+  (`analyzers/statistical_business_driver_analyzer.rs`). The dispatch decision itself (TAES vs. regression,
+  which related-business driver list to hand off) is a plain match, ported and tested directly — no fake needed
   beyond the index lookup.
 
 Deferred to Phase 3 (needs the real port implementations to exercise beyond a mock):
@@ -159,18 +159,18 @@ Deferred to Phase 3 (needs the real port implementations to exercise beyond a mo
 
 Ported `KBI.load()`'s SQL-issuing steps and `KBIReaderWriter`/`LaborKBIReaderWriter`'s
 mode-dependent value read/write selection logic on top of four narrow port traits
-(`io/ports.rs`), plus supporting types `KbiStatData` (`io/kbi_stat_data.rs`), `ForecastMode`
+(`io/ports.rs`), plus supporting types `BusinessDriverStatData` (`io/business_driver_stat_data.rs`), `ForecastMode`
 (`io/forecast_mode.rs`), and `FnyPeriod` (`io/financial_year_period.rs`). 25 new unit tests (74 →
 99 total), all green; `cargo build --workspace` clean.
 
 Findings / deliberate deviations:
 
-- **`RevenueCenterConfigPort`/`MarketSegmentConfigPort` collapsed into one `KbiLoaderPort`.**
+- **`RevenueCenterConfigPort`/`MarketSegmentConfigPort` collapsed into one `BusinessDriverLoaderPort`.**
   `PLAN_FORECASTER.md`'s Phase 3 checklist named these as two separate port traits (mirroring the
   plan's original guess at `LaborKBIReaderWriter`'s query surfaces). Reading `KBI.java` directly
-  shows they're only ever called together, from `KBI.load()`, to populate one KBI's rooms/
+  shows they're only ever called together, from `KBI.load()`, to populate one business driver's rooms/
   departures/revenue-center/days-open flags in sequence (`setRoomsFlags` → `setRevenueFlags` →
-  `loadDaysOpen`) — modeled as `KbiLoaderPort`'s three methods plus `load_kbi_flags` in
+  `loadDaysOpen`) — modeled as `BusinessDriverLoaderPort`'s three methods plus `load_business_driver_flags` in
   `io/loader.rs`, which reproduces the exact call sequence (`setRevenueFlags` only runs
   `if (!isRoomsKBI)`, and `loadDaysOpen` only runs if a `RevenueCenterPeriod` row was found).
 - **`CalendarPlanPort` stays deferred to Phase 4.** It backs `ForecastThread.checkRevenueCenters`
@@ -182,86 +182,86 @@ Findings / deliberate deviations:
   on every `ForecastMode` variant directly (6-way branches in both directions), so there was no way
   to port "the mode-dependent read/write selection logic" (Phase 3's own checklist item) without
   the enum. `io/forecast_mode.rs` notes the deviation from `DATA_MODEL.md`.
-- **`Kbi::compute_value` still isn't implemented** (Phase 4, since every Java `KBI` subtype's
+- **`BusinessDriver::compute_value` still isn't implemented** (Phase 4, since every Java `KBI` subtype's
   `computeValue()` override just delegates to a formula/analyzer that Phase 4's orchestrator
-  assembles). `KbiReaderWriter::read_kbi_value` takes the `kbi.computeValue(date, statType)` call
-  as a `compute` closure parameter instead of calling into `Kbi` directly — same shape as Phase 2's
+  assembles). `BusinessDriverReaderWriter::read_business_driver_value` takes the `kbi.computeValue(date, statType)` call
+  as a `compute` closure parameter instead of calling into `BusinessDriver` directly — same shape as Phase 2's
   analyzer ports taking DB reads as trait methods rather than blocking on a concrete
   implementation.
-- **The "KBI stat value was zeroed out" sanity check in `writeKBIValue` (Java lines ~296-323) is
+- **The "business driver stat value was zeroed out" sanity check in `writeKBIValue` (Java lines ~296-323) is
   not ported.** It's a debug `System.out.println` block wrapped in `try { ... throw new
   RuntimeException(...) } catch (Exception e) { e.printStackTrace(); }` — the exception it throws
   is caught and swallowed one line later, so it has zero effect on control flow or persisted state.
   Not modeling dead diagnostic scaffolding matches the precedent from Phase 1's dead `@STAT`
   formula branch.
-- **`recordExists`/insert-vs-update branching folded into `KbiStatWriterPort::write_kbi_stat_data`
+- **`recordExists`/insert-vs-update branching folded into `BusinessDriverStatWriterPort::write_business_driver_stat_data`
   as one method**, not exposed as a separate port method. `LaborKBIReaderWriter.writeKBIStatData`
   treats "does a row exist" purely as an implementation detail of its own upsert (the exists-check
   query only ever gets called from inside that one method) — same "one port method per DB access
   surface, not per query" precedent `scheduler`'s save-style ports set.
 - **`KBIReaderWriter.getKBIStatData`/`putKBIStatData` (the `kbiValueMap` cache) modeled as a plain
-  `HashMap<(i32, LocalDate), KbiStatData>` field on the new `KbiReaderWriter` struct**, keyed by
-  raw `kbiID` rather than `KbiId` (a tuple map key needs `Eq + Hash`, which `KbiId` already derives
-  — using the raw `i32` was just simpler for the key tuple and costs nothing since `KbiId` is a
+  `HashMap<(i32, LocalDate), BusinessDriverStatData>` field on the new `BusinessDriverReaderWriter` struct**, keyed by
+  raw `kbiID` rather than `BusinessDriverId` (a tuple map key needs `Eq + Hash`, which `BusinessDriverId` already derives
+  — using the raw `i32` was just simpler for the key tuple and costs nothing since `BusinessDriverId` is a
   thin newtype).
-- **`day_of_week`/date-range-start passed as explicit parameters to `read_kbi_value`**, not
-  computed from `LocalDate`/a `TDatePeriod` internally — same treatment `KbiRecord::is_open`/
-  `StatisticalKbiData::is_taes_kbi` already established in Phase 2 (`TDate.dayOfWeek()`→`i32`
+- **`day_of_week`/date-range-start passed as explicit parameters to `read_business_driver_value`**, not
+  computed from `LocalDate`/a `TDatePeriod` internally — same treatment `BusinessDriverRecord::is_open`/
+  `StatisticalBusinessDriverData::is_taes_business_driver` already established in Phase 2 (`TDate.dayOfWeek()`→`i32`
   conversion and the forecast date range are Phase 4 orchestrator concerns).
 - **`find_period_for_date`'s "date has an `FNYPeriod` but no period within the first `numPeriods`
   matches" case returns `None`, matching Java's fall-through-with-`periodNo`-still-`0`, not an
   error.** Flagged in the function's doc comment since callers (Phase 4) must map `None` back to
-  period `0`, not skip the KBI, to match `computePercentOfBaseKBI`'s behavior exactly (the Java
+  period `0`, not skip the business driver, to match `computePercentOfBaseKBI`'s behavior exactly (the Java
   loop never resets `periodNo` from its initial value).
 
-Deferred to Phase 4: `CalendarPlanPort`, `Kbi::compute_value`, and wiring `KbiReaderWriter`'s
-`compute` closures to real `Kbi`/formula/analyzer calls.
+Deferred to Phase 4: `CalendarPlanPort`, `BusinessDriver::compute_value`, and wiring `BusinessDriverReaderWriter`'s
+`compute` closures to real `BusinessDriver`/formula/analyzer calls.
 
 ## Phase 4 — Orchestrator
 
 Ported `ForecastThread.run()`/`processKBIs`/`processKBI`/`checkMarketSegments`/`checkRevenueCenters`/
 `getKbiSetIdForStandardSetId` as plain functions (`engine::orchestrator::{run_forecast,
-process_kbis, process_kbi, check_market_segments, check_revenue_centers}`), plus `Kbi::compute_value`
-(`engine::compute::compute_kbi_value`, dispatching to the Phase 1 formula evaluator and Phase 2
-analyzers — the piece every earlier phase deferred), `KBIList` (`engine::kbi_list::KbiList`), and
-three new orchestrator-level port traits (`engine::ports::{KbiSetPort, MarketSegmentCheckPort,
+process_business_drivers, process_business_driver, check_market_segments, check_revenue_centers}`), plus `BusinessDriver::compute_value`
+(`engine::compute::compute_business_driver_value`, dispatching to the Phase 1 formula evaluator and Phase 2
+analyzers — the piece every earlier phase deferred), `KBIList` (`engine::business_driver_list::BusinessDriverList`), and
+three new orchestrator-level port traits (`engine::ports::{BusinessDriverSetPort, MarketSegmentCheckPort,
 RevenueCenterCheckPort}`, distinct from `io::ports`'s `KBIReaderWriter`-level surfaces). 8 new unit
 tests (99 → 107 total, `analyzers`' 3 pre-existing `taes` tests plus Phase 4's `java_day_of_week`,
-`KbiList`, and the four `check_market_segments`/`check_revenue_centers` tests), all green; `cargo
+`BusinessDriverList`, and the four `check_market_segments`/`check_revenue_centers` tests), all green; `cargo
 build --workspace` clean.
 
 Findings / deliberate deviations, roughly in order of how much they matter:
 
-- **`read_kbi_value`'s return type and `compute` closure changed from `f64` to `Option<f64>`,
+- **`read_business_driver_value`'s return type and `compute` closure changed from `f64` to `Option<f64>`,
   amending Phase 3's signature.** Reading `KBIReaderWriter.readKBIValue`/`KBI.computeValue` closely
   while wiring the real `compute` callback in shows `computeValue()` is a genuinely nullable
   `Double` in Java — `RegressionAnalyzer.calculate`/`TAESAnalyzer.calculate` can both return `null`
-  (a mis-configured regression with zero independent variables; no recent actuals for a TAES KBI),
+  (a mis-configured regression with zero independent variables; no recent actuals for a TAES business driver),
   and that `null` propagates all the way through `readKBIValue`'s own return value. Phase 3's
-  `KbiReaderWriter::read_kbi_value` (`io/reader_writer.rs`) originally always wrapped `compute`'s
+  `BusinessDriverReaderWriter::read_business_driver_value` (`io/reader_writer.rs`) originally always wrapped `compute`'s
   result in `Some(...)`, which cannot represent this. Both the `compute` closure's return type and
-  `read_kbi_value`'s own return type are now `Result<Option<f64>, ForecasterError>`; the four
+  `read_business_driver_value`'s own return type are now `Result<Option<f64>, ForecasterError>`; the four
   existing Phase 3 unit tests were updated to the new shape (`Ok(Some(7.0))` etc.) and one new test
   (`compute_returning_none_propagates_as_none`) covers the previously-unrepresentable case.
-  `write_kbi_value`'s signature already took `value: Option<f64>` and needed no change.
-- **`KbiSetPort::load_kbi_list` hands back fully-built `Kbi` domain objects, not raw rows.** There
+  `write_business_driver_value`'s signature already took `value: Option<f64>` and needed no change.
+- **`BusinessDriverSetPort::load_business_driver_list` hands back fully-built `BusinessDriver` domain objects, not raw rows.** There
   is no `TRecordset` equivalent in this crate (the "no persistence layer of its own" stance
   `PLAN_FORECASTER.md`'s Verification section sets, same as `scheduler`), so the multi-table load
   `KBIList.loadKBIs`/`KBI.createKBI`/each subtype's own `load()` override performs (`KBIConfig`/
   `KBIBudgetConfig`/`KBILaborConfig`/`KBIConfigFormula`/`KBIConfigStatistical`/`KBIConfigTAES`/
   `KBIConfigRegression`/`KBIConfigPercent`, plus `KBI.load()`'s flag loading) collapses into one
-  port method returning `Vec<Kbi>` — the same "port returns the parsed domain type, not raw
-  columns" precedent `KbiStatReaderPort::read_kbi_stat_data` already set in Phase 3.
-  `KBIList.loadBasisForPercentOfBaseKBIs` needs no separate modeling: `PercentOfBaseKbiData
-  ::base_kbi_id` (an id, not a `KBI` object reference) is all `PercentOfBaseLookupPort
-  ::read_base_kbi_value` (Phase 2) ever needed.
-- **`compute_kbi_value`'s Input-KBI branch reads through the port directly, bypassing
-  `KbiReaderWriter`'s cache.** `computeInputKBI` calls `readKBIStatData(kbi, date)`, which in Java
+  port method returning `Vec<BusinessDriver>` — the same "port returns the parsed domain type, not raw
+  columns" precedent `BusinessDriverStatReaderPort::read_business_driver_stat_data` already set in Phase 3.
+  `KBIList.loadBasisForPercentOfBaseKBIs` needs no separate modeling: `PercentOfBaseBusinessDriverData
+  ::base_business_driver_id` (an id, not a `KBI` object reference) is all `PercentOfBaseLookupPort
+  ::read_base_business_driver_value` (Phase 2) ever needed.
+- **`compute_business_driver_value`'s Input-business driver branch reads through the port directly, bypassing
+  `BusinessDriverReaderWriter`'s cache.** `computeInputKBI` calls `readKBIStatData(kbi, date)`, which in Java
   is itself cache-then-DB (`LaborKBIReaderWriter`'s `getKBIStatData`/DB-read/`putKBIStatData`
-  sequence) — the same cache `read_kbi_value` already checked immediately before falling through to
-  `compute`. The `compute` closure passed into `read_kbi_value` doesn't have mutable access to that
+  sequence) — the same cache `read_business_driver_value` already checked immediately before falling through to
+  `compute`. The `compute` closure passed into `read_business_driver_value` doesn't have mutable access to that
   cache (it's a private field on `&mut self`, and the closure only captures `&ComputeContext`), so
-  `compute_kbi_value`'s Input branch calls `KbiStatReaderPort::read_kbi_stat_data` directly. This
+  `compute_business_driver_value`'s Input branch calls `BusinessDriverStatReaderPort::read_business_driver_stat_data` directly. This
   re-reads the same idempotent row a second time in the worst case rather than reusing a
   freshly-populated cache entry — a performance-only difference once a real cache-aware port
   implementation exists, not a behavioral one.
@@ -280,16 +280,16 @@ Findings / deliberate deviations, roughly in order of how much they matter:
   zero every occurrence of that weekday across the forecast range but doesn't; production runs this
   today, so it's ported as-is (`check_revenue_centers`, with a dedicated regression test:
   `revenue_centers_period_day_quirk_only_zeroes_the_first_matching_date`).
-- **`checkMarketSegments`'s departures-KBI write is unconditional, not gated behind the
+- **`checkMarketSegments`'s departures-business driver write is unconditional, not gated behind the
   `departs < 0.0` branch** — only the rooms/arrivals rewrites are inside that `if`; the departures
-  write at the bottom of the Java method runs whenever a departures KBI exists, regardless of which
+  write at the bottom of the Java method runs whenever a departures business driver exists, regardless of which
   branches fired above. Easy to misread on a first pass (an earlier draft of this port's own test
   suite got it backwards); `market_segments_caps_arrivals_at_rooms_without_touching_departures_when_nonnegative`'s
   doc comment calls this out explicitly.
 - **`ForecastMode.ACTUAL && kbi.getKBIType() == CALCULATED && kbi.getKBIType() == CALCULATED`**
   (`processKBIs`'s last `else if`) is Java's literal, redundant-but-harmless condition (the same
   clause repeated by copy-paste); ported as the single check it actually reduces to
-  (`record.kbi_type == KbiType::Calculated`).
+  (`record.business_driver_type == BusinessDriverType::Calculated`).
 - **`java_day_of_week`** (`engine/compute.rs`) is a new conversion helper, not a Java method port:
   `joda_rs::LocalDate::day_of_week()` is ISO-based (Monday = 1..Sunday = 7), but every Java call
   site this crate touches (`KBI.daysOpen`, `RevenueCenterPeriodDay`/`CalendarPlan`'s `Sun`-first

@@ -38,9 +38,9 @@ this and settled on bare `i32` with no newtype wrapper (see `workrules/src/entit
 e.g. `fn employee_id(&self) -> i32`). `scheduler` follows that precedent, not `planner`'s:
 
 - `JobId` = `i32` (an `Assignment`'s id, when that assignment is a job leaf — `Assignment` and
-  "job" are the same Java type; Rust may still want a `JobId`/`AssignmentId` distinction at the
-  type level, TBD when `Assignment` itself is ported)
-- `AssignmentId` = `i32`
+  "job" are the same Java type; Rust may still want a `JobId`/`LaborStructureId` distinction at the
+  type level, TBD when `LaborStructure` itself is ported)
+- `LaborStructureId` = `i32`
 - `EmployeeId` = `i32`
 - `PlannedShiftId` = `i32`
 - `EmployeeShiftId` = `i32`
@@ -161,7 +161,7 @@ get-or-insert (lazy map population — matches Rust `entry().or_insert_with()`);
 
 | Field | Type | Notes |
 |---|---|---|
-| `job` | `Assignment` (job) | `Job` reference — see §3 |
+| `job` | `LaborStructure` (job) | `Job` reference — see §3 |
 | `projected_hours` | `HoursByDate` | owned, always-present |
 | `scheduled_hours` | `HoursByDate` | owned, always-present |
 | `planned_shifts` | `Vec<PlannedShift>` | |
@@ -203,9 +203,9 @@ Phase 1 — these sorts can't be ported until that wave lands).
 | `pre_schedule_check_overtime` | `f64` | default `0.0`, set via `store_pre_schedule_check_overtime(date_range)` from `data_set.getOvertimeForDateRange` |
 
 Methods of note: `has_job_at_any_level`/`has_job_at_level` read `EmployeeJobStatus` (not modeled
-yet); `get_min_hours_off`/`get_min_days_off` walk the assignment's parent chain when the employee
+yet); `get_min_hours_off`/`get_min_days_off` walk the labor structure's parent chain when the employee
 itself has no override — same nullable-walk-up-the-tree shape as `Assignment`'s own
-`getMinHoursOff`/`getMinDaysOff`, i.e. employee override wins, else assignment-chain override,
+`getMinHoursOff`/`getMinDaysOff`, i.e. employee override wins, else labor-structure-chain override,
 else a hardcoded default (`0.0`/`0`); `get_effective_available_hours_for_date` starts from
 `HOURS_PER_DAY` (24.0) and subtracts required-off `AvailPeriod` durations for that date — note this
 is calendar hours, not a working-hours default, easy to misport.
@@ -245,7 +245,7 @@ type's doc), so the ported type carries `employee_id`, not an `EmployeeData` ref
 |---|---|---|
 | `employee_id` | `i32` | flattened, not an owned/live `EmployeeData` reference — see above |
 | `job_id` | `Option<i32>` | may be `None` — `job(shift_date, employee)` falls back to the employee's *home* job status on that date when so |
-| `assignment_id` | `Option<i32>` | **corrected from a non-optional `i32`** — `PlannedShiftMatcher` (this wave's first real consumer) explicitly null-checks it |
+| `labor_structure_id` | `Option<i32>` | **corrected from a non-optional `i32`** — `PlannedShiftMatcher` (this wave's first real consumer) explicitly null-checks it |
 | `day_of_week` | `joda_rs::DayOfWeek` | |
 | `start_time`/`end_time` | `joda_rs::LocalTime` | Java builds an intermediate `TimeRange`; ported as the two raw times directly, no intermediate type |
 | `duration` | `f64` | no `TDouble` rounding involved anywhere downstream of this field |
@@ -328,7 +328,7 @@ compare start time — no assumption the input list is sorted), `has_time_off_on
 logic — the two `getLastScheduledDate`/`getLastTimeOffDate` private helpers have subtly different
 "before" semantics for the time-off case: an in-progress time-off period spanning `shift_date`
 collapses to `shift_date.minusDays(1)` rather than its own end date), `has_shift_with_job_on_date`,
-`has_shift_with_assignment_on_date`,
+`has_shift_with_labor_structure_on_date`,
 `determine_consecutive_days_prior_dates`/`determine_consecutive_days_future_dates` (bounded walk up
 to `min_days_off` days looking for a run of consecutive scheduled days). This class is a strong
 candidate for parity tests once ported — the date-walking logic is exactly the kind of thing that's

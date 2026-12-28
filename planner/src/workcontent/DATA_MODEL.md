@@ -24,14 +24,14 @@ schedulable shift blocks), and every intermediate calculation can be captured in
 
 ```
 PlannerModel
-  └─ for each Job (leaf Assignment in the labor-level tree)
-       └─ resolve PlannerSettings (Assignment-level → Property-level → inherited/merged)
+  └─ for each Job (a job-level node of the labor structure tree)
+       └─ resolve PlannerSettings (labor-structure-level → Property-level → inherited/merged)
             └─ dispatch on StandardType
                  ├─ NONE      → no-op
                  ├─ BASIC     → non-flowed distribution over ShiftRelatedStandard/TaskStandard
                  ├─ ADVANCED  → business-driver-driven flow/spread/recurring-task distribution engine
                  └─ SALARIED  → fixed hours-per-week/year calculation
-            └─ recurse into child Assignments beneath this Job
+            └─ recurse into the LaborStructure nodes beneath this Job
        └─ [optional] record every step into WorkContentLog (audit)
        └─ produce WorkContent[] / LaborData[]
             └─ (downstream) PlannedShiftCreator → PlannedShift[] → PlannedShiftWorkContent links
@@ -48,7 +48,7 @@ exists in Rust and only makes sense for the non-flowed path):
 |---|---|---|
 | `NONE` | `NONE` | No-op. |
 | `BASIC` | `SIMPLE_NON_FLOWED` | Builds `WorkContent` directly from standards using a fixed `NonFlowedDistributionMethod` (`BEGINNING`/`MIDDLE`/`END`/`EVEN`/`VARYING`) — no business driver flow curve needed. |
-| `ADVANCED` | `KBI_RELATED` | Full engine: resolves business driver volume per date/environment, looks up the matching standard range/value, distributes it across time periods via a `DistributionSchedule`/`Distributor` keyed by `DistributionMethod`, applies breaks, collapses into `WorkContent` blocks per `PlanType`. |
+| `ADVANCED` | `KBI_RELATED` | Full engine: resolves business driver volume per date/environment, looks up the matching standard range/value, distributes it across time periods via a `FlowPlan`/`Distributor` keyed by `DistributionMethod`, applies breaks, collapses into `WorkContent` blocks per `PlanType`. |
 | `SALARIED` | `SALARIED` | Already implemented in Rust — sums `hours_per_week`/`hours_per_year`/`vacation_hours_per_year` per `SalaryMode` into `LaborData`. |
 
 ---
@@ -67,9 +67,9 @@ Conventions used throughout:
 
 #### `Property`
 *Java: `Property.java`* — root aggregate for a physical location; owns calendars, environments,
-units, standard sets, shift categories, revenue centers, business drivers, flow plans, and property-level
-settings. **Reconciliation:** supersedes/absorbs Rust's current `Location` (id-only stub) — the
-existing `LocationId` becomes `PropertyId`.
+standard sets, shift categories, revenue centers, business drivers, flow plans, and property-level
+settings. **Reconciliation:** Rust has only the id so far,
+`PropertyId` (`domain/property.rs`).
 
 | Field | Type | Description |
 |---|---|---|
@@ -88,45 +88,35 @@ existing `LocationId` becomes `PropertyId`.
 | `analysis_standard_set_id` | `Option<StandardSetId>` | |
 | `use_actual_flows_for_standard_hours` | `bool` | |
 
-#### `LaborLevel`
-*Java: `LaborLevel.java`* — defines one level of the Property's organizational tree (e.g.
-Property → Department → Job).
-
-| Field | Type | Description |
-|---|---|---|
-| `id` | `LaborLevelId` | |
-| `property_id` | `PropertyId` | |
-| `parent_labor_level_id` | `Option<LaborLevelId>` | self-reference |
-| `level` | `u32` | depth/ordinal |
-| `is_job` | `bool` | true when assignments at this level are leaf jobs |
-| `plural_name` / `singular_name` | `String` | |
-
-#### `Assignment`
+#### `LaborStructure`
 *Java: `Assignment.java`* — node in the labor-structure tree. **Reconciliation:** generalizes
-Rust's current flat `Job`. `Job` becomes the job-level node of this tree (`labor_level.is_job ==
-true`); generation still starts at each `Job` but now recurses into child `Assignment`s beneath
-it, matching Java's `generateStandardsForAssignment` recursion. Stored as a flat `Vec<Assignment>`
-on `PlannerModel`, traversed via `parent_assignment_id`; a `job_for(assignment_id)` helper walks
-up the parent chain to the nearest `is_job` node (mirrors Java's `Assignment.getJob()`).
+Rust's current flat `Job`. `Job` is the job-level node of this tree (`is_job == true`);
+generation still starts at each `Job` but now recurses into the nodes beneath it, matching Java's
+`generateStandardsForAssignment` recursion. Stored as a flat `Vec<LaborStructure>` on
+`PlannerModel`, traversed via `parent_labor_structure_id`; a `job_for(labor_structure_id)` helper
+walks up the parent chain to the nearest `is_job` node (mirrors Java's `Assignment.getJob()`).
+
+Java's `LaborLevel` has no counterpart: `is_job` replaces it, and the per-property level names
+are not kept.
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | `AssignmentId` | |
+| `id` | `LaborStructureId` | |
 | `property_id` | `PropertyId` | |
-| `parent_assignment_id` | `Option<AssignmentId>` | |
-| `labor_level_id` | `LaborLevelId` | |
+| `parent_labor_structure_id` | `Option<LaborStructureId>` | |
+| `is_job` | `bool` | true for job-level nodes |
 | `name` / `code` | `String` | |
 
-`Job` (existing Rust struct) narrows to: `id: JobId`, `assignment_id: AssignmentId`,
+`Job` (existing Rust struct) keeps `id: JobId`, the id of its `labor_structure` node, and
 `property_id: PropertyId`. Its current `shifts`/`salaried_standards` fields move to being looked
-up from the standards catalog (§2.7) keyed by `assignment_id`, rather than embedded.
+up from the standards catalog (§2.7) by that id, rather than embedded.
 
 ### 2.2 Settings & configuration
 
 #### `PlannerSettings`
 *Java: `PlannerSettings` interface, implemented by `AssignmentPlannerSettings` /
 `PropertyPlannerSettings` / `InheritedPlannerSettings`* — resolved as a single Rust struct
-produced by a resolution chain (assignment-level override → property-level default → merged/
+produced by a resolution chain (labor-structure-level override → property-level default → merged/
 inherited), rather than three separate implementer types. **Reconciliation:** matches the
 existing Rust `PlannerSettings` struct field-for-field; note the existing `Job::planner_settings()`
 getter bug (§5) that must be fixed as part of wiring this resolution chain in.
@@ -146,7 +136,7 @@ getter bug (§5) that must be fixed as part of wiring this resolution chain in.
 | `non_flowed_distribution_method` | `NonFlowedDistributionMethod` | |
 
 Resolution sources, each producing the struct above:
-- `AssignmentPlannerSettings` — keyed by `(assignment_id, standard_set_id)`, explicit override.
+- `AssignmentPlannerSettings` — keyed by `(labor_structure_id, standard_set_id)`, explicit override.
 - `PropertyPlannerSettings` — keyed by `(property_id, standard_set_id)`, property-wide default
   (Java falls back `standard_type = NONE` and a synthetic full-year `effective_dates`).
 - `InheritedPlannerSettings` — the merged result actually used at generation time.
@@ -171,7 +161,7 @@ exists in Rust as an id-only stub; extend with:
 | `PeriodLength` | `PeriodLength.java` | `Five(5) \| Ten(10) \| Fifteen(15) \| Thirty(30)` minutes; carries `periods_per_hour()`/`periods_per_day()` |
 | `GeneratorMode` | `GeneratorMode.java` | `WorkContentOnly \| FullPlanClearScheduled \| FullPlanKeepScheduled \| UpdatePlan \| ReflowPlan \| ReflowPlanNoRecalcWork` |
 | `PlannerMode` | `PlannerMode.java` | `Projected \| Standard \| ProjectedForecastOnly \| ReProject` |
-| `PropertyDataKey` | `PropertyDataKey.java` | typed property config keys with defaults: `PlannerEngineMaxDurationForDynamicWork(4)`, `OverrideCurrentSystemDate`, `FlowAssumptionThreshold(1)`, `SyncArrivalTime(false)`, `SystemPlannedShiftAudit(false)`, `LegacyDistributionPatternRounding(false)`, `EnableDynamicStandardSets(false)` |
+| `PropertyDataKey` | `PropertyDataKey.java` | typed property config keys with defaults: `PlannerEngineMaxDurationForDynamicWork(4)`, `OverrideCurrentSystemDate`, `FlowAssumptionThreshold(1)`, `SyncArrivalTime(false)`, `SystemPlannedShiftAudit(false)`, `LegacyFlowPatternRounding(false)`, `EnableDynamicStandardSets(false)` |
 | `NonFlowedDistributionMethod` | `NonFlowedDistributionMethod.java` | `Beginning \| Middle \| End \| Even \| Varying` — **already exists in Rust** |
 
 `MealBreak` (`pub break_after: f64, pub break_length: f64`) and `NonMealBreak`
@@ -253,24 +243,22 @@ derived `by_day_of_week(&self) -> HashMap<DayOfWeek, EnvironmentId>` and
 drives labor" — covers, transactions, occupied rooms, etc. It is referenced pervasively by the
 standards catalog (§2.7). **Reconciliation:** this section renames and extends Rust's existing
 `BusinessDriver`/`BusinessDriverId` stub (`domain/business_driver.rs`, currently just
-`{ id: BusinessDriverId, location_id: LocationId }`) rather than introducing a parallel type;
+`{ id: BusinessDriverId, property_id: PropertyId }`) rather than introducing a parallel type;
 `BusinessDriverId` already exists and needs no change. The unused `BusinessDriverValues` stub
 (`domain/business_driver_values.rs`, see §5) is superseded by `BusinessDriverStat`/
 `DynamicSpreadValue` below, which model per-date values properly.
 
 #### `BusinessDriver`
 *Java: `KBI.java` (record)* — **Reconciliation:** extends the existing Rust `BusinessDriver`
-struct; `location_id` is renamed `property_id` (see `Property`, §2.1) and `name`/`code`/`unit_id`
-are added.
+struct; `property_id` is already in place (see `Property`, §2.1) and `name`/`code` are added.
 
 | Field | Type | Description |
 |---|---|---|
 | `id` | `BusinessDriverId` | unchanged |
-| `property_id` | `PropertyId` | renamed from `location_id` |
+| `property_id` | `PropertyId` | unchanged |
 | `name` / `code` | `String` | new |
-| `unit_id` | `UnitId` | new |
 
-#### `BusinessDriverSet`, `BusinessDriverConfig`, `BusinessDriverConfigEnvDistributionSchedule`, `BusinessDriverLaborConfig`
+#### `BusinessDriverSet`, `BusinessDriverConfig`, `BusinessDriverConfigEnvFlowPlan`, `BusinessDriverLaborConfig`
 *Java: `KBISet.java`, `KBIConfig.java`, `KBIConfigEnvFlowPlan.java`, `KBILaborConfig.java`*
 
 | `BusinessDriverSet` field | Type |
@@ -288,19 +276,19 @@ are added.
 | `is_env` / `is_primary` | `bool` | |
 | `notes` | `Option<String>` | |
 
-| `BusinessDriverConfigEnvDistributionSchedule` field | Type |
+| `BusinessDriverConfigEnvFlowPlan` field | Type |
 |---|---|
-| `id` | `BusinessDriverConfigEnvDistributionScheduleId` |
+| `id` | `BusinessDriverConfigEnvFlowPlanId` |
 | `business_driver_config_id` | `BusinessDriverConfigId` |
 | `environment_id` | `EnvironmentId` |
-| `distribution_schedule_id` | `DistributionScheduleId` |
+| `flow_plan_id` | `FlowPlanId` |
 
 | `BusinessDriverLaborConfig` field | Type |
 |---|---|
 | `id` | `BusinessDriverLaborConfigId` |
 | `business_driver_id` | `BusinessDriverId` |
-| `distribution_schedule_id` | `DistributionScheduleId` |
-| `actual_distribution_schedule_id` | `DistributionScheduleId` |
+| `flow_plan_id` | `FlowPlanId` |
+| `actual_flow_plan_id` | `FlowPlanId` |
 
 `BusinessDriverType` enum: `Calculated \| Separate \| Input \| PercentOfBase \| Statistical`.
 
@@ -320,7 +308,7 @@ are added.
 | `adjusted_mape_exclusive` / `adjusted_mad_exclusive` | `Option<i32>` |
 | `last_accuracy_calculated_at` / `last_forecast_calculated_at` | `Option<LocalDateTime>` |
 
-#### `DynamicSpreadValue`, `TempDistributionPattern`
+#### `DynamicSpreadValue`, `TempFlowPattern`
 *Java: `DynamicSpreadValue.java`, `TempFlowPattern.java`* — scratch/computed values tied to a
 business driver + date, used mid-calculation.
 
@@ -333,23 +321,16 @@ business driver + date, used mid-calculation.
 | `period_no` | `u32` |
 | `value` | `i32` |
 
-| `TempDistributionPattern` field | Type |
+| `TempFlowPattern` field | Type |
 |---|---|
-| `id` | `TempDistributionPatternId` |
+| `id` | `TempFlowPatternId` |
 | `business_driver_id` | `BusinessDriverId` |
 | `date` | `LocalDate` |
-| `distribution_pattern_id` | `DistributionPatternId` |
+| `flow_pattern_id` | `FlowPatternId` |
 
-#### `Unit`
-*Java: `Unit.java`, `Units.java`*
+#### `Units`
 
-| Field | Type |
-|---|---|
-| `id` | `UnitId` |
-| `property_id` | `PropertyId` |
-| `plural_name` / `singular_name` / `symbol` | `String` |
-
-`Units` enum (measurement kind, distinct from the `Unit` entity above): `Hours \| Minutes \|
+`Units` enum (measurement kind): `Hours \| Minutes \|
 HoursPerUnit \| MinutesPerUnit \| UnitsPerHour \| UnitsPerMinute \| UnitsPerShift`.
 
 ### 2.5 Flow distribution
@@ -357,69 +338,69 @@ HoursPerUnit \| MinutesPerUnit \| UnitsPerHour \| UnitsPerMinute \| UnitsPerShif
 Models the intraday percentage curve that spreads a daily volume across time periods — the core
 mechanism behind the `ADVANCED`/business-driver-related generator.
 
-#### `DistributionPattern` / `DistributionPatternPeriod` / `DistributionPatternActual`
+#### `FlowPattern` / `FlowPatternPeriod` / `FlowPatternActual`
 *Java: `FlowPattern.java`, `FlowPatternPeriod.java`, `FlowPatternActual.java`* —
-**Reconciliation:** renamed from `FlowPattern`/`FlowPatternPeriod`/`FlowPatternActual`.
+**Reconciliation:** the same names as Java and the schema.
 
-| `DistributionPattern` field | Type |
+| `FlowPattern` field | Type |
 |---|---|
-| `id` | `DistributionPatternId` |
+| `id` | `FlowPatternId` |
 | `property_id` | `PropertyId` |
 | `name` | `String` |
 | `total_percent` | `f64` |
 | `total_units` | `u32` |
-| `periods` | `Vec<DistributionPatternPeriodId>` |
+| `periods` | `Vec<FlowPatternPeriodId>` |
 
-| `DistributionPatternPeriod` field | Type |
+| `FlowPatternPeriod` field | Type |
 |---|---|
-| `id` | `DistributionPatternPeriodId` |
-| `distribution_pattern_id` | `DistributionPatternId` |
+| `id` | `FlowPatternPeriodId` |
+| `flow_pattern_id` | `FlowPatternId` |
 | `pattern_value` | `f64` |
 | `actual_value` | `Option<i32>` |
 | `period_no` | `u32` |
 
-| `DistributionPatternActual` field | Type | Description |
+| `FlowPatternActual` field | Type | Description |
 |---|---|---|
-| `id` | `DistributionPatternActualId` | |
-| `distribution_pattern_id` | `DistributionPatternId` | |
+| `id` | `FlowPatternActualId` | |
+| `flow_pattern_id` | `FlowPatternId` | |
 | `stat_date` | `LocalDate` | |
 | `period_no` | `u32` | |
-| `actual_value` | `Option<i32>` | distinct per-date observation, vs. `DistributionPatternPeriod`'s single built-in value |
+| `actual_value` | `Option<i32>` | distinct per-date observation, vs. `FlowPatternPeriod`'s single built-in value |
 
-#### `DistributionSchedule`
+#### `FlowPlan`
 *Java: `FlowPlan.java`* — **Reconciliation:** renamed from `FlowPlan`. Maps each day-of-week to a
-`DistributionPattern` over a date range.
+`FlowPattern` over a date range.
 
 | Field | Type |
 |---|---|
-| `id` | `DistributionScheduleId` |
+| `id` | `FlowPlanId` |
 | `property_id` | `PropertyId` |
 | `name` / `code` | `String` |
 | `start_date` / `end_date` | `LocalDate` |
-| `distribution_pattern_by_day` | `HashMap<DayOfWeek, DistributionPatternId>` (replaces Java's 7 discrete `sunFlowPattern..satFlowPattern` fields) |
+| `flow_pattern_by_day` | `HashMap<DayOfWeek, FlowPatternId>` (replaces Java's 7 discrete `sunFlowPattern..satFlowPattern` fields) |
 
 ### 2.6 Shift definitions
 
-#### `AssignmentShift` / `AssignmentShiftDetail`
+#### `LaborStructureShift` / `LaborStructureShiftDetail`
 *Java: `AssignmentShift.java`, `AssignmentShiftDetail.java`* — **Reconciliation:** supersedes
 Rust's current `JobShift`/`JobShiftDefinition`. Fixes two issues noted in §5: definitions are
 referenced by id rather than embedding a full parent `JobShift`, and start/end times are typed
 `LocalTime` (not `LocalDate`).
 
-| `AssignmentShift` field | Type | Description |
+| `LaborStructureShift` field | Type | Description |
 |---|---|---|
-| `id` | `AssignmentShiftId` | (replaces `JobShiftId`) |
-| `assignment_id` | `AssignmentId` | |
+| `id` | `LaborStructureShiftId` | (replaces `JobShiftId`) |
+| `labor_structure_id` | `LaborStructureId` | |
 | `standard_set_id` | `StandardSetId` | |
 | `shift_name` | `String` | |
 | `shift_no` | `u32` | sequence, replaces existing `sequence` field |
 | `wage` | `f64` | |
-| `details` | `Vec<AssignmentShiftDetailId>` | (replaces embedded `shift_definitions: Vec<JobShiftDefinition>`) |
+| `details` | `Vec<LaborStructureShiftDetailId>` | (replaces embedded `shift_definitions: Vec<JobShiftDefinition>`) |
 
-| `AssignmentShiftDetail` field | Type | Description |
+| `LaborStructureShiftDetail` field | Type | Description |
 |---|---|---|
-| `id` | `AssignmentShiftDetailId` | |
-| `assignment_shift_id` | `AssignmentShiftId` | fixes the current embedded-`JobShift` design smell |
+| `id` | `LaborStructureShiftDetailId` | |
+| `labor_structure_shift_id` | `LaborStructureShiftId` | fixes the current embedded-`JobShift` design smell |
 | `environment_id` | `EnvironmentId` | |
 | `day_of_week` | `DayOfWeek` | |
 | `start_time` / `end_time` | `LocalTime` | fixes current `LocalDate` typing bug |
@@ -428,24 +409,24 @@ referenced by id rather than embedding a full parent `JobShift`, and start/end t
 | `shift_grouping_for_same_event` | `u32` | |
 | `weighting_factor` | `u32` | |
 
-#### `AssignmentEffectiveDate`
-*Java: `AssignmentEffectiveDate.java`* — date range during which an `Assignment`'s `StandardSet`
+#### `LaborStructureEffectiveDate`
+*Java: `AssignmentEffectiveDate.java`* — date range during which a labor structure's `StandardSet`
 config applies (drives dynamic/per-date `PlannerSettings` resolution).
 
 | Field | Type |
 |---|---|
-| `id` | `AssignmentEffectiveDateId` |
-| `assignment_id` | `AssignmentId` |
+| `id` | `LaborStructureEffectiveDateId` |
+| `labor_structure_id` | `LaborStructureId` |
 | `standard_set_id` | `StandardSetId` |
 | `start_date` / `end_date` | `LocalDate` |
 
-#### `AssignmentMinMaxCoverage`
+#### `LaborStructureMinMaxCoverage`
 *Java: `AssignmentMinMaxCoverage.java`* — min/max staffing bounds per environment/period.
 
 | Field | Type |
 |---|---|
-| `id` | `AssignmentMinMaxCoverageId` |
-| `assignment_id` | `AssignmentId` |
+| `id` | `LaborStructureMinMaxCoverageId` |
+| `labor_structure_id` | `LaborStructureId` |
 | `standard_set_id` | `StandardSetId` |
 | `environment_id` | `EnvironmentId` |
 | `staff_values` | `Vec<(u32, i32)>` (period → value) |
@@ -472,7 +453,7 @@ config applies (drives dynamic/per-date `PlannerSettings` resolution).
 
 ### 2.7 Standards catalog
 
-The four families of "how much work is required" definitions, all hung off `Assignment`, plus the
+The four families of "how much work is required" definitions, all hung off `LaborStructure`, plus the
 task-checklist variant. `DistributionMethod` (on `ShiftRelatedStandard`) picks the `Distributor`
 used during generation (§3).
 
@@ -483,15 +464,15 @@ the primary business-driver-driven "how much work" standard used by the `ADVANCE
 | `ShiftRelatedStandard` field | Type | Description |
 |---|---|---|
 | `id` | `ShiftRelatedStandardId` | |
-| `assignment_id` | `AssignmentId` | |
+| `labor_structure_id` | `LaborStructureId` | |
 | `standard_set_id` | `StandardSetId` | |
-| `assignment_shift_id` | `AssignmentShiftId` | |
+| `labor_structure_shift_id` | `LaborStructureShiftId` | |
 | `business_driver_id` | `BusinessDriverId` | |
 | `work_type` | `WorkType` | |
 | `units` | `Units` | |
 | `distribution_method` | `DistributionMethod` | |
 | `non_flowed_distribution_method` | `NonFlowedDistributionMethod` | |
-| `distribution_schedule_id` | `Option<DistributionScheduleId>` | |
+| `flow_plan_id` | `Option<FlowPlanId>` | |
 | `ignore_retention` | `bool` | |
 | `earliest_work_start_time` / `latest_work_end_time` | `Option<LocalTime>` | |
 | `name` | `String` | |
@@ -521,9 +502,9 @@ that spreads a value across ranges/environments, either fixed or dynamically com
 | `SpreadStandard` field | Type |
 |---|---|
 | `id` | `SpreadStandardId` |
-| `assignment_id` | `AssignmentId` |
+| `labor_structure_id` | `LaborStructureId` |
 | `standard_set_id` | `StandardSetId` |
-| `assignment_shift_id` | `AssignmentShiftId` |
+| `labor_structure_shift_id` | `LaborStructureShiftId` |
 | `business_driver_id` | `BusinessDriverId` |
 | `dynamic_spread_unit_type` | `Units` |
 | `spread_standard_type` | `SpreadStandardType` (`Fixed \| Dynamic`) |
@@ -557,7 +538,7 @@ with either fixed hours or a business-driver-volume-tiered formula.
 | `RecurringTaskStandard` field | Type | Description |
 |---|---|---|
 | `id` | `RecurringTaskStandardId` | |
-| `assignment_id` | `AssignmentId` | |
+| `labor_structure_id` | `LaborStructureId` | |
 | `standard_set_id` | `StandardSetId` | |
 | `business_driver_id` | `Option<BusinessDriverId>` | |
 | `name` | `String` | |
@@ -572,7 +553,7 @@ with either fixed hours or a business-driver-volume-tiered formula.
 | `monthly_day_of_week` | `Option<DayOfWeek>` | |
 | `monthly_selected_months` | `Vec<Month>` | |
 | `occurrence_type` | `OccurrenceType` | |
-| `occurs_during_shift_id` | `Option<AssignmentShiftId>` | |
+| `occurs_during_shift_id` | `Option<LaborStructureShiftId>` | |
 | `occurs_at_time` | `Option<LocalTime>` | |
 | `occurs_every_n_hours` | `Option<f64>` | |
 | `occurs_starting_at_time` / `occurs_ending_at_time` | `Option<LocalTime>` | |
@@ -594,14 +575,14 @@ Option<RecurringVariableWorkId>`.
 
 #### `SalariedStandard` (already exists in Rust)
 *Java: `SalariedStandard.java`* — **Reconciliation:** matches the existing Rust struct, with two
-changes: reference `AssignmentShiftId` by id (not an embedded `JobShift`), and rename `job_id` →
-`assignment_id` to match the generalized tree.
+changes: reference `LaborStructureShiftId` by id (not an embedded `JobShift`), and rename `job_id` →
+`labor_structure_id` to match the generalized tree.
 
 | Field | Type |
 |---|---|
-| `job_id` → `assignment_id` | `AssignmentId` |
+| `job_id` → `labor_structure_id` | `LaborStructureId` |
 | `standard_set_id` | `StandardSetId` |
-| `shift` → `assignment_shift_id` | `AssignmentShiftId` |
+| `shift` → `labor_structure_shift_id` | `LaborStructureShiftId` |
 | `salary_mode` | `SalaryMode` (`Weekly \| Monthly`) — unchanged |
 | `hours_per_week` / `vacation_hours_per_year` / `hours_per_year` | `f64` — unchanged |
 
@@ -613,7 +594,7 @@ from the business-driver-flow standards above.
 | `TaskStandard` field | Type |
 |---|---|
 | `id` | `TaskStandardId` |
-| `assignment_id` | `AssignmentId` |
+| `labor_structure_id` | `LaborStructureId` |
 | `standard_set_id` | `StandardSetId` |
 | `name` | `String` |
 | `task_type` | `TaskType` (`Recurring \| VolumeRelated`) |
@@ -694,7 +675,6 @@ come from.
 | `id` | `RevenueCenterPeriodId` | |
 | `revenue_center_id` | `RevenueCenterId` | |
 | `business_driver_id` | `BusinessDriverId` | |
-| `unit_id` | `UnitId` | |
 | `period_name` | `String` | |
 | `period_no` | `u32` | |
 | `forecast_accuracy_moderate_threshold` / `forecast_accuracy_critical_threshold` | `Option<i32>` | |
@@ -726,16 +706,16 @@ come from.
 #### `WorkContent` (already exists in Rust)
 *Java: `WorkContent.java`* — the culminating output of the `ADVANCED`/`BASIC` generators: a
 discrete block of required work. **Reconciliation:** matches the existing Rust struct closely;
-add `work_content_type`, `assignment_id` (distinct from `job_id` — Java nulls one or the other
-depending on whether the standard was defined at the job level or a child assignment), and links
+add `work_content_type`, `labor_structure_id` (distinct from `job_id` — Java nulls one or the other
+depending on whether the standard was defined at the job level or a node below the job), and links
 to the audit trail and detail breakdown.
 
 | Field | Type | Description |
 |---|---|---|
 | `id` | `WorkContentId` | unchanged |
 | `job_id` | `JobId` | unchanged |
-| `assignment_id` | `Option<AssignmentId>` | new — set when the originating standard is below job level |
-| `property_id` | `PropertyId` | renamed from `location_id`... |
+| `labor_structure_id` | `Option<LaborStructureId>` | new — set when the originating standard is below job level |
+| `property_id` | `PropertyId` | unchanged |
 | `work_content_type` | `WorkContentType` (`NonEventRelated`) | new |
 | `shift_type` | `PlanType` | unchanged |
 | `shift_date` | `LocalDate` | unchanged |
@@ -776,7 +756,7 @@ hours. Recommend widening the Rust struct rather than adding a parallel type:
 ### 2.10 Audit trail
 
 Drives directly from `WorkContentLogger.java`'s behavior: one `WorkContentLog` is created per
-`(assignment, PlanType, shift_date, assignment_shift)` combination when audit logging is enabled
+`(labor structure, PlanType, shift_date, labor_structure_shift)` combination when audit logging is enabled
 (`PlannerModel.log_calculations`), and every standard evaluated against that combination appends a
 `WorkContentLogDetail`, which in turn can carry one or more period-by-period `TimeValuePair` arrays
 (flow percents, minutes, minutes-with-retention) for debugging.
@@ -789,8 +769,8 @@ Drives directly from `WorkContentLogger.java`'s behavior: one `WorkContentLog` i
 | `id` | `WorkContentLogId` |
 | `job_id` | `JobId` |
 | `property_id` | `PropertyId` |
-| `assignment_id` | `AssignmentId` |
-| `assignment_shift_id` | `AssignmentShiftId` |
+| `labor_structure_id` | `LaborStructureId` |
+| `labor_structure_shift_id` | `LaborStructureShiftId` |
 | `plan_type` | `PlanType` |
 | `shift_date` | `LocalDate` |
 | `min_shift` / `max_shift` | `f64` |
@@ -831,9 +811,9 @@ BodiesInitial \| BodiesMin \| BodiesMax \| BodiesFinal`.
 | `formula` | `Option<String>` | |
 | `distribution_method` | `DistributionMethod` | |
 | `non_flowed_distribution_method` | `Option<NonFlowedDistributionMethod>` | |
-| `distribution_pattern_id` | `Option<DistributionPatternId>` | |
-| `distribution_pattern_actual_data_used` | `Option<bool>` | |
-| `distribution_pattern_id_used_for_actual_data` | `Option<i32>` | |
+| `flow_pattern_id` | `Option<FlowPatternId>` | |
+| `flow_pattern_actual_data_used` | `Option<bool>` | |
+| `flow_pattern_id_used_for_actual_data` | `Option<i32>` | |
 | `ignore_retention` | `Option<bool>` | |
 | `earliest_work_start_time` / `latest_work_end_time` | `Option<LocalTime>` | |
 | `arrays` | `Vec<WorkContentLogDetailArrayId>` | |
@@ -858,15 +838,15 @@ BodiesInitial \| BodiesMin \| BodiesMax \| BodiesFinal`.
 #### `PlannedShift` (already exists in Rust, as a stub)
 *Java: `PlannedShift.java`* — **Reconciliation:** the existing Rust struct has several drift
 issues to fix (see §5): `id` should use the existing-but-unused `PlannedShiftId` (uuid) instead of
-`i32`; `assignment_id` should be its own id type, not reuse `JobId`; `property`/`shift_type` should
+`i32`; `labor_structure_id` should be its own id type, not reuse `JobId`; `property`/`shift_type` should
 reference `PropertyId`/keep `PlanType`.
 
 | Field | Type | Description |
 |---|---|---|
 | `id` | `PlannedShiftId` | fixes current `i32` typing |
 | `job_id` | `Option<JobId>` | unchanged |
-| `assignment_id` | `Option<AssignmentId>` | new, replaces current `assignment_id: Option<JobId>` |
-| `property_id` | `Option<PropertyId>` | replaces `property: Option<Location>` |
+| `labor_structure_id` | `Option<LaborStructureId>` | new; Rust has `Option<Uuid>` today |
+| `property_id` | `Option<PropertyId>` | in place |
 | `shift_type` | `Option<PlanType>` | unchanged |
 | `shift_category_id` | `Option<ShiftCategoryId>` | new |
 | `shift_date` | `Option<LocalDate>` | unchanged |
@@ -907,8 +887,8 @@ weighting factor counts when choosing/ranking planned shifts.
 TaskPriority \| WorkDuration`.
 
 #### `ShareWithSchedule`
-*Java: `ShareWithSchedule.java`* — lets one assignment "share" an employee's schedule slot with
-another assignment (used by `DistributionMethod::ShareWith`).
+*Java: `ShareWithSchedule.java`* — lets one labor structure "share" an employee's schedule slot with
+another labor structure (used by `DistributionMethod::ShareWith`).
 
 | Field | Type |
 |---|---|
@@ -917,7 +897,7 @@ another assignment (used by `DistributionMethod::ShareWith`).
 | `day_of_week` | `DayOfWeek` |
 | `start_time` / `end_time` | `LocalTime` |
 | `job_id` | `JobId` |
-| `assignment_id` | `AssignmentId` |
+| `labor_structure_id` | `LaborStructureId` |
 
 #### `Employee`, `EmployeeShift`, `EmployeeShiftRequest`
 *Java: `Employee.java`, `EmployeeShift.java`, `EmployeeShiftRequest.java`* — the actual
@@ -938,7 +918,7 @@ purpose is ultimately to drive these, but out of scope for `workcontent`'s own g
 |---|---|---|
 | `id` | `EmployeeShiftId` | |
 | `employee_id` | `EmployeeId` | |
-| `assignment_id` | `AssignmentId` | |
+| `labor_structure_id` | `LaborStructureId` | |
 | `property_id` | `PropertyId` | |
 | `shift_date` | `LocalDate` | |
 | `shift_type` | `ShiftType` | |
@@ -984,26 +964,26 @@ which stay the right shape for this design — only their implementations need t
 1. **Entry** (existing, `main::generate_work_content`) — for each `Job` in `PlannerModel`, resolve
    its `PlannerSettings` via the resolution chain (§2.2, fixing the current `Job::planner_settings()`
    bug), then dispatch on `standard_type` to a `WorkGenerator`.
-2. **Recursion** (new) — after handling a `Job`, recurse into its child `Assignment`s
-   (`Assignment.parent_assignment_id`), resolving `PlannerSettings` independently per assignment
-   (an assignment's settings can differ from its parent job's).
+2. **Recursion** (new) — after handling a `Job`, recurse into its child `LaborStructure`s
+   (`LaborStructure.parent_labor_structure_id`), resolving `PlannerSettings` independently per node
+   (a labor structure's settings can differ from its parent job's).
 3. **Settings resolution mode** — fixed (`StandardSet` resolved once) vs. dynamic
    (`PropertyDataKey::EnableDynamicStandardSets`), where settings are re-resolved per date, filtered
-   by `AssignmentEffectiveDate`.
-4. **`BASIC` / non-flowed path** — for each `(date, AssignmentShift)`, evaluate each standard
-   attached to the assignment (`ShiftRelatedStandard` with `distribution_method ==
+   by `LaborStructureEffectiveDate`.
+4. **`BASIC` / non-flowed path** — for each `(date, LaborStructureShift)`, evaluate each standard
+   attached to the labor structure (`ShiftRelatedStandard` with `distribution_method ==
    NonFlowed`/`Opening`/`Closing`, or `RecurringTaskStandard`), and distribute the resulting
    hours across the shift window per `PlannerSettings.non_flowed_distribution_method`
    (`Beginning \| Middle \| End \| Even \| Varying`) directly into `WorkContent` blocks — no business
    driver flow curve needed. This directly replaces the current placeholder `"BASIC:{date}:SHIFT:{id}"`
    string markers in `BasicStandardsProcessorImpl`.
-5. **`ADVANCED` / business-driver-related path** — for each `(date, AssignmentShift, Environment)`:
+5. **`ADVANCED` / business-driver-related path** — for each `(date, LaborStructureShift, Environment)`:
    - Resolve the business driver volume for the date (via `BusinessDriverStat`/
      `DynamicSpreadValue`/environment-aware `EnvStat`).
    - Look up the matching `ShiftRelatedRange`/`SpreadStandardRange` (by `from_volume..to_volume`)
      and its `ShiftRelatedStandardValue`/`SpreadValue` for the resolved `Environment`.
-   - Select a `Distributor` strategy keyed by `DistributionMethod` (flowed via `DistributionSchedule`/
-     `DistributionPattern`, fill-gaps, non-flowed, opening, closing, share-with) to spread the value across
+   - Select a `Distributor` strategy keyed by `DistributionMethod` (flowed via `FlowPlan`/
+     `FlowPattern`, fill-gaps, non-flowed, opening, closing, share-with) to spread the value across
      time periods, producing a `Vec<TimeValuePair>`.
    - Apply `MealBreak`/`NonMealBreak` insertion.
    - Scan the resulting per-period body-count array for contiguous non-zero runs; each run becomes
@@ -1048,16 +1028,16 @@ which stay the right shape for this design — only their implementations need t
 
 | Area | Status | Notes |
 |---|---|---|
-| `PlannerModel`, `Job`, `JobShift`, `SalariedStandard`, `StandardSet`, `Location` | Implemented (partial) | Present but narrower than this design; `Location`→`Property`, `Job`/`JobShift` need the `Assignment` tree and id-referencing fixes described in §2.1/§2.6. |
-| `BusinessDriver`, `BusinessDriverId` | Implemented (partial) | Existing id-only stub (`domain/business_driver.rs`); §2.4 extends it with `name`/`code`/`unit_id` and renames `location_id`→`property_id`. None of `BusinessDriverSet`/`Config`/`Stat`/`Type` exist yet. |
+| `PlannerModel`, `Job`, `JobShift`, `SalariedStandard`, `StandardSet`, `PropertyId` | Implemented (partial) | Present but narrower than this design; only `PropertyId` exists for `Property`, and `Job`/`JobShift` need the `LaborStructure` tree and id-referencing fixes described in §2.1/§2.6. |
+| `BusinessDriver`, `BusinessDriverId` | Implemented (partial) | Existing id-only stub (`domain/business_driver.rs`); §2.4 extends it with `name`/`code`. None of `BusinessDriverSet`/`Config`/`Stat`/`Type` exist yet. |
 | `WorkContent`, `PlannedShift`, `LaborData` domain structs | Implemented (partial) | Present but missing several fields (§2.9, §2.11) and have type bugs (below). |
 | `WorkGenerator` trait, `work_generators::create` factory, `WorkResults` | Implemented | Correct shape for this design; only generator bodies need to grow. |
 | `SALARIED` generator | Implemented | Produces real `LaborData`; no changes needed beyond the `LaborData`→`JobLaborData` field widening in §2.9. |
 | `NONE` generator | Implemented | Correct no-op behavior, no changes needed. |
 | `BASIC` generator | Implemented, parity-checked | Produces real `WorkContent` and `PlannedShift` through `basic_standards_processor` / `basic_calculator` / `basic_work_content_creator`. The placeholder-string implementation this table used to describe is gone. The Java engine's own Spock tables have been ported and pass — see `PARITY_AUDIT.md` §1, including the two deliberate narrowings still open. |
 | `ADVANCED` generator | Generates | `generate_work` runs the full eight-step flowed pipeline and returns work content and planned shifts. Groups 0–J of `ADVANCED_GENERATOR_PLAN.md` are complete, including whole-plan acceptance scenarios rebuilt from the Java integration tests. Two things it needs that this port does not model: the seasonal calendar, supplied through the `EnvironmentResolver` provider — **without one, standards cost nothing and the generator plans nothing** — and the existing schedule, supplied through `AdvancedWorkGenerator::with_existing_planned_shifts`. |
-| `Environment`, `DistributionPattern`/`DistributionSchedule`, `SpreadStandard`, `RecurringTaskStandard`, `JobMinMaxCoverage` | Implemented (narrow) | Added for the flowed generator, scoped to what it reads. The wider config trees (`BusinessDriverSet`/`Config`/`Stat`, `Environments`/`EnvStat`, `DistributionPatternActual`) are still absent, and environment-for-date resolution is supplied through an injectable `EnvironmentResolver` rather than modelled. |
-| `Assignment` hierarchy | Not started | Rust only has flat `Job`; no `Property`, `LaborLevel`, or `Assignment` tree. |
+| `Environment`, `FlowPattern`/`FlowPlan`, `SpreadStandard`, `RecurringTaskStandard`, `JobMinMaxCoverage` | Implemented (narrow) | Added for the flowed generator, scoped to what it reads. The wider config trees (`BusinessDriverSet`/`Config`/`Stat`, `Environments`/`EnvStat`, `FlowPatternActual`) are still absent, and environment-for-date resolution is supplied through an injectable `EnvironmentResolver` rather than modelled. |
+| `LaborStructure` hierarchy | Not started | Rust only has flat `Job`; no `Property` entity or `LaborStructure` tree. |
 | Audit trail (`WorkContentLog` and children) | Not started | No equivalent to `WorkContentLogger.java` exists. |
 | Downstream scheduling (`Employee`, `EmployeeShift`, `ShareWithSchedule`, weighting calculators) | Not started | Included in this design for completeness (§2.11) but out of `workcontent`'s own scope to implement. |
 
@@ -1075,7 +1055,9 @@ which stay the right shape for this design — only their implementations need t
   (`roundRawHours(total) == 149.0008`). This was a live precision bug in
   `total_work_minutes_calculator.rs`.
 - `PlannedShift.id` is `i32` even though the uuid-based `PlannedShiftId` exists and is imported but
-  unused; `PlannedShift.assignment_id` is typed `Option<JobId>` instead of a distinct id.
+  unused.
+- ~~`PlannedShift.assignment_id` is typed `Option<JobId>`~~ — **stale**; it is now
+  `labor_structure_id: Option<Uuid>`.
 - `BusinessDriverValues` (`domain/business_driver_values.rs`) is unused/superseded by
   `PlannerModel.business_driver_values: HashMap<BusinessDriverId, u32>`; in this design, per-date
   business driver values belong on `BusinessDriverStat`/`DynamicSpreadValue` (§2.4) instead.
@@ -1092,12 +1074,12 @@ DTOs, marker interfaces with no data, or concepts superseded by a Rust equivalen
 
 | Java class | Rust type | Section |
 |---|---|---|
-| `Assignment` | `Assignment` | §2.1 |
-| `AssignmentEffectiveDate` | `AssignmentEffectiveDate` | §2.6 |
-| `AssignmentMinMaxCoverage` | `AssignmentMinMaxCoverage` | §2.6 |
+| `Assignment` | `LaborStructure` | §2.1 |
+| `AssignmentEffectiveDate` | `LaborStructureEffectiveDate` | §2.6 |
+| `AssignmentMinMaxCoverage` | `LaborStructureMinMaxCoverage` | §2.6 |
 | `AssignmentPlannerSettings` | resolution source for `PlannerSettings` | §2.2 |
-| `AssignmentShift` | `AssignmentShift` (supersedes `JobShift`) | §2.6 |
-| `AssignmentShiftDetail` | `AssignmentShiftDetail` (supersedes `JobShiftDefinition`) | §2.6 |
+| `AssignmentShift` | `LaborStructureShift` (supersedes `JobShift`) | §2.6 |
+| `AssignmentShiftDetail` | `LaborStructureShiftDetail` (supersedes `JobShiftDefinition`) | §2.6 |
 | `CalendarPlan` | `OperatingCalendar` (renamed) | §2.3 |
 | `CalendarPlanDate` | `OperatingCalendarDate` (renamed) | §2.3 |
 | `CoverCountType` | `CoverCountType` enum | §2.7 |
@@ -1112,10 +1094,10 @@ DTOs, marker interfaces with no data, or concepts superseded by a Rust equivalen
 | `Environments` | `Environments` (lookup helper, not persisted) | §2.3 |
 | `EnvStat` | `EnvStat` | §2.3 |
 | `FilterableSpreadStandard` | `SpreadValue` enum (replaces interface) | §2.7 |
-| `FlowPattern` | `DistributionPattern` (renamed) | §2.5 |
-| `FlowPatternActual` | `DistributionPatternActual` (renamed) | §2.5 |
-| `FlowPatternPeriod` | `DistributionPatternPeriod` (renamed) | §2.5 |
-| `FlowPlan` | `DistributionSchedule` (renamed) | §2.5 |
+| `FlowPattern` | `FlowPattern` | §2.5 |
+| `FlowPatternActual` | `FlowPatternActual` | §2.5 |
+| `FlowPatternPeriod` | `FlowPatternPeriod` | §2.5 |
+| `FlowPlan` | `FlowPlan` | §2.5 |
 | `FrequencyType` | `FrequencyType` enum | §2.7 |
 | `GeneratorMode` | `GeneratorMode` enum | §2.2 |
 | `InheritedPlannerSettings` | resolution output of `PlannerSettings` | §2.2 |
@@ -1123,19 +1105,19 @@ DTOs, marker interfaces with no data, or concepts superseded by a Rust equivalen
 | `KBI` | `BusinessDriver` (renamed; extends existing Rust stub) | §2.4 |
 | `KbiId` | `BusinessDriverId` (unchanged — already exists) | §2.4 |
 | `KBIConfig` | `BusinessDriverConfig` | §2.4 |
-| `KBIConfigEnvFlowPlan` | `BusinessDriverConfigEnvDistributionSchedule` (renamed) | §2.4 |
+| `KBIConfigEnvFlowPlan` | `BusinessDriverConfigEnvFlowPlan` (renamed) | §2.4 |
 | `KBILaborConfig` | `BusinessDriverLaborConfig` | §2.4 |
 | `KBISet` | `BusinessDriverSet` | §2.4 |
 | `KBIStat` | `BusinessDriverStat` | §2.4 |
 | `KBIType` | `BusinessDriverType` enum | §2.4 |
-| `LaborLevel` | `LaborLevel` | §2.1 |
+| `LaborLevel` | n/a (replaced by `is_job`) | §2.1 |
 | `MealBreak` | `MealBreak` (unchanged) | §2.2 |
 | `MonthlyIntervalType` | `MonthlyIntervalType` enum | §2.7 |
 | `NonFlowedDistributionMethod` | `NonFlowedDistributionMethod` (unchanged) | §2.2 |
 | `NonMealBreak` | `NonMealBreak` (unchanged) | §2.2 |
 | `OccurrenceType` | `OccurrenceType` enum | §2.7 |
 | `PeriodLength` | `PeriodLength` enum | §2.2 |
-| `PlannedShift` | `PlannedShift` (fixes id/assignment typing) | §2.11 |
+| `PlannedShift` | `PlannedShift` (fixes id/labor-structure typing) | §2.11 |
 | `PlannedShiftAudit` | n/a — empty marker interface, no data | §2.11 |
 | `PlannedShiftWeightingCalculator` | `PlannedShiftWeightingCalculator` | §2.11 |
 | `PlannedShiftWeightingCalculatorCategory` | enum | §2.11 |
@@ -1145,7 +1127,7 @@ DTOs, marker interfaces with no data, or concepts superseded by a Rust equivalen
 | `PlannerMode` | `PlannerMode` enum | §2.2 |
 | `PlannerSettings` | `PlannerSettings` (resolved struct, unchanged shape) | §2.2 |
 | `PlanType` | `PlanType` (unchanged) | §2.6 |
-| `Property` | `Property` (supersedes `Location`) | §2.1 |
+| `Property` | `Property` (only `PropertyId` exists so far) | §2.1 |
 | `PropertyDataKey` | `PropertyDataKey` enum | §2.2 |
 | `PropertyPlannerSettings` | resolution source for `PlannerSettings` | §2.2 |
 | `RecurringTaskStandard` | `RecurringTaskStandard` | §2.7 |
@@ -1178,8 +1160,8 @@ DTOs, marker interfaces with no data, or concepts superseded by a Rust equivalen
 | `TaskStandardRange` | `TaskStandardRange` | §2.7 |
 | `TaskStandardStaffingLevels` | `TaskStandardStaffingLevels` | §2.7 |
 | `TaskType` | `TaskType` enum | §2.7 |
-| `TempFlowPattern` | `TempDistributionPattern` (renamed) | §2.4 |
-| `Unit` | `Unit` | §2.4 |
+| `TempFlowPattern` | `TempFlowPattern` (renamed) | §2.4 |
+| `Unit` | n/a (not persisted) | — |
 | `Units` | `Units` enum | §2.4 |
 | `ValueType` | `ValueType` enum | §2.4 |
 | `WorkContent` | `WorkContent` (extended) | §2.9 |

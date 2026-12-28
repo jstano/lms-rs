@@ -36,7 +36,7 @@ covering 4 transcribed rows).
 | 0 | `src/` scaffolding — `mod.rs` tree mirroring `engine/{model,io,misc,process/...}` + `autosched/` | **done** |
 | 0 | `Cargo.toml` deps (`joda_rs`, `date_range_rs`, `uuid`) | **done** |
 | — | `entity/` — Hibernate entity stubs (see finding 8 for the full list, now ~25 files) + `ScheduleCalcDataSet` (partial, growing) | **done, narrow slice** — only what Phase 1's ported files read; grows with every wave |
-| — | `engine::process::ports::AssignmentPort` | **done** — resolves the `Assignment` parent-chain walk finding 9 flagged as missing; first used by `EmployeeData.min_hours_off`/`min_days_off` and two `process/checkers/` files |
+| — | `engine::process::ports::LaborStructurePort` | **done** — resolves the `LaborStructure` parent-chain walk finding 9 flagged as missing; first used by `EmployeeData.min_hours_off`/`min_days_off` and two `process/checkers/` files |
 | 1 (prereq) | `engine/model/` — `ScheduleModel`, `JobData`, `JobList`, `EmployeeData`, `EmployeeList`, `ShiftList`, `HoursByDate`, `PreScheduleParameters`, `Schedules`, `WeeklyAvailableHours`, `RegularSchedule` | **done** — `RegularSchedules` still blocked (finding 3); `store_pre_schedule_check_overtime`/`ScheduleCalcDataSet.getOvertimeForDateRange`/`getTotalAccrualHours` (real calculations not yet grounded) deliberately not ported; everything else, including `min_hours_off`/`min_days_off` and `getShiftsForDateRange`, **is** ported (findings 9, 12) |
 | 1 (prereq) | `engine/model/logging/` — `EmployeeLogEntry`, `EmployeesWithConflicts`, `PlannedShiftLog`, `RankedEmployees` | **done** — `JobScheduleLog`/`ScheduleLog` still blocked (finding 3) |
 | 1 | `process/comparators/` (13 files) | **done** |
@@ -106,7 +106,7 @@ covering 4 transcribed rows).
    `workrules` and `scheduler` do **not** share a crate dependency (per the plan's
    zero-cross-crate-dep decision), so `Assignment`/`Employee`/`EmployeeShift`/`Property` are
    independently re-stubbed here, narrower than `workrules`'s own slice of the same Java classes.
-   `EmployeeType` and `JcSortOrderType` started as placeholders inferred from call sites. Both now
+   `EmployeeType` and `JobSortOrderType` started as placeholders inferred from call sites. Both now
    match the Java enums, including `EmployeeType`'s sort order (Salaried, Permanent, Regular,
    Supervisor, Variable).
 9. **Several `EmployeeData`/`WeeklyAvailableHours`/`RegularSchedule` methods take as parameters
@@ -115,7 +115,7 @@ covering 4 transcribed rows).
    call, including `JobData.balance_factor`/`balance_level` which step 4 mutates *after*
    construction — an owned Rust copy would go stale); `RegularSchedule.job()` takes `&Employee`
    rather than holding one. `EmployeeData.min_hours_off`/`min_days_off` **are now ported** — the
-   parent-chain walk resolves through `engine::process::ports::AssignmentPort`, the trait
+   parent-chain walk resolves through `engine::process::ports::LaborStructurePort`, the trait
    `PARITY_AUDIT.md` (this note, originally) proposed; `EmployeeMinHoursOffChecker`/
    `EmployeeMinDaysOffChecker` are its first callers. Everything touching
    `ScheduleCalcDataSet.getOvertimeForDateRange`/`getTotalAccrualHours` is still not ported — see
@@ -147,11 +147,11 @@ covering 4 transcribed rows).
 13. **`nullEnding(...)` composition collapses to one `Option` comparison.**
     `PlannedShiftSorter.compareAssignments`/`compareAssignmentOrders` each wrap a possibly-null
     Java value in `ComparatorUtil.nullEnding` (nulls sort last); because
-    `PlannedShift.assignment_order_no` already flattens `getAssignment().getAssignmentOrder()
+    `PlannedShift.labor_structure_order_no` already flattens `getAssignment().getAssignmentOrder()
     .getOrderNo()` into one `Option<i32>` (see that field's doc), the two nested null-handling
     passes become a single custom `Ordering` (not `Option`'s derived `Ord`, which sorts `None`
     *first* — the opposite of `nullEnding`). See
-    `plannedshiftsorters::planned_shift_sorter::assignment_order_no_nulls_last`.
+    `plannedshiftsorters::planned_shift_sorter::labor_structure_order_no_nulls_last`.
 14. **`ModifiedPeakPlannedShiftSorter.available_hours` returns `0.0` when `ScheduleModel` has no
     `EmployeeList` set.** Java's `scheduleModel.getEmployeeList()` is never null by the time this
     sorter runs in the real pipeline (step 5 loads it before step 9 calls this), so this can't be
@@ -185,8 +185,8 @@ covering 4 transcribed rows).
     day immediately adjacent first. `date_range_rs::DateRange` doesn't have that behavior, so the
     dates are stepped by hand instead of risking a silent iterate-the-wrong-direction bug; a test
     (`weekly_job_rotation_plan_checker::tests`) exercises the boundary this would get wrong.
-19. **`DailyAssignmentRotationPlanChecker`/`WeeklyAssignmentRotationPlanChecker` return `false`
-    for a shift with no assignment, where Java would NPE** the moment any other shift in the
+19. **`DailyLaborStructureRotationPlanChecker`/`WeeklyLaborStructureRotationPlanChecker` return `false`
+    for a shift with no labor structure, where Java would NPE** the moment any other shift in the
     comparison window *does* have one (`Schedules.hasShiftWithAssignmentOnDate`'s null check is
     one-sided). Documented at each `has_matching_shift_on_date` impl.
 20. **Phase 2 step 1's scope is exactly `ScheduleModelLoader.load()`'s call graph, not all 16
@@ -197,7 +197,7 @@ covering 4 transcribed rows).
     per `PLAN_SCHEDULER.md`'s "one wave per step" structure; `CancelShiftRequestsService` is
     `SaveSchedulesService`'s dependency (step 10), also out of this wave's scope.
 21. **`engine::io::ports` follows `workrules::rules::ports`'s "one trait per DAO, narrowed to the
-    methods actually called" pattern**, not `engine::process::ports::AssignmentPort`'s
+    methods actually called" pattern**, not `engine::process::ports::LaborStructurePort`'s
     one-trait-per-use-case shape — `PlannedShiftQueryPort` carries both
     `ForecastPlannedShiftLoader`'s and `OriginalProjectedHoursLoader`'s queries because both wrap
     the same `PlannedShiftDAO`. `com.unifocus.watson.server.common.engine.JobLoader` (not a DAO,
@@ -210,7 +210,7 @@ covering 4 transcribed rows).
     that has a real dataset to pass; Phase 1's `EmployeeData::new(employee, random)` was a
     placeholder for callers with none), and `entity::planned_shift::PlannedShift` gained a
     `job_id` field (`PlannedShiftLoader` is the first caller of `getJob()`, flattened to the id
-    per the existing `assignment_order_no` precedent). All Phase 1 test call sites updated
+    per the existing `labor_structure_order_no` precedent). All Phase 1 test call sites updated
     (`ScheduleCalcDataSet::default()`, a fixed `job_id` in the three sorter test helpers) rather
     than left on the old signature.
 23. **`common::java_random::JavaRandom` ports `java.util.Random`'s actual 48-bit LCG**, not a
@@ -310,11 +310,11 @@ covering 4 transcribed rows).
     (`EmployeeType::Regular` vs. `::Permanent`). Delivering step 7 without step 8 would mean
     building ~95% of step 8's files and reporting them under the wrong step. Decided with the user
     ahead of this wave.
-32. **`RegularSchedule`/`EmployeeRegularPeriod.assignment_id` corrected from non-optional `i32` to
+32. **`RegularSchedule`/`EmployeeRegularPeriod.labor_structure_id` corrected from non-optional `i32` to
     `Option<i32>`.** Both types were already ported (Phase 1's `engine/model/` prerequisite wave)
-    with `assignment_id: i32` — nothing read the field yet, so the gap was invisible. This wave's
+    with `labor_structure_id: i32` — nothing read the field yet, so the gap was invisible. This wave's
     `PlannedShiftMatcher` (`getRegularScheduleAssignment`) is the first real reader, and it
-    explicitly null-checks the assignment; ported as `Option<i32>` instead of carrying the bug
+    explicitly null-checks the labor structure; ported as `Option<i32>` instead of carrying the bug
     forward, same "first real caller turns a placeholder into a real field" pattern as findings 22
     and `EmployeeData::store_pre_schedule_check_overtime`.
 33. **`RegularScheduleSingleDate` carries `job_id: i32`, not `&JobData` — a new instance of the
@@ -397,16 +397,16 @@ covering 4 transcribed rows).
     assembles — same `.cloned()`-the-`JobData`-before-the-checker-list resolution (finding 34),
     same DI-free `Vec<Box<dyn CanWorkChecker>>` rebuilt per call (finding 35). `VariableChecker`
     (a plain comparator, not a `CanWorkChecker`) has its own version of the same shape:
-    `PlannedShiftScheduler` resolves and clones the job's `Assignment` once up front, since
-    `VariableChecker::compare_employees` needs `&Assignment` (for `job.sort_order()`) at the same
+    `PlannedShiftScheduler` resolves and clones the job's `LaborStructure` once up front, since
+    `VariableChecker::compare_employees` needs `&LaborStructure` (for `job.sort_order()`) at the same
     time as the loop needs `&mut ScheduleModel`. `VariableChecker::compare_employees` also always
-    passes `None` for `SeniorityComparator`'s `assignment` parameter (Java passes
-    `plannedShift.getAssignment()`) — this crate's `PlannedShift` only carries `assignment_id:
-    Option<i32>`, and nothing resolves an arbitrary assignment id back to a full `Assignment`
-    (`JobList` only maps *job* ids). `AssignmentOrderComparator`/`AssignmentRankComparator`
+    passes `None` for `SeniorityComparator`'s `labor_structure` parameter (Java passes
+    `plannedShift.getAssignment()`) — this crate's `PlannedShift` only carries `labor_structure_id:
+    Option<i32>`, and nothing resolves an arbitrary labor structure id back to a full `LaborStructure`
+    (`JobList` only maps *job* ids). `LaborStructureOrderComparator`/`LaborStructureRankComparator`
     already treat `None` as an automatic tie, so only those two tie-breakers are silently skipped;
-    every other `JcSortOrderType` variant is unaffected. Flagged as a real, not guessed,
-    divergence — revisit if an assignment-id lookup gets built for another caller.
+    every other `JobSortOrderType` variant is unaffected. Flagged as a real, not guessed,
+    divergence — revisit if a labor-structure-id lookup gets built for another caller.
 41. **`PlannedShiftScheduler` is the hardest file in this wave**: Java holds a running "best
     employee" candidate across a loop over every unsorted employee, each iteration needing both
     `&mut ScheduleModel` and `&mut EmployeeData` (finding 30's shape) — but unlike every prior
@@ -421,7 +421,7 @@ covering 4 transcribed rows).
     models `Property.default_shift_category`.
 42. **`VariableJobSchedulingProcess`'s lazily-built `schedulingMethodMap`** collapses to a `match`
     over `entity::scheduling_method::SchedulingMethod`'s three fixed variants (new entity, plus a
-    new `Assignment.scheduling_method` field) — same "fixed small map needs no cache" treatment as
+    new `LaborStructure.scheduling_method` field) — same "fixed small map needs no cache" treatment as
     `ProjectedHoursReducerFactory` (finding 26). An unmapped job (`getSchedulingMethod() == null`,
     an implicit Java NPE at `.get(...)`) is modeled as `Option::None` and skipped instead of
     panicking — a deliberate divergence from the literal NPE, flagged rather than silently copied.
@@ -540,7 +540,7 @@ covering 4 transcribed rows).
     property-level configuration lookup, not a calculation. `HoursDistribution::is_premium` is a
     pre-resolved stand-in for that one classification, same "narrow entity slice, defer the
     classification lookup" treatment as `entity::employee_pay_type`/`entity::scheduling_method`.
-    `Assignment::min_shift`/`max_shift` got the same treatment for a different reason: Java's real
+    `LaborStructure::min_shift`/`max_shift` got the same treatment for a different reason: Java's real
     `getMinShift()`/`getMaxShift()` are themselves `@Deprecated`, resolving through
     `InheritedPlannerSettingsService`/`StandardSet` — the `planner` crate's domain, which
     `scheduler` deliberately doesn't depend on (`PLAN_SCHEDULER.md`) — so they're flat pre-resolved
@@ -585,7 +585,7 @@ covering 4 transcribed rows).
 `process/checkers/` (19 top-level files), and `process/checkers/rotationplans/` (13 files) are all
 ported — 53 of 53 files in the wave `PLAN_SCHEDULER.md` scoped as "the largest single wave,"
 plus the `engine/model/` prerequisite it turned out to also need and the `entity/`/`ports.rs`
-surface all of it reads from (now ~25 entity files + `AssignmentPort`).
+surface all of it reads from (now ~25 entity files + `LaborStructurePort`).
 
 25 tests, all passing, `cargo build --workspace`/`clippy --all-targets`/`fmt --check` all clean.
 Coverage highlights: the date-walking logic in `Schedules` (one caught a wrong *test* expectation
@@ -613,8 +613,8 @@ the checker that needs the former).
 against `engine::io::ports`'s six new DAO/loader port traits (finding 21), plus
 `engine::generate_schedules_parameters::GenerateSchedulesParameters` (Phase 0's DATA_MODEL §6
 catalog, not yet built until this wave needed it as `ScheduleModelLoader.load`'s parameter) and
-`common::java_random::JavaRandom` (finding 23). `entity::pre_schedule_jobclass::
-PreScheduleJobclass` and `entity::employee_calculation_mode::EmployeeCalculationMode` are new
+`common::java_random::JavaRandom` (finding 23). `entity::pre_schedule_job::
+PreScheduleJob` and `entity::employee_calculation_mode::EmployeeCalculationMode` are new
 minimal entity slices; `ScheduleCalcDataSet` grew `employee`/`dataset_start_date`/
 `calculation_mode`; `EmployeeData::new` and `PlannedShift::new` both picked up new required
 parameters their first real caller needed (finding 22). `RegularScheduleLoader`/`PreScheduleLoader`
@@ -649,7 +649,7 @@ its own Groovy test also transcribed), `entity::projected_hours_reduction_method
 ProjectedHoursReductionMethod` (confirmed by direct read, not a guess — two variants), and
 `common::numbers::round_hours`/`round_to`/`java_signum` (`TDouble.roundHours` /
 `TDouble.round(double,int)`, independently re-ported from `workrules::common::numbers`'s
-already-battle-tested implementation, narrowed to the one precision `scheduler` needs). `Assignment`
+already-battle-tested implementation, narrowed to the one precision `scheduler` needs). `LaborStructure`
 grew `projected_hours_reduction_method`.
 
 48 tests, all passing (78 total assertions, 22 new this wave across 9 new tests), `cargo build
@@ -718,7 +718,7 @@ its first real caller, plus a new `EmployeeRegularPeriodDAOPort`); `engine::misc
 projected_hours_checker::ProjectedHoursChecker` (thin wrapper, both overloads ported for 1:1
 parity though only one is reached this wave); `engine::misc::planned_shift_matcher::
 PlannedShiftMatcher` and `engine::misc::planned_shift_helper::PlannedShiftHelper` (new, unit-struct
-`PlannedShiftMatcher` since `EmployeeAssignmentChecker::can_employee_work_assignment` is already a
+`PlannedShiftMatcher` since `EmployeeLaborStructureChecker::can_employee_work_labor_structure` is already a
 plain associated function); `PlannedShiftCreator`'s `RegularSchedule` overload (finding 36);
 all seven `process/regularschedules/` files (`EmployeeRegularPeriodComparator` — thin delegation to
 the already-ported `EmployeeSeniorityComparator`; `RegularScheduleCanWorkCheckerFactory`/
@@ -730,7 +730,7 @@ called out in its own module doc; `RegularScheduleGenerator`); and `PermanentSch
 in the Phase 1 prerequisite wave) needed one correction (finding 32) and one net-new method
 (`regular_schedules_for_job_and_date`) to become real rather than blocked.
 
-Findings 32-37 cover this wave's hard parts: the `assignment_id` optionality bug (32), three
+Findings 32-37 cover this wave's hard parts: the `labor_structure_id` optionality bug (32), three
 distinct simultaneous-borrow shapes beyond finding 30's `EmployeeData` case — `job_id`-not-
 `&JobData` in the per-date loop (33), a `JobData` clone for the checker-list construction (34),
 and the DI-free checker factory (35) — plus two `job_id`-threading/deferred-fallback divergences
@@ -759,12 +759,12 @@ Unblocked, not just ported this wave: `JobList::non_pre_scheduled_jobs`/`pre_sch
 second half, blocked since Phase 1 — see finding 39). New supporting types: `entity::
 employee_pay_type::EmployeePayType`, `entity::employee_job_status::EmployeeJobStatus.pay_type`
 (the six contract/salaried filters' first real reader), `entity::scheduling_method::
-SchedulingMethod` + `Assignment.scheduling_method` (`VariableJobSchedulingProcess`'s dispatch key),
+SchedulingMethod` + `LaborStructure.scheduling_method` (`VariableJobSchedulingProcess`'s dispatch key),
 and `Property.max_scheduler_passes`/`max_employee_skills`/`max_balance_levels`
 (`AbstractVariableSchedulingGenerator`'s two helpers). Findings 38-43 cover this wave's hard
 parts: the `EmployeeFilter`-trait-plus-`EmployeeFilterKey` design (38), `JobScheduleLog`/
 `ScheduleLog` unblocking and `ScheduleModel` losing its `Clone`/`PartialEq` derives (39), two more
-instances of the simultaneous-borrow family plus a new "can't resolve an assignment id" divergence
+instances of the simultaneous-borrow family plus a new "can't resolve a labor structure id" divergence
 in `VariableChecker` (40), `PlannedShiftScheduler`'s "hold at most one taken-out `EmployeeData`
 across a whole loop" extension of the take/reinsert idiom (41), the DI-map-to-`match` idiom applied
 to `SchedulingMethod` dispatch (42), and `PreScheduledJobProcess`'s grouped-job shift-merging (43).
@@ -840,7 +840,7 @@ flagging that `ScheduleChecker`/`ScheduleMatcher` sit on a second aggregate,
 `ScheduleHoursDistributionValidator` and `ExceedsAvailableHoursConflictValidator` are pure/near-pure
 ports with one new port each (none, and `CurrentUserPort` respectively); `ScheduleChecker` and
 `ScheduleMatcher` are both ported for real against grounded `ScheduleCalcDataSet`/`Employee`/
-`Assignment` state, not stubbed — only the genuinely external leaves (`EmployeeCertificationValidator`
+`LaborStructure` state, not stubbed — only the genuinely external leaves (`EmployeeCertificationValidator`
 via `CertificationPort`, the schedule-restriction rule engine via `ScheduleRestrictionRulesPort`,
 `CurrentUser`'s security check via `CurrentUserPort`) stay behind ports, same treatment as every
 other deferred subsystem this crate has used since Phase 1. `AvailPeriod` was already ported
