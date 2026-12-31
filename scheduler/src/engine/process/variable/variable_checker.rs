@@ -150,7 +150,7 @@ mod tests {
     }
 
     fn employee_data(is_home: bool, schedule_order: i32) -> EmployeeData {
-        let status = EmployeeJobStatus::new(
+        let status = EmployeeJobStatus::test(
             JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
@@ -158,7 +158,6 @@ mod tests {
             is_home,
             1,
             LocalDate::of(2020, 1, 1),
-            0.0,
             false,
             schedule_order,
         );

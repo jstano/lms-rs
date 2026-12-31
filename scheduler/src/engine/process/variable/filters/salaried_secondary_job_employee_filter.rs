@@ -46,7 +46,7 @@ impl EmployeeFilter for SalariedSecondaryJobEmployeeFilter {
 
         matches!(
             status.pay_type(),
-            Some(EmployeePayType::SalariedNonExempt) | Some(EmployeePayType::SalariedExempt)
+            EmployeePayType::SalariedNonExempt | EmployeePayType::SalariedExempt
         )
     }
 }
@@ -65,9 +65,9 @@ mod tests {
     fn status(
         is_home: bool,
         is_sub_only: bool,
-        pay_type: Option<EmployeePayType>,
+        pay_type: EmployeePayType,
     ) -> EmployeeJobStatus {
-        let status = EmployeeJobStatus::new(
+        EmployeeJobStatus::new(
             JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
@@ -75,14 +75,11 @@ mod tests {
             is_home,
             1,
             LocalDate::of(2020, 1, 1),
-            0.0,
+            None,
             is_sub_only,
             0,
-        );
-        match pay_type {
-            Some(pay_type) => status.with_pay_type(pay_type),
-            None => status,
-        }
+            pay_type,
+        )
     }
 
     fn employee_data(status: EmployeeJobStatus) -> EmployeeData {
@@ -121,21 +118,21 @@ mod tests {
 
     #[test]
     fn includes_salaried_secondary_employee() {
-        let data = employee_data(status(false, false, Some(EmployeePayType::SalariedExempt)));
+        let data = employee_data(status(false, false, EmployeePayType::SalariedExempt));
 
         assert!(SalariedSecondaryJobEmployeeFilter.include_employee(&model(), &data, &shift()));
     }
 
     #[test]
     fn excludes_home() {
-        let data = employee_data(status(true, false, Some(EmployeePayType::SalariedExempt)));
+        let data = employee_data(status(true, false, EmployeePayType::SalariedExempt));
 
         assert!(!SalariedSecondaryJobEmployeeFilter.include_employee(&model(), &data, &shift()));
     }
 
     #[test]
     fn excludes_non_salaried_pay_type() {
-        let data = employee_data(status(false, false, Some(EmployeePayType::Piece)));
+        let data = employee_data(status(false, false, EmployeePayType::Piece));
 
         assert!(!SalariedSecondaryJobEmployeeFilter.include_employee(&model(), &data, &shift()));
     }

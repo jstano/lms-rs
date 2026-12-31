@@ -210,8 +210,8 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 - [x] `pre_schedule.shift_category_id`: required in schema, optional in `scheduler`
 - [x] `hours_distribution.hours_distribution_type_id`: part of the primary key, optional in `workrules`
 - [x] `employee_shift.property_id`, `hours_distribution.property_id`: required in schema (part of the primary key for distributions), optional in `workrules`
-- [ ] `employee_job_status.pay_type_code`: required in schema, optional in `scheduler`
-- [ ] `employee_job_status.contract_hours`: optional in schema and `workrules`, required in `scheduler`
+- [x] `employee_job_status.pay_type_code`: required in schema, optional in `scheduler`
+- [x] `employee_job_status.contract_hours`: optional in schema and `workrules`, required in `scheduler`
 - [ ] `employee_shift_punch.rounded`: optional enum in schema, `bool` in `workrules`
 - [ ] `flow_pattern.total_actual`: decimal in schema, `i32` `total_units` in `planner`
 - [ ] `flow_plan.start_date`, `end_date`: required in schema, missing in `planner`
@@ -232,6 +232,18 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-30: Phase 5, `employee_job_status.pay_type_code` and `contract_hours`
+
+- Decided: `pay_type_code` stays required, so the `scheduler` field lost its `Option`.
+  `with_pay_type` is gone; `EmployeeJobStatus::test` is hourly with no contract hours.
+- Decided: `contract_hours` stays optional, so the `scheduler` field became `Option<f64>`. The
+  contract filters read `None` as zero hours, as Java does.
+- Java's `NullableDouble` type reads NULL as `0.0` and writes `0.0` as NULL.
+- Fixed a port bug: the `workrules` contract daily rate rule panicked on contract days with no
+  contract hours. Java prices it at zero.
+- For the field audit: look for other `NullableDouble` columns, where NULL and zero are the same.
+- Left: the rest of Phase 5.
 
 ### 2026-12-30: Phase 5, `property_id` on employee shifts and hours distributions
 

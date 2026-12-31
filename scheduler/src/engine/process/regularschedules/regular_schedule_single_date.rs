@@ -251,7 +251,7 @@ mod tests {
     }
 
     fn employee(id: u128, employee_type: EmployeeType, job_id: JobId) -> Employee {
-        let job_status = EmployeeJobStatus::new(
+        let job_status = EmployeeJobStatus::test(
             job_id,
             None,
             LocalDate::of(2024, 1, 1),
@@ -259,7 +259,6 @@ mod tests {
             true,
             1,
             LocalDate::of(2020, 1, 1),
-            40.0,
             false,
             0,
         );

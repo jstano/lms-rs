@@ -83,7 +83,7 @@ mod tests {
     use crate::entity::work_class::WorkClass;
 
     fn employee_data_with_one_job_status_and_shift(shift_date: LocalDate) -> EmployeeData {
-        let status = EmployeeJobStatus::new(
+        let status = EmployeeJobStatus::test(
             JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
@@ -91,7 +91,6 @@ mod tests {
             true,
             1,
             LocalDate::of(2020, 1, 1),
-            0.0,
             false,
             1,
         );

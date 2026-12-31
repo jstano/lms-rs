@@ -23,10 +23,11 @@ pub struct EmployeeJobStatus {
     is_home: bool,
     rank: i32,
     seniority_date: LocalDate,
-    contract_hours: f64,
+    /// `None` means no contract hours. Java stores that as NULL and reads it back as `0.0`.
+    contract_hours: Option<f64>,
     is_sub_only: bool,
     schedule_order: i32,
-    pay_type: Option<EmployeePayType>,
+    pay_type: EmployeePayType,
 }
 
 impl EmployeeJobStatus {
@@ -39,9 +40,10 @@ impl EmployeeJobStatus {
         is_home: bool,
         rank: i32,
         seniority_date: LocalDate,
-        contract_hours: f64,
+        contract_hours: Option<f64>,
         is_sub_only: bool,
         schedule_order: i32,
+        pay_type: EmployeePayType,
     ) -> Self {
         Self {
             job_id,
@@ -54,18 +56,41 @@ impl EmployeeJobStatus {
             contract_hours,
             is_sub_only,
             schedule_order,
-            pay_type: None,
+            pay_type,
         }
     }
 
-    /// `setPayType(EmployeePayType)`, as a builder — `process/variable/filters/`'s first reader.
-    pub fn with_pay_type(mut self, pay_type: EmployeePayType) -> Self {
-        self.pay_type = Some(pay_type);
-        self
+    /// An hourly status with no contract hours, for tests that don't care about either.
+    #[cfg(test)]
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn test(
+        job_id: JobId,
+        job_parent_labor_structure_id: Option<LaborStructureId>,
+        start_date: LocalDate,
+        end_date: LocalDate,
+        is_home: bool,
+        rank: i32,
+        seniority_date: LocalDate,
+        is_sub_only: bool,
+        schedule_order: i32,
+    ) -> Self {
+        Self::new(
+            job_id,
+            job_parent_labor_structure_id,
+            start_date,
+            end_date,
+            is_home,
+            rank,
+            seniority_date,
+            None,
+            is_sub_only,
+            schedule_order,
+            EmployeePayType::Hourly,
+        )
     }
 
     /// `getPayType()`.
-    pub fn pay_type(&self) -> Option<EmployeePayType> {
+    pub fn pay_type(&self) -> EmployeePayType {
         self.pay_type
     }
 
@@ -118,7 +143,7 @@ impl EmployeeJobStatus {
     }
 
     /// `getContractHours()`.
-    pub fn contract_hours(&self) -> f64 {
+    pub fn contract_hours(&self) -> Option<f64> {
         self.contract_hours
     }
 

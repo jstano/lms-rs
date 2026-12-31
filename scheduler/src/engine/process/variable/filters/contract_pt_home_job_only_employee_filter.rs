@@ -46,8 +46,8 @@ impl EmployeeFilter for ContractPtHomeJobOnlyEmployeeFilter {
             return false;
         }
 
-        status.pay_type() == Some(EmployeePayType::Contract)
-            && status.contract_hours() < FULL_TIME_CONTRACT_HOURS_PER_WEEK
+        status.pay_type() == EmployeePayType::Contract
+            && status.contract_hours().unwrap_or(0.0) < FULL_TIME_CONTRACT_HOURS_PER_WEEK
     }
 }
 
@@ -66,7 +66,7 @@ mod tests {
         is_home: bool,
         is_sub_only: bool,
         pay_type: EmployeePayType,
-        hours: f64,
+        hours: impl Into<Option<f64>>,
     ) -> EmployeeJobStatus {
         EmployeeJobStatus::new(
             JobId::from_u128(500),
@@ -76,11 +76,11 @@ mod tests {
             is_home,
             1,
             LocalDate::of(2020, 1, 1),
-            hours,
+            hours.into(),
             is_sub_only,
             0,
+            pay_type,
         )
-        .with_pay_type(pay_type)
     }
 
     fn employee_data(status: EmployeeJobStatus) -> EmployeeData {
@@ -136,5 +136,12 @@ mod tests {
         let data = employee_data(status(false, false, EmployeePayType::Contract, 20.0));
 
         assert!(!ContractPtHomeJobOnlyEmployeeFilter.include_employee(&model(), &data, &shift()));
+    }
+
+    #[test]
+    fn counts_no_contract_hours_as_part_time() {
+        let data = employee_data(status(true, false, EmployeePayType::Contract, None));
+
+        assert!(ContractPtHomeJobOnlyEmployeeFilter.include_employee(&model(), &data, &shift()));
     }
 }

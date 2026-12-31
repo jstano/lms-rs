@@ -175,7 +175,7 @@ mod tests {
     }
 
     fn job_status(job_id: JobId) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(
+        EmployeeJobStatus::test(
             job_id,
             None,
             LocalDate::of(2024, 1, 1),
@@ -183,7 +183,6 @@ mod tests {
             true,
             1,
             LocalDate::of(2020, 1, 1),
-            40.0,
             false,
             0,
         )

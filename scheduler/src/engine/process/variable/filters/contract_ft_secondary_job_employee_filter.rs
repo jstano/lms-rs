@@ -46,8 +46,8 @@ impl EmployeeFilter for ContractFtSecondaryJobEmployeeFilter {
             return false;
         }
 
-        status.pay_type() == Some(EmployeePayType::Contract)
-            && status.contract_hours() >= FULL_TIME_CONTRACT_HOURS_PER_WEEK
+        status.pay_type() == EmployeePayType::Contract
+            && status.contract_hours().unwrap_or(0.0) >= FULL_TIME_CONTRACT_HOURS_PER_WEEK
     }
 }
 
@@ -76,11 +76,11 @@ mod tests {
             is_home,
             1,
             LocalDate::of(2020, 1, 1),
-            hours,
+            Some(hours),
             is_sub_only,
             0,
+            pay_type,
         )
-        .with_pay_type(pay_type)
     }
 
     fn employee_data(status: EmployeeJobStatus) -> EmployeeData {

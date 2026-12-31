@@ -811,8 +811,8 @@ mod tests {
             None,
             LocalDate::of(2000, 1, 1),
             Vec::new(),
-            vec![crate::entity::employee_job_status::EmployeeJobStatus::new(
-                JobId::from_u128(1), None, date, date, true, 0, date, 0.0, false, 0,
+            vec![crate::entity::employee_job_status::EmployeeJobStatus::test(
+                JobId::from_u128(1), None, date, date, true, 0, date, false, 0,
             )],
         )
         .with_status(vec![EmployeeStatus::new(
@@ -944,8 +944,8 @@ mod tests {
             None,
             LocalDate::of(2000, 1, 1),
             Vec::new(),
-            vec![crate::entity::employee_job_status::EmployeeJobStatus::new(
-                JobId::from_u128(1), None, date, date, true, 0, date, 0.0, false, 0,
+            vec![crate::entity::employee_job_status::EmployeeJobStatus::test(
+                JobId::from_u128(1), None, date, date, true, 0, date, false, 0,
             )],
         )
         .with_status(vec![EmployeeStatus::new(

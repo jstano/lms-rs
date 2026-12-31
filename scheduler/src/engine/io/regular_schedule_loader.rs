@@ -90,7 +90,7 @@ mod tests {
     }
 
     fn employee(id: u128) -> Employee {
-        let job_status = crate::entity::employee_job_status::EmployeeJobStatus::new(
+        let job_status = crate::entity::employee_job_status::EmployeeJobStatus::test(
             JobId::from_u128(1),
             None,
             LocalDate::of(2024, 1, 1),
@@ -98,7 +98,6 @@ mod tests {
             true,
             1,
             LocalDate::of(2020, 1, 1),
-            40.0,
             false,
             0,
         );

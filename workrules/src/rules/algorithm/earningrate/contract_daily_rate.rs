@@ -81,12 +81,8 @@ impl<E: EarningTypePort, M: MinWagePort> EarningRateRule for ContractDailyRateRu
             }
 
             if home_status.contract_days() != 0.0 {
-                let contract_hours = home_status.contract_hours().unwrap_or_else(|| {
-                    panic!(
-                        "no contract hours for job status {} with nonzero contract days",
-                        home_status.id()
-                    )
-                });
+                // Java reads NULL contract hours as zero.
+                let contract_hours = home_status.contract_hours().unwrap_or(0.0);
                 let daily_hours = contract_hours / home_status.contract_days();
                 daily_rate = round_currency(daily_hours * hourly_rate);
             }
@@ -172,6 +168,28 @@ mod tests {
     fn zero_contract_days_prices_the_earning_at_zero() {
         let earning_date = LocalDate::of(2016, 6, 1);
         let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(10.0, 40.0, 0.0)]);
+        let dataset = TimeCardData::new().with_employee(employee);
+        let mut earning =
+            EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);
+        let earning_types = EarningTypes(HashMap::from([(
+            EarningTypeId::from_u128(7),
+            EarningType::new(EarningTypeId::from_u128(7), PropertyId::from_u128(1), "Regular", EarnType::Regular, UOM::Hours),
+        )]));
+        let mut rule = ContractDailyRateRule::new(earning_types, FixedMinWage(0.0));
+
+        rule.execute(
+            &dataset,
+            &mut earning,
+            &rule_params! { RATE_FACTOR => "1.0" },
+        );
+
+        assert_eq!(earning.rate(), 0.0);
+    }
+
+    #[test]
+    fn no_contract_hours_prices_the_earning_at_zero() {
+        let earning_date = LocalDate::of(2016, 6, 1);
+        let employee = Employee::test(EmployeeId::from_u128(100), PropertyId::from_u128(1), "Alex Kim", vec![home_status(10.0, 40.0, 5.0).with_salaried_fields(0.0, 0.0, None, None)]);
         let dataset = TimeCardData::new().with_employee(employee);
         let mut earning =
             EmployeeEarning::new(EmployeeEarningId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), EarningTypeId::from_u128(7), earning_date, 4.0, 0.0, EarningSource::Rule);

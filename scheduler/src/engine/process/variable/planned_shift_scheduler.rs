@@ -363,7 +363,7 @@ mod tests {
     }
 
     fn employee_with_schedule_order(id: u128, schedule_order: i32) -> Employee {
-        let status = EmployeeJobStatus::new(
+        let status = EmployeeJobStatus::test(
             JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
@@ -371,7 +371,6 @@ mod tests {
             true,
             1,
             LocalDate::of(2020, 1, 1),
-            0.0,
             false,
             schedule_order,
         );

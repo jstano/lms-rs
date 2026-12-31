@@ -78,7 +78,7 @@ mod tests {
 
     #[test]
     fn includes_employee_with_job_at_any_level_when_level_is_negative() {
-        let status = EmployeeJobStatus::new(
+        let status = EmployeeJobStatus::test(
             JobId::from_u128(500),
             None,
             LocalDate::of(2020, 1, 1),
@@ -86,7 +86,6 @@ mod tests {
             true,
             1,
             LocalDate::of(2020, 1, 1),
-            0.0,
             false,
             0,
         );

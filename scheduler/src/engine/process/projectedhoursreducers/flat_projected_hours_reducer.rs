@@ -110,7 +110,7 @@ mod java_parity_tests {
             .projected_hours_mut()
             .add_hours_to_date(end_date, 200.0);
 
-        let job_status = EmployeeJobStatus::new(
+        let job_status = EmployeeJobStatus::test(
             JobId::from_u128(1),
             None,
             LocalDate::of(2000, 1, 1),
@@ -118,7 +118,6 @@ mod java_parity_tests {
             true,
             1,
             LocalDate::of(2000, 1, 1),
-            0.0,
             false,
             1,
         );

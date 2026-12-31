@@ -63,7 +63,7 @@ mod java_parity_tests {
     use joda_rs::LocalTime;
 
     fn job_status(job_id: JobId, is_home: bool, date: LocalDate) -> EmployeeJobStatus {
-        EmployeeJobStatus::new(job_id, None, date, date, is_home, 0, date, 0.0, false, 0)
+        EmployeeJobStatus::test(job_id, None, date, date, is_home, 0, date, false, 0)
     }
 
     fn active_employee(date: LocalDate, job_statuses: Vec<EmployeeJobStatus>) -> Employee {

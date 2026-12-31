@@ -447,8 +447,8 @@ mod tests {
             None,
             LocalDate::of(2000, 1, 1),
             Vec::new(),
-            vec![EmployeeJobStatus::new(
-                job_id, None, date, date, true, 0, date, 0.0, false, 0,
+            vec![EmployeeJobStatus::test(
+                job_id, None, date, date, true, 0, date, false, 0,
             )],
         )
         .with_status(vec![crate::entity::employee_status::EmployeeStatus::new(
@@ -495,7 +495,7 @@ mod tests {
             None,
             hire_date,
             employee_labor_structures,
-            vec![EmployeeJobStatus::new(
+            vec![EmployeeJobStatus::test(
                 job_id,
                 None,
                 date,
@@ -503,7 +503,6 @@ mod tests {
                 true,
                 rank,
                 seniority_date,
-                0.0,
                 false,
                 0,
             )],

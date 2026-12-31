@@ -115,7 +115,7 @@ mod tests {
         department_id: Option<LaborStructureId>,
         rank: i32,
     ) -> crate::entity::employee_job_status::EmployeeJobStatus {
-        crate::entity::employee_job_status::EmployeeJobStatus::new(
+        crate::entity::employee_job_status::EmployeeJobStatus::test(
             job_id,
             department_id,
             LocalDate::of(2020, 1, 1),
@@ -123,7 +123,6 @@ mod tests {
             true,
             rank,
             LocalDate::of(2020, 1, 1),
-            0.0,
             false,
             1,
         )
