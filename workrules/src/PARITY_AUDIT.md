@@ -5619,10 +5619,9 @@ divergences, and they override earlier entries that mention id `0`.
   empty creates nothing. Java creates an earning against type 0.
 - **No premium type, no premium.** Where a pay set maps no premium type for a level, the
   hours stay at the regular type. Java moves them to type 0.
-- **"Not set" is `Option`.** `PunchLog::labor_structure_id`, a shift's and an hours
-  distribution's `property_id`, `mgr_approved_by`, and the IDs on `EarningRequest` and
-  `EmployeeHolidayEligibility`. Without a property, punch rounding uses the default
-  thresholds, hours are not split by work week, and a schedule change is not permitted.
+- **"Not set" is `Option`.** `PunchLog::labor_structure_id`, `mgr_approved_by`, and the
+  IDs on `EarningRequest` and `EmployeeHolidayEligibility`. A shift's and an hours
+  distribution's `property_id` are required.
 - **No employee, no minimum wage floor** in the commission and shift category rate rules.
 - **The default rule item's distributions have no rule item ID.**
 - **New rows get v7 IDs** (earnings, shifts, punches, schedule labels), so split shifts no

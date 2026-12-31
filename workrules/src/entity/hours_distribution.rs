@@ -31,7 +31,7 @@ use joda_rs::LocalDate;
 /// One day's distributed hours. `HoursDistribution`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct HoursDistribution {
-    property_id: Option<PropertyId>,
+    property_id: PropertyId,
     hours_distribution_type_id: HoursDistributionTypeId,
     hours_rule_item_id: Option<RuleItemId>,
     rate_rule_item_id: Option<RuleItemId>,
@@ -46,14 +46,14 @@ pub struct HoursDistribution {
 impl HoursDistribution {
     /// Build a distribution, computing its cost.
     pub fn new(
-        property_id: impl Into<Option<PropertyId>>,
+        property_id: PropertyId,
         date: LocalDate,
         hours_distribution_type_id: HoursDistributionTypeId,
         hours: f64,
         base_rate: f64,
     ) -> Self {
         let mut distribution = Self {
-            property_id: property_id.into(),
+            property_id,
             hours_distribution_type_id,
             hours_rule_item_id: None,
             rate_rule_item_id: None,
@@ -69,7 +69,7 @@ impl HoursDistribution {
     }
 
     /// `getPropertyID()`.
-    pub fn property_id(&self) -> Option<PropertyId> {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 

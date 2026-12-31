@@ -87,8 +87,7 @@ impl<P: PropertyDataPort> PunchRoundingRule for PropertyDataRoundingRule<P> {
 
         // Java walks punch.getEmployeeShift().getJob().getProperty(); the port
         // needs only the id, which the shift already carries.
-        let property_id = punch.shift().property_id();
-        let thresholds = property_id.map_or([DEFAULT_THRESHOLD_MINUTES; 4], |id| self.thresholds(id));
+        let thresholds = self.thresholds(punch.shift().property_id());
 
         let threshold = match punch.punch_type() {
             PunchType::In => thresholds[0],
@@ -172,28 +171,6 @@ mod tests {
     #[test]
     fn an_unset_threshold_falls_back_to_fifteen_minutes() {
         assert_eq!(round(None, PunchType::In, at(7, 40)), at(7, 45));
-    }
-
-    #[test]
-    fn a_shift_without_a_property_uses_the_default_threshold() {
-        let mut shift = EmployeeShift::test(
-            EmployeeShiftId::from_u128(1),
-            EmployeeId::from_u128(100),
-            JobId::from_u128(200),
-            LocalDate::of(2010, 1, 2),
-            ShiftType::Actual,
-            vec![EmployeeShiftPunch::new(
-                EmployeeShiftPunchId::from_u128(1),
-                PunchType::In,
-                PunchSource::Clock,
-                at(7, 40),
-            )],
-        );
-
-        PropertyDataRoundingRule::new(Settings(Some("30")))
-            .execute(&mut shift.punch_cursor(0), &RuleParams::new());
-
-        assert_eq!(shift.punch(0).rounded_time(), Some(at(7, 45)));
     }
 
     #[test]

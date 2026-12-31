@@ -625,6 +625,7 @@ impl<
             EmployeeShiftId::new(),
             employee.id(),
             job.id().as_job_id(),
+            property,
             now.to_local_date(),
             ShiftType::Actual,
             punches,

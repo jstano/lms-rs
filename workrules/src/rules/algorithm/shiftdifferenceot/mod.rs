@@ -104,14 +104,8 @@ impl OvertimeRateLookup<'_> {
         let Some(rule) = self.registry.rule_for(item.rule_class()) else {
             return 0.0;
         };
-        let property_id = shift
-            .property_id()
-            .or_else(|| time_card.employee().map(|employee| employee.property_id()));
-        let Some(property_id) = property_id else {
-            return 0.0;
-        };
         let mut scratch = HoursDistribution::new(
-            property_id,
+            shift.property_id(),
             shift.shift_date(),
             // Never saved: it only carries the rate the rule prices.
             HoursDistributionType::OVERTIME_ID,

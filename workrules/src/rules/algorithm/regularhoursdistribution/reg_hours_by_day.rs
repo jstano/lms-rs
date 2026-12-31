@@ -240,7 +240,7 @@ mod java_parity_tests {
             HoursDistributionType::REGULAR_ID
         );
         assert_eq!(distribution.rate_rule_item_id(), None);
-        assert_eq!(distribution.property_id(), Some(PropertyId::from_u128(1)));
+        assert_eq!(distribution.property_id(), PropertyId::from_u128(1));
     }
 
     #[test]

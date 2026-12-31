@@ -42,7 +42,7 @@ use joda_rs::{LocalDate, LocalDateTime};
 #[allow(clippy::too_many_arguments)]
 pub fn create_distribution(
     distribution_date: LocalDate,
-    property_id: Option<PropertyId>,
+    property_id: PropertyId,
     hours_distribution_type_id: HoursDistributionTypeId,
     hours: f64,
     original_hours: f64,
@@ -75,7 +75,7 @@ pub fn create_distribution(
 /// hours, with no premium rate or base rate to carry (both `0`).
 pub fn create_distribution_of_configured_type(
     distribution_date: LocalDate,
-    property_id: Option<PropertyId>,
+    property_id: PropertyId,
     original_hours: f64,
     params: &RuleParams,
     hours_rule_item_id: Option<RuleItemId>,
@@ -213,7 +213,7 @@ mod tests {
         );
 
         assert_eq!(premium.date(), LocalDate::of(2010, 1, 4));
-        assert_eq!(premium.property_id(), Some(PropertyId::from_u128(11)));
+        assert_eq!(premium.property_id(), PropertyId::from_u128(11));
         assert_eq!(premium.base_rate(), 10.0);
         assert_eq!(
             premium.hours_distribution_type_id(),
@@ -263,7 +263,7 @@ mod tests {
     fn a_distribution_built_outright_keeps_the_original_hours_it_is_given() {
         let distribution = create_distribution(
             LocalDate::of(2010, 1, 4),
-            Some(PropertyId::from_u128(11)),
+            PropertyId::from_u128(11),
             HoursDistributionType::REGULAR_ID,
             6.0,
             8.0,

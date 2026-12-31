@@ -54,16 +54,11 @@ impl<P: PropertyPort> RegularHoursDistributionRule for RegularHoursByWorkWeekRul
             .fixed(&RegularHoursByWorkWeekRuleConfig.default_values());
         let day_start_and_end_time = day_start_and_end_time(&params);
 
-        // Without a property there is no work week for the shift to span.
-        let spanned_week = shift
-            .property_id()
-            .map(|property_id| {
-                WeeklyDateRange::with_end_date(self.property.period_end_date(property_id))
-                    .range_containing_date(shift.shift_date())
-            })
-            .filter(|work_week| shift_spans_week(work_week, shift, day_start_and_end_time));
+        let work_week =
+            WeeklyDateRange::with_end_date(self.property.period_end_date(shift.property_id()))
+                .range_containing_date(shift.shift_date());
 
-        if let Some(work_week) = spanned_week {
+        if shift_spans_week(&work_week, shift, day_start_and_end_time) {
             let day_split_time = work_week
                 .end_date()
                 .plus_days(1)
@@ -290,7 +285,7 @@ mod java_parity_tests {
             HoursDistributionType::REGULAR_ID
         );
         assert_eq!(distribution.rate_rule_item_id(), None);
-        assert_eq!(distribution.property_id(), Some(PropertyId::from_u128(1)));
+        assert_eq!(distribution.property_id(), PropertyId::from_u128(1));
     }
 
     #[test]

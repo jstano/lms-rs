@@ -276,9 +276,7 @@ where
     ) -> HashMap<PropertyId, Vec<crate::entity::holiday::Holiday>> {
         let mut by_property = HashMap::new();
         for &index in shift_indices {
-            let Some(property_id) = time_card.shifts()[index].property_id() else {
-                continue;
-            };
+            let property_id = time_card.shifts()[index].property_id();
             by_property
                 .entry(property_id)
                 .or_insert_with(|| self.holidays.find_all_for_property(property_id));
@@ -522,12 +520,12 @@ where
 /// multi-property employee.
 fn is_eligible_for_holiday(
     holidays_by_property: &HashMap<PropertyId, Vec<crate::entity::holiday::Holiday>>,
-    property_id: Option<PropertyId>,
+    property_id: PropertyId,
     date: LocalDate,
     holiday_type_ids: &[HolidayTypeId],
 ) -> bool {
-    property_id
-        .and_then(|id| holidays_by_property.get(&id))
+    holidays_by_property
+        .get(&property_id)
         .is_some_and(|holidays| {
             holidays
                 .iter()

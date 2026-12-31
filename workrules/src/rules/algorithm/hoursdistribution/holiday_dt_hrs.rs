@@ -124,9 +124,7 @@ impl<P: HolidayPort> HoursDistributionRule for HolidayDTHrsRule<P> {
             .filter(|&(shift_index, distribution_index)| {
                 let distribution =
                     &time_card.shifts()[shift_index].hours_distributions()[distribution_index];
-                let Some(property_id) = distribution.property_id() else {
-                    return false;
-                };
+                let property_id = distribution.property_id();
 
                 holidays_by_property
                     .entry(property_id)

@@ -72,7 +72,7 @@ impl<'r, P: SchedulingPermissionPort> ScheduleChangeValidationRunner<'r, P> {
     ) -> ScheduleChangeValidationResult {
         let property_id = updated
             .or(original)
-            .and_then(|s| s.property_id())
+            .map(|s| s.property_id())
             .or_else(|| time_card.employee().map(|e| e.property_id()));
         let has_permission = property_id
             .is_some_and(|id| self.permission.can_overwrite_fair_work_week_changes(id));

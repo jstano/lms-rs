@@ -62,7 +62,7 @@ pub struct EmployeeShift {
     id: EmployeeShiftId,
     employee_id: EmployeeId,
     job_id: JobId,
-    property_id: Option<PropertyId>,
+    property_id: PropertyId,
     shift_date: LocalDate,
     shift_type: ShiftType,
     start_date_time: Option<LocalDateTime>,
@@ -112,6 +112,7 @@ impl EmployeeShift {
         id: EmployeeShiftId,
         employee_id: EmployeeId,
         job_id: JobId,
+        property_id: PropertyId,
         shift_date: LocalDate,
         shift_type: ShiftType,
         punches: Vec<EmployeeShiftPunch>,
@@ -121,7 +122,7 @@ impl EmployeeShift {
             id,
             employee_id,
             job_id,
-            property_id: None,
+            property_id,
             shift_date,
             shift_type,
             start_date_time: None,
@@ -145,7 +146,7 @@ impl EmployeeShift {
         }
     }
 
-    /// A shift for tests that don't care about the shift category.
+    /// A shift for tests that don't care about the property or shift category.
     #[cfg(test)]
     pub(crate) fn test(
         id: EmployeeShiftId,
@@ -155,8 +156,9 @@ impl EmployeeShift {
         shift_type: ShiftType,
         punches: Vec<EmployeeShiftPunch>,
     ) -> Self {
+        let property = PropertyId::from_u128(999_999);
         let category = ShiftCategoryId::from_u128(999_999);
-        Self::new(id, employee_id, job_id, shift_date, shift_type, punches, category)
+        Self::new(id, employee_id, job_id, property, shift_date, shift_type, punches, category)
     }
 
     /// Set the persisted errors, as loading from the database would.
@@ -326,14 +328,14 @@ impl EmployeeShift {
     /// `shift.getJob().getProperty()`, which is the chain
     /// `PropertyDataRoundingRuleImpl` walks. Both land on the same site, so the
     /// shift carries the id and neither navigation needs the job entity.
-    pub fn property_id(&self) -> Option<PropertyId> {
+    pub fn property_id(&self) -> PropertyId {
         self.property_id
     }
 
     /// Set the property. Defaults to 0, which no real site uses.
     #[must_use]
     pub fn with_property_id(mut self, property_id: PropertyId) -> Self {
-        self.property_id = Some(property_id);
+        self.property_id = property_id;
         self
     }
 
