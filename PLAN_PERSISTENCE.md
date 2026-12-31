@@ -212,7 +212,7 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 - [x] `employee_shift.property_id`, `hours_distribution.property_id`: required in schema (part of the primary key for distributions), optional in `workrules`
 - [x] `employee_job_status.pay_type_code`: required in schema, optional in `scheduler`
 - [x] `employee_job_status.contract_hours`: optional in schema and `workrules`, required in `scheduler`
-- [ ] `employee_shift_punch.rounded`: optional enum in schema, `bool` in `workrules`
+- [x] `employee_shift_punch.rounded`: optional enum in schema, `bool` in `workrules`
 - [ ] `flow_pattern.total_actual`: decimal in schema, `i32` `total_units` in `planner`
 - [ ] `flow_plan.start_date`, `end_date`: required in schema, missing in `planner`
 - [ ] Audit every remaining Rust field against its column (only spot-checked so far). Known: `planner` `PlannedShift` has no `shift_category_id`
@@ -232,6 +232,13 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-30: Phase 5, `employee_shift_punch.rounded`
+
+- Decided: the column stays an optional enum, so the `workrules` `bool` became `Option<Rounded>`.
+  Java's `NONE` is `Rounded::NotRounded`.
+- The `bool` was a port error: no Java rounding rule sets the field.
+- Left: the rest of Phase 5.
 
 ### 2026-12-30: Phase 5, `employee_job_status.pay_type_code` and `contract_hours`
 

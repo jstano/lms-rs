@@ -31,6 +31,7 @@
 //! [`EmployeeShift`]: crate::entity::employee_shift::EmployeeShift
 
 use ids::EmployeeShiftPunchId;
+use crate::common::enums::rounded::Rounded;
 use crate::common::enums::punch_source::PunchSource;
 use crate::common::enums::punch_type::PunchType;
 use joda_rs::LocalDateTime;
@@ -48,8 +49,8 @@ pub struct EmployeeShiftPunch {
     /// `rawPunch` — the text the clock sent; rules that synthesise a punch
     /// stamp it with their own name.
     raw_punch: String,
-    /// `rounded` — whether a rounding rule has processed this punch.
-    rounded: bool,
+    /// `rounded` — which way the punch was rounded, where recorded.
+    rounded: Option<Rounded>,
 }
 
 impl EmployeeShiftPunch {
@@ -69,7 +70,7 @@ impl EmployeeShiftPunch {
             badge_no: String::new(),
             source,
             raw_punch: String::new(),
-            rounded: false,
+            rounded: None,
         }
     }
 
@@ -102,12 +103,12 @@ impl EmployeeShiftPunch {
     }
 
     /// `getRounded()`.
-    pub fn rounded(&self) -> bool {
+    pub fn rounded(&self) -> Option<Rounded> {
         self.rounded
     }
 
     /// `setRounded()`.
-    pub fn set_rounded(&mut self, rounded: bool) {
+    pub fn set_rounded(&mut self, rounded: Option<Rounded>) {
         self.rounded = rounded;
     }
 

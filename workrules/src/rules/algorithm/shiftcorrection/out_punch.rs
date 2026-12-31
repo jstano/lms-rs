@@ -96,6 +96,7 @@ impl ShiftCorrectionRule for OutPunchCorrectionRule {
 mod tests {
     use ids::{EmployeeId, EmployeeShiftId, JobId, RuleItemId, RuleSetId};
     use super::*;
+    use crate::common::enums::rounded::Rounded;
     use crate::common::enums::shift_type::ShiftType;
     use crate::entity::time_card::TimeCardData;
     use crate::rule_params;
@@ -114,7 +115,7 @@ mod tests {
     fn shift_with_in(errors: Vec<ShiftErrorType>) -> EmployeeShift {
         let mut in_punch = EmployeeShiftPunch::new(EmployeeShiftPunchId::from_u128(1), PunchType::In, PunchSource::Clock, at(8, 0));
         in_punch.set_badge_no("B7");
-        in_punch.set_rounded(true);
+        in_punch.set_rounded(Some(Rounded::Up));
         EmployeeShift::test(
             EmployeeShiftId::from_u128(1),
             EmployeeId::from_u128(100),
@@ -142,7 +143,7 @@ mod tests {
         assert_eq!(out.source(), PunchSource::Manual);
         assert_eq!(out.raw_punch(), "Rule");
         assert_eq!(out.badge_no(), "B7");
-        assert!(out.rounded());
+        assert_eq!(out.rounded(), Some(Rounded::Up));
         assert_eq!(out.punch_time(), Some(at(16, 0)));
         assert_eq!(out.adj_time(), Some(at(16, 0)));
         assert_eq!(out.rounded_time(), Some(at(16, 0)));
