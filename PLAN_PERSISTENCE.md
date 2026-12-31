@@ -214,7 +214,7 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 - [x] `employee_job_status.contract_hours`: optional in schema and `workrules`, required in `scheduler`
 - [x] `employee_shift_punch.rounded`: optional enum in schema, `bool` in `workrules`
 - [x] `flow_pattern.total_actual`: decimal in schema, `i32` `total_units` in `planner`
-- [ ] `flow_plan.start_date`, `end_date`: required in schema, missing in `planner`
+- [x] `flow_plan.start_date`, `end_date`: required in schema, missing in `planner`
 - [ ] Audit every remaining Rust field against its column (only spot-checked so far). Known: `planner` `PlannedShift` has no `shift_category_id`
 - [ ] Decide whether entities that differ between crates (`Employee`, `EmployeeShift`, `PlannedShift`, `Property`) stay per-crate or move to a shared crate
 - [ ] Check which date `workrules` means by `period_end_date`: `property.period_end_date` or `current_pp_end_date`
@@ -232,6 +232,12 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-30: Phase 5, `flow_plan.start_date` and `end_date`
+
+- Decided: the schema is right, so `planner` `FlowPlan` gained both, as required fields.
+- They don't restrict `pattern_for_date`: Java picks the pattern by day of week alone.
+- Left: the rest of Phase 5.
 
 ### 2026-12-30: Phase 5, `flow_pattern.total_actual`
 

@@ -8,11 +8,16 @@ use std::collections::HashMap;
 /// keyed by day of week says the same thing without the positional bookkeeping.
 /// A day with no entry has no curve, and the flowed distributor plans nothing
 /// for it rather than falling back to another day's shape.
+///
+/// `start_date` and `end_date` do not restrict which dates the plan applies to:
+/// Java picks the curve by day of week alone.
 pub struct FlowPlan {
     id: FlowPlanId,
     property_id: PropertyId,
     name: String,
     code: String,
+    start_date: LocalDate,
+    end_date: LocalDate,
     pattern_by_day: HashMap<DayOfWeek, FlowPatternId>,
 }
 
@@ -21,6 +26,8 @@ impl FlowPlan {
         property_id: PropertyId,
         name: String,
         code: String,
+        start_date: LocalDate,
+        end_date: LocalDate,
         pattern_by_day: HashMap<DayOfWeek, FlowPatternId>,
     ) -> Self {
         Self {
@@ -28,6 +35,8 @@ impl FlowPlan {
             property_id,
             name,
             code,
+            start_date,
+            end_date,
             pattern_by_day,
         }
     }
@@ -46,6 +55,14 @@ impl FlowPlan {
 
     pub fn code(&self) -> &str {
         &self.code
+    }
+
+    pub fn start_date(&self) -> LocalDate {
+        self.start_date
+    }
+
+    pub fn end_date(&self) -> LocalDate {
+        self.end_date
     }
 
     /// The curve to use on `date`, if this plan covers that day of week.
@@ -67,6 +84,8 @@ mod tests {
             PropertyId::new(),
             "Standard".to_string(),
             "STD".to_string(),
+            LocalDate::new(2013, 1, 1),
+            LocalDate::new(2013, 12, 31),
             entries.into_iter().collect(),
         )
     }

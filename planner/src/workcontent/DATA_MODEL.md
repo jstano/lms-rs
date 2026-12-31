@@ -368,7 +368,7 @@ mechanism behind the `ADVANCED`/business-driver-related generator.
 | `actual_value` | `Option<i32>` | distinct per-date observation, vs. `FlowPatternPeriod`'s single built-in value |
 
 #### `FlowPlan`
-*Java: `FlowPlan.java`* — **Reconciliation:** renamed from `FlowPlan`. Maps each day-of-week to a
+*Java: `FlowPlan.java`* — **Reconciliation:** renamed from `DistributionSchedule`. Maps each day-of-week to a
 `FlowPattern` over a date range.
 
 | Field | Type |
