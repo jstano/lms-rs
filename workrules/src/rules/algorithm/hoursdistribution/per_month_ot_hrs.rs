@@ -202,9 +202,7 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> PerMon
                     continue;
                 }
 
-                let is_regular = distribution
-                    .hours_distribution_type_id()
-                    .is_some_and(|id| regular_type_ids.contains(&id));
+                let is_regular = regular_type_ids.contains(&distribution.hours_distribution_type_id());
 
                 if is_regular {
                     accumulator.hours =
@@ -324,9 +322,7 @@ impl<A: LaborStructurePort, E: EmployeeEarningPort, S: EmployeeShiftPort> HoursD
 
                 let in_scope = not_exempt
                     && (!home_dept_only || self.same_department(time_card, shift_job_id, date))
-                    && distribution
-                        .hours_distribution_type_id()
-                        .is_some_and(|id| regular_type_ids.contains(&id))
+                    && regular_type_ids.contains(&distribution.hours_distribution_type_id())
                     && work_week.contains_date(date);
 
                 if !in_scope {
@@ -537,7 +533,7 @@ mod tests {
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, REGULAR, hours, 0.0)
     }
 
     pub(super) fn shift(
@@ -578,7 +574,7 @@ mod tests {
     pub(super) fn rows(
         card: &TimeCardData,
         shift_index: usize,
-    ) -> Vec<(LocalDate, Option<HoursDistributionTypeId>, f64)> {
+    ) -> Vec<(LocalDate, HoursDistributionTypeId, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -660,7 +656,7 @@ mod tests {
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "160.0")]));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 8.0)]);
     }
 
     #[test]
@@ -676,7 +672,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(jan(1), Some(REGULAR), 8.0), (jan(20), Some(REGULAR), 50.0)]
+            vec![(jan(1), REGULAR, 8.0), (jan(20), REGULAR, 50.0)]
         );
     }
 
@@ -691,10 +687,10 @@ mod tests {
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "10")]));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 9.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 9.0)]);
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(2), Some(REGULAR), 1.0), (jan(2), Some(OVERTIME), 8.0)],
+            vec![(jan(2), REGULAR, 1.0), (jan(2), OVERTIME, 8.0)],
             "eighteen hours against a ten hour contract"
         );
     }
@@ -726,7 +722,7 @@ mod tests {
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "10")]));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 50.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 50.0)]);
     }
 
     #[test]
@@ -741,12 +737,12 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(jan(1), Some(REGULAR), 12.0)],
+            vec![(jan(1), REGULAR, 12.0)],
             "closed"
         );
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(2), Some(REGULAR), 0.0), (jan(2), Some(OVERTIME), 4.0)],
+            vec![(jan(2), REGULAR, 0.0), (jan(2), OVERTIME, 4.0)],
             "the two closed hours were still booked as owed"
         );
     }
@@ -777,7 +773,7 @@ mod tests {
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "10")]));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 50.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 50.0)]);
     }
 }
 
@@ -807,10 +803,10 @@ mod java_parity_tests {
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "10")]));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 10.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 10.0)]);
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(3), Some(REGULAR), 0.0), (jan(3), Some(OVERTIME), 5.0)]
+            vec![(jan(3), REGULAR, 0.0), (jan(3), OVERTIME, 5.0)]
         );
     }
 
@@ -828,14 +824,14 @@ mod java_parity_tests {
 
         rule().execute(&mut card, &work_week(), &item(&[("JAN", "10")]));
 
-        assert_eq!(rows(&card, 0), vec![(jan(2), Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(2), REGULAR, 8.0)]);
         assert_eq!(
             rows(&card, 1),
             vec![
-                (jan(3), Some(REGULAR), 2.0),
-                (jan(4), Some(REGULAR), 0.0),
-                (jan(3), Some(OVERTIME), 2.0),
-                (jan(4), Some(OVERTIME), 4.0)
+                (jan(3), REGULAR, 2.0),
+                (jan(4), REGULAR, 0.0),
+                (jan(3), OVERTIME, 2.0),
+                (jan(4), OVERTIME, 4.0)
             ]
         );
     }
@@ -853,10 +849,10 @@ mod java_parity_tests {
             &item(&[("JAN", "10"), (HOME_DEPT_ONLY, "true")]),
         );
 
-        assert_eq!(rows(&card, 0), vec![(jan(2), Some(REGULAR), 10.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(2), REGULAR, 10.0)]);
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(3), Some(REGULAR), 5.0)],
+            vec![(jan(3), REGULAR, 5.0)],
             "the secondary job sits under a different parent"
         );
     }
@@ -879,7 +875,7 @@ mod java_parity_tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(jan(1), Some(REGULAR), 0.0), (jan(1), Some(OVERTIME), 10.0)],
+            vec![(jan(1), REGULAR, 0.0), (jan(1), OVERTIME, 10.0)],
             "the ten earning hours fill the contract on their own"
         );
     }
@@ -909,12 +905,12 @@ mod java_parity_tests {
         // January hours against a separate ten hour January one.
         assert_eq!(
             rows(&card, 0),
-            vec![(december, Some(REGULAR), 5.0), (jan(1), Some(REGULAR), 6.0)]
+            vec![(december, REGULAR, 5.0), (jan(1), REGULAR, 6.0)]
         );
         // Fourteen January hours now, four of them over.
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(3), Some(REGULAR), 4.0), (jan(3), Some(OVERTIME), 4.0)]
+            vec![(jan(3), REGULAR, 4.0), (jan(3), OVERTIME, 4.0)]
         );
     }
 }

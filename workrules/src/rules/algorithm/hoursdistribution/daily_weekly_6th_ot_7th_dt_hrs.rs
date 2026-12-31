@@ -767,7 +767,7 @@ mod tests {
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 date,
-                Some(REGULAR),
+                REGULAR,
                 hours,
                 0.0,
             )])
@@ -918,7 +918,7 @@ mod tests {
     }
 
     #[test]
-    fn an_untyped_distribution_is_not_regular_and_is_skipped() {
+    fn a_premium_distribution_is_not_regular_and_is_skipped() {
         // The filter is `distributionIsRegular()`, not `!distributionIsPremium()`.
         let mut card = card();
         card.shifts_mut()[1] =
@@ -927,7 +927,7 @@ mod tests {
                 .with_hours_distributions(vec![HoursDistribution::new(
                     PropertyId::from_u128(1),
                     nov(22),
-                    None,
+                    HoursDistributionType::OVERTIME_ID,
                     20.0,
                     0.0,
                 )]);

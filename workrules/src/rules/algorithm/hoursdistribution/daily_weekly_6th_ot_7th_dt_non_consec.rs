@@ -359,7 +359,7 @@ mod tests {
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, REGULAR, hours, 0.0)
     }
 
     /// One shift on `date` carrying `hours` regular hours that day.
@@ -384,7 +384,7 @@ mod tests {
         RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "", RuleClass::Dw6ot7dtNcsHdr, rule_params)
     }
 
-    pub(super) fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(Option<HoursDistributionTypeId>, f64)> {
+    pub(super) fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(HoursDistributionTypeId, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -398,8 +398,8 @@ mod tests {
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 5.0)]);
-        assert_eq!(rows(&card, 1), vec![(Some(REGULAR), 5.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 5.0)]);
+        assert_eq!(rows(&card, 1), vec![(REGULAR, 5.0)]);
     }
 
     #[test]
@@ -410,7 +410,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(Some(REGULAR), 8.0), (Some(OVERTIME), 2.0)]
+            vec![(REGULAR, 8.0), (OVERTIME, 2.0)]
         );
     }
 
@@ -427,11 +427,11 @@ mod tests {
 
         assert_eq!(
             rows(&card, 5),
-            vec![(Some(REGULAR), 0.0), (Some(OVERTIME), 5.0)]
+            vec![(REGULAR, 0.0), (OVERTIME, 5.0)]
         );
         assert_eq!(
             rows(&card, 6),
-            vec![(Some(REGULAR), 0.0), (Some(DOUBLE_TIME), 5.0)],
+            vec![(REGULAR, 0.0), (DOUBLE_TIME, 5.0)],
             "no overtime row at all on the seventh worked day"
         );
     }
@@ -451,10 +451,10 @@ mod tests {
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
-        assert_eq!(rows(&card, 4), vec![(Some(REGULAR), 5.0)], "the fifth");
+        assert_eq!(rows(&card, 4), vec![(REGULAR, 5.0)], "the fifth");
         assert_eq!(
             rows(&card, 5),
-            vec![(Some(REGULAR), 0.0), (Some(OVERTIME), 5.0)],
+            vec![(REGULAR, 0.0), (OVERTIME, 5.0)],
             "the sixth, despite the gaps"
         );
     }
@@ -475,14 +475,14 @@ mod tests {
             ]),
         );
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 5.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 5.0)]);
         assert_eq!(
             rows(&card, 1),
-            vec![(Some(REGULAR), 0.0), (Some(OVERTIME), 5.0)]
+            vec![(REGULAR, 0.0), (OVERTIME, 5.0)]
         );
         assert_eq!(
             rows(&card, 2),
-            vec![(Some(REGULAR), 0.0), (Some(DOUBLE_TIME), 5.0)]
+            vec![(REGULAR, 0.0), (DOUBLE_TIME, 5.0)]
         );
     }
 
@@ -500,7 +500,7 @@ mod tests {
         for index in 0..5 {
             assert_eq!(
                 rows(&card, index),
-                vec![(Some(REGULAR), 8.0), (Some(OVERTIME), 1.0)],
+                vec![(REGULAR, 8.0), (OVERTIME, 1.0)],
                 "shift {index}"
             );
         }
@@ -513,10 +513,10 @@ mod tests {
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 10.0)], "closed");
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 10.0)], "closed");
         assert_eq!(
             rows(&card, 1),
-            vec![(Some(REGULAR), 8.0), (Some(OVERTIME), 2.0)]
+            vec![(REGULAR, 8.0), (OVERTIME, 2.0)]
         );
     }
 
@@ -527,7 +527,7 @@ mod tests {
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 12.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 12.0)]);
     }
 
     #[test]
@@ -545,9 +545,9 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (Some(REGULAR), 4.0),
-                (Some(REGULAR), 0.0),
-                (Some(OVERTIME), 4.0)
+                (REGULAR, 4.0),
+                (REGULAR, 0.0),
+                (OVERTIME, 4.0)
             ],
             "the second day is already the second worked day"
         );
@@ -562,7 +562,7 @@ mod tests {
 
         DailyWeekly6thDayOT7thDayDTNonConsecRule.execute(&mut card, &work_week(), &item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 12.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 12.0)]);
     }
 }
 
@@ -595,17 +595,17 @@ mod java_parity_tests {
         for index in 0..5 {
             assert_eq!(
                 rows(&card, index),
-                vec![(Some(REGULAR), 5.0)],
+                vec![(REGULAR, 5.0)],
                 "shift {index}"
             );
         }
         assert_eq!(
             rows(&card, 5),
-            vec![(Some(REGULAR), 0.0), (Some(OVERTIME), 5.0)]
+            vec![(REGULAR, 0.0), (OVERTIME, 5.0)]
         );
         assert_eq!(
             rows(&card, 6),
-            vec![(Some(REGULAR), 0.0), (Some(DOUBLE_TIME), 5.0)]
+            vec![(REGULAR, 0.0), (DOUBLE_TIME, 5.0)]
         );
     }
 
@@ -624,13 +624,13 @@ mod java_parity_tests {
         for index in 0..5 {
             assert_eq!(
                 rows(&card, index),
-                vec![(Some(REGULAR), 5.0)],
+                vec![(REGULAR, 5.0)],
                 "shift {index}"
             );
         }
         assert_eq!(
             rows(&card, 5),
-            vec![(Some(REGULAR), 0.0), (Some(OVERTIME), 5.0)],
+            vec![(REGULAR, 0.0), (OVERTIME, 5.0)],
             "the sixth worked day, reached across a gap"
         );
     }
@@ -653,20 +653,20 @@ mod java_parity_tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(Some(REGULAR), 5.0), (Some(OVERTIME), 7.0)]
+            vec![(REGULAR, 5.0), (OVERTIME, 7.0)]
         );
         assert_eq!(
             rows(&card, 1),
-            vec![(Some(REGULAR), 5.0), (Some(OVERTIME), 7.0)]
+            vec![(REGULAR, 5.0), (OVERTIME, 7.0)]
         );
         assert_eq!(
             rows(&card, 2),
-            vec![(Some(REGULAR), 5.0), (Some(OVERTIME), 3.0)]
+            vec![(REGULAR, 5.0), (OVERTIME, 3.0)]
         );
         // Forty-two hours for the week against a limit of forty, but
         // seventeen have already been paid as daily overtime, so the weekly
         // measure claims nothing.
-        assert_eq!(rows(&card, 3), vec![(Some(REGULAR), 5.0)]);
-        assert_eq!(rows(&card, 4), vec![(Some(REGULAR), 5.0)]);
+        assert_eq!(rows(&card, 3), vec![(REGULAR, 5.0)]);
+        assert_eq!(rows(&card, 4), vec![(REGULAR, 5.0)]);
     }
 }

@@ -255,7 +255,7 @@ mod tests {
             let s = s.with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 day(),
-                Some(HoursDistributionType::OVERTIME_ID),
+                HoursDistributionType::OVERTIME_ID,
                 5.0,
                 0.0,
             )]);

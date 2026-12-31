@@ -54,6 +54,7 @@ impl RegularRateRule for HomeJobRegRateRule {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -92,7 +93,7 @@ mod tests {
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_net_hours(8.0);
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
         HomeJobRegRateRule.execute_for_shift(&shift, &mut distribution, &dataset, &rule_item(RuleItemId::from_u128(10)));
 
@@ -142,7 +143,7 @@ mod tests {
             let dataset = TimeCardData::new().with_employee(employee);
             let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                 .with_net_hours(8.0);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             HomeJobRegRateRule.execute_for_shift(
                 &shift,

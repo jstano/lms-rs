@@ -515,9 +515,8 @@ pub trait TimeCard {
     /// Whether a distribution sits in a premium bucket.
     /// `distributionIsPremium()`.
     ///
-    /// Note it is defined as *not* regular, so a distribution with no type id
-    /// — or one naming a bucket this property has not configured — counts as
-    /// premium.
+    /// Note it is defined as *not* regular, so a distribution naming a bucket
+    /// this property has not configured counts as premium.
     fn distribution_is_premium(&self, distribution: &HoursDistribution) -> bool {
         !self.distribution_is_regular(distribution)
     }
@@ -525,9 +524,8 @@ pub trait TimeCard {
     /// Whether a distribution sits in a non-premium bucket.
     /// `distributionIsRegular()`.
     fn distribution_is_regular(&self, distribution: &HoursDistribution) -> bool {
-        distribution
-            .hours_distribution_type_id()
-            .is_some_and(|id| self.regular_hours_distribution_type_ids().contains(&id))
+        self.regular_hours_distribution_type_ids()
+            .contains(&distribution.hours_distribution_type_id())
     }
 
     /// Whether a distribution sits in the overtime bucket. `distributionIsOT()`.
@@ -956,6 +954,7 @@ impl TimeCard for TimeCardData {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeShiftId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::shift_type::ShiftType;
@@ -974,7 +973,7 @@ mod tests {
     }
 
     fn distribution(date: LocalDate, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(11), date, Some(type_id), hours, 10.0)
+        HoursDistribution::new(PropertyId::from_u128(11), date, type_id, hours, 10.0)
     }
 
     /// One shift a day, Monday to Wednesday, eight regular hours each, plus a
@@ -1145,10 +1144,6 @@ mod tests {
 
         assert!(card.distribution_is_regular(&distribution(date, REGULAR, 8.0)));
         assert!(card.distribution_is_premium(&distribution(date, OVERTIME, 2.0)));
-        assert!(
-            card.distribution_is_premium(&HoursDistribution::new(PropertyId::from_u128(11), date, None, 1.0, 10.0)),
-            "an untyped distribution is in no regular bucket, so it counts as premium"
-        );
         assert!(
             card.distribution_is_premium(&distribution(date, HoursDistributionTypeId::from_u128(99), 1.0)),
             "so does one naming a bucket this property has not configured"

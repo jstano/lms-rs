@@ -118,6 +118,7 @@ impl<M: MinWagePort> RegularRateRule for ShiftCategoryMinWageRegRateRule<M> {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, LaborStructureId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -165,7 +166,7 @@ mod tests {
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_shift_category_id(ShiftCategoryId::from_u128(4));
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
         let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000004\"]" });
         let rule = ShiftCategoryMinWageRegRateRule::new(FixedMinWage(9.0));
 
@@ -181,7 +182,7 @@ mod tests {
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_shift_category_id(ShiftCategoryId::from_u128(4));
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
         let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000004\"]" });
         let rule = ShiftCategoryMinWageRegRateRule::new(FixedMinWage(9.0));
 
@@ -243,7 +244,7 @@ mod tests {
                 let shift =
                     EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
                         .with_shift_category_id(ShiftCategoryId::from_u128(1));
-                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
                 let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000001\"]" });
                 let rule = ShiftCategoryMinWageRegRateRule::new(FixedMinWage(min_wage));
 

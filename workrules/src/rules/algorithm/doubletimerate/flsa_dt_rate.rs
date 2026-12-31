@@ -114,6 +114,7 @@ impl<P: PropertyPort> DoubleTimeRateRule for FLSADTRateRule<P> {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -181,7 +182,7 @@ mod tests {
             .end_date();
         let dataset = dataset_with_flsa(week_end, 10.0, 15.0);
         let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, HoursDistributionType::DT_ID, 0.0, 0.0);
         let item = rule_item(
             RuleItemId::from_u128(1),
             rule_params! { DOUBLETIME_FACTOR_PROP => "2.0", APPLY_MIN_WAGE_PER_SHIFT => "false" },
@@ -201,7 +202,7 @@ mod tests {
             .end_date();
         let dataset = dataset_with_flsa(week_end, 10.0, 15.0);
         let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, HoursDistributionType::DT_ID, 0.0, 0.0);
         let item = rule_item(
             RuleItemId::from_u128(1),
             rule_params! { DOUBLETIME_FACTOR_PROP => "1.0", APPLY_MIN_WAGE_PER_SHIFT => "true" },
@@ -233,7 +234,7 @@ mod tests {
             ] {
                 let dataset = dataset_with_flsa(week_end, 10.0, 15.0);
                 let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new());
-                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
+                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, HoursDistributionType::DT_ID, 0.0, 0.0);
                 let item = rule_item(
                     RuleItemId::from_u128(1),
                     rule_params! {

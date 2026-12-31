@@ -361,8 +361,7 @@ fn accumulate_work_week_hours(
         .hours_distributions()
         .iter()
         .filter(|d| {
-            d.hours_distribution_type_id()
-                .is_some_and(|id| regular_buckets.contains(&id))
+            regular_buckets.contains(&d.hours_distribution_type_id())
         })
         .map(|d| d.original_hours())
         .sum();
@@ -434,9 +433,7 @@ fn create_and_distribute_ot(
 
     for index in 0..shift.hours_distributions().len() {
         let distribution = &shift.hours_distributions()[index];
-        if !distribution
-            .hours_distribution_type_id()
-            .is_some_and(|id| regular_buckets.contains(&id))
+        if !regular_buckets.contains(&distribution.hours_distribution_type_id())
         {
             continue;
         }
@@ -519,7 +516,7 @@ mod tests {
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, REGULAR, hours, 0.0)
     }
 
     /// `empShiftWithPunches(netHours, shiftDate, startTime)`.
@@ -962,7 +959,7 @@ mod java_parity_tests {
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 day(-1),
-                Some(REGULAR),
+                REGULAR,
                 9.0,
                 0.0,
             )]);
@@ -979,7 +976,7 @@ mod java_parity_tests {
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 day(0),
-                Some(REGULAR),
+                REGULAR,
                 9.0,
                 0.0,
             )]);
@@ -1063,13 +1060,13 @@ mod java_parity_tests {
 
     #[test]
     fn we_shouldnt_modify_ot_for_shifts_that_are_before_the_calculation_start_date() {
-        let mut existing_ot = HoursDistribution::new(PropertyId::from_u128(1), day(0), Some(OVERTIME), 1.0, 0.0);
+        let mut existing_ot = HoursDistribution::new(PropertyId::from_u128(1), day(0), OVERTIME, 1.0, 0.0);
         existing_ot.set_original_hours(7.0);
 
         let mut card = card(vec![
             shift_with_punches(EmployeeShiftId::from_u128(1), 7.0, day(0), 10, 0),
             shift_with_punches(EmployeeShiftId::from_u128(2), 8.0, day(1), 10, 0).with_hours_distributions(vec![
-                HoursDistribution::new(PropertyId::from_u128(1), day(1), Some(REGULAR), 8.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(1), day(1), REGULAR, 8.0, 0.0),
                 existing_ot,
             ]),
             shift_with_punches(EmployeeShiftId::from_u128(3), 8.0, day(2), 10, 0),

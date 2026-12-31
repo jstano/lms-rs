@@ -201,7 +201,7 @@ mod tests {
         .with_hours_distributions(vec![HoursDistribution::new(
             PropertyId::from_u128(11),
             LocalDate::of(2010, 1, date_of_hours.try_into().unwrap()),
-            Some(REGULAR),
+            REGULAR,
             8.0,
             10.0,
         )])
@@ -423,7 +423,7 @@ mod java_parity_tests {
         let date = shift_date().plus_days(offset_days);
 
         EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
-            vec![HoursDistribution::new(PropertyId::from_u128(11), date, Some(REGULAR), 8.0, 0.0)],
+            vec![HoursDistribution::new(PropertyId::from_u128(11), date, REGULAR, 8.0, 0.0)],
         )
     }
 

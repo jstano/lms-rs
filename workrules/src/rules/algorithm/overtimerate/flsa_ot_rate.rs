@@ -156,6 +156,7 @@ impl<P: PropertyPort, M: MinWagePort> OvertimeRateRule for FLSAOTRateRule<P, M> 
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -262,7 +263,7 @@ mod tests {
                 let data = dataset(today, 10.0, 15.0, pay_period, pay_period_type);
                 let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), today, ShiftType::Actual, Vec::new())
                     .with_reg_rate(8.0);
-                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, None, 0.0, 0.0);
+                let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), today, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
                 let item = rule_item(
                     RuleItemId::from_u128(1),
                     rule_params! {

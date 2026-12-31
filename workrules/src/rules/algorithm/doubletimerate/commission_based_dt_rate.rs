@@ -167,6 +167,7 @@ impl<M: MinWagePort> DoubleTimeRateRule for CommissionBasedDTRateRule<M> {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EmployeeEarningId, EmployeeId, EmployeeShiftId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -213,7 +214,7 @@ mod tests {
             .with_employee(employee)
             .with_shifts(vec![shift.clone()])
             .with_earnings(vec![commission]);
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), date, HoursDistributionType::DT_ID, 0.0, 0.0);
         let item = rule_item(
             RuleItemId::from_u128(1),
             rule_params! { DOUBLETIME_FACTOR_PROP => "2.0", PREMIUM_TYPES => "[\"00000000-0000-0000-0000-000000000016\"]" },
@@ -234,7 +235,7 @@ mod tests {
         let dataset = TimeCardData::new()
             .with_employee(employee)
             .with_shifts(vec![shift.clone()]);
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), date, HoursDistributionType::DT_ID, 0.0, 0.0);
         let item = rule_item(
             RuleItemId::from_u128(1),
             rule_params! { DOUBLETIME_FACTOR_PROP => "1.0", MIN_COMM_RATE => "5.0" },
@@ -260,7 +261,7 @@ mod tests {
             .with_employee(employee)
             .with_shifts(vec![shift.clone()])
             .with_earnings(vec![commission]);
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), date, HoursDistributionType::DT_ID, 0.0, 0.0);
         let item = rule_item(
             RuleItemId::from_u128(1),
             rule_params! {

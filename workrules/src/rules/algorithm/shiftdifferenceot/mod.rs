@@ -63,6 +63,7 @@ use crate::rules::algorithm::shiftdifferenceot::config::{
     HOURS_BETWEEN_SHIFTS_PROP, OT_FACTOR_PROP, REDUCE_SECOND_SHIFT_OT_PROP,
     ShiftDifferenceOTRuleConfig,
 };
+use crate::entity::hours_distribution_type::HoursDistributionType;
 use crate::rules::algorithm::utility::hours_distribution_factory::create_premium_distribution_at_rate;
 use crate::rules::dispatch::RuleRegistry;
 use crate::rules::ports::{EarningTypePort, EmployeeEarningPort, MinWagePort};
@@ -112,7 +113,8 @@ impl OvertimeRateLookup<'_> {
         let mut scratch = HoursDistribution::new(
             property_id,
             shift.shift_date(),
-            None,
+            // Never saved: it only carries the rate the rule prices.
+            HoursDistributionType::OVERTIME_ID,
             ot_hours,
             base_rate,
         );
@@ -283,8 +285,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftDifference
             .iter()
             .enumerate()
             .filter(|(_, d)| {
-                d.hours_distribution_type_id()
-                    .is_some_and(|id| regular_ids.contains(&id))
+                regular_ids.contains(&d.hours_distribution_type_id())
             })
             .map(|(i, _)| i)
             .collect();
@@ -320,8 +321,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftDifference
             .hours_distributions()
             .iter()
             .filter(|d| {
-                d.hours_distribution_type_id()
-                    .is_some_and(|id| type_ids.contains(&id))
+                type_ids.contains(&d.hours_distribution_type_id())
             })
             .map(|d| d.hours())
             .sum();
@@ -467,7 +467,7 @@ impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftDifference
         match shift
             .hours_distributions_mut()
             .iter_mut()
-            .find(|d| d.hours_distribution_type_id() == Some(ot_type))
+            .find(|d| d.hours_distribution_type_id() == ot_type)
         {
             Some(existing) => {
                 let total_costs = round_currency(hours * (regular.base_rate() + premium_rate));
@@ -489,7 +489,7 @@ fn ot_distribution(shift: &EmployeeShift, type_id: Option<HoursDistributionTypeI
     shift
         .hours_distributions()
         .iter()
-        .find(|d| d.hours_distribution_type_id() == type_id)
+        .find(|d| Some(d.hours_distribution_type_id()) == type_id)
 }
 
 impl<T: EarningTypePort, E: EmployeeEarningPort, M: MinWagePort> ShiftDifferenceOT
@@ -588,7 +588,7 @@ mod tests {
         )
     }
     fn dist(day: i64, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), today().plus_days(day), Some(type_id), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), today().plus_days(day), type_id, hours, 0.0)
     }
     fn shift(
         id: EmployeeShiftId,
@@ -687,7 +687,7 @@ mod tests {
         assert!(
             second
                 .iter()
-                .any(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID) && d.hours() == 10.0)
+                .any(|d| d.hours_distribution_type_id() == HoursDistributionType::REGULAR_ID && d.hours() == 10.0)
         );
     }
 
@@ -718,7 +718,7 @@ mod tests {
         run(&mut c, RuleParams::new());
         assert_eq!(
             c.shifts()[1].hours_distributions()[0].hours_distribution_type_id(),
-            Some(HoursDistributionType::OVERTIME_ID)
+            HoursDistributionType::OVERTIME_ID
         );
         assert_eq!(c.shifts()[1].hours_distributions()[0].hours(), 10.0);
         assert_eq!(c.earnings().len(), 1);
@@ -741,12 +741,12 @@ mod tests {
         assert!(
             second
                 .iter()
-                .any(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID) && d.hours() == 2.0)
+                .any(|d| d.hours_distribution_type_id() == HoursDistributionType::REGULAR_ID && d.hours() == 2.0)
         );
         assert!(
             second
                 .iter()
-                .any(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID)
+                .any(|d| d.hours_distribution_type_id() == HoursDistributionType::OVERTIME_ID
                     && d.hours() == 5.0
                     && d.total_costs() == 75.0
                     && d.premium_rate() == 5.0)
@@ -833,11 +833,11 @@ mod tests {
         let second = c.shifts()[1].hours_distributions();
         let regular = second
             .iter()
-            .find(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID))
+            .find(|d| d.hours_distribution_type_id() == HoursDistributionType::REGULAR_ID)
             .unwrap();
         let ot = second
             .iter()
-            .find(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID))
+            .find(|d| d.hours_distribution_type_id() == HoursDistributionType::OVERTIME_ID)
             .unwrap();
         // 8 of the 10 hours move; the premium rate is whatever the default rule set prices.
         assert_eq!((regular.hours(), ot.hours()), (2.0, 8.0));
@@ -858,13 +858,13 @@ mod tests {
         assert_eq!(
             second
                 .iter()
-                .filter(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID))
+                .filter(|d| d.hours_distribution_type_id() == HoursDistributionType::OVERTIME_ID)
                 .count(),
             1
         );
         let ot = second
             .iter()
-            .find(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID))
+            .find(|d| d.hours_distribution_type_id() == HoursDistributionType::OVERTIME_ID)
             .unwrap();
         assert_eq!(ot.hours(), 9.0);
     }
@@ -883,7 +883,7 @@ mod tests {
         let second = c.shifts()[1].hours_distributions();
         let ot = second
             .iter()
-            .find(|d| d.hours_distribution_type_id() == Some(HoursDistributionType::OVERTIME_ID))
+            .find(|d| d.hours_distribution_type_id() == HoursDistributionType::OVERTIME_ID)
             .unwrap();
         // 8 hours short, less the 3 the first shift already carries.
         assert_eq!(ot.hours(), 5.0);

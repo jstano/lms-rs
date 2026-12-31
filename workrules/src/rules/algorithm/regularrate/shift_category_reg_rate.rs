@@ -148,6 +148,7 @@ impl<M: MinWagePort> RegularRateRule for ShiftCategoryRegRateRule<M> {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId, RuleItemId, RuleSetId, ShiftCategoryId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -196,7 +197,7 @@ mod tests {
         let dataset = TimeCardData::new().with_employee(employee);
         let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(1), shift_date, ShiftType::Actual, Vec::new())
             .with_shift_category_id(ShiftCategoryId::from_u128(9));
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
         let item = rule_item(RuleItemId::from_u128(1), rule_params! { SHIFT_CATEGORIES => "[\"00000000-0000-0000-0000-000000000004\"]" });
         let rule = ShiftCategoryRegRateRule::new(FixedMinWage(0.0));
 
@@ -217,7 +218,7 @@ mod tests {
             let dataset = TimeCardData::new().with_employee(employee);
             let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), now, ShiftType::Actual, Vec::new())
                 .with_shift_category_id(ShiftCategoryId::from_u128(4));
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), now, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), now, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             let item = rule_item(
                 RuleItemId::from_u128(10),
                 rule_params! {
@@ -243,7 +244,7 @@ mod tests {
             let dataset = TimeCardData::new().with_employee(employee);
             let shift = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(100), JobId::from_u128(5), now, ShiftType::Actual, Vec::new())
                 .with_shift_category_id(ShiftCategoryId::from_u128(4));
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), now, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), now, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             // `"[" + shiftCategoryID + 9 + "]"` in the Groovy is `"[49]"` —
             // string concatenation, not addition — which never matches 4.
             let item = rule_item(

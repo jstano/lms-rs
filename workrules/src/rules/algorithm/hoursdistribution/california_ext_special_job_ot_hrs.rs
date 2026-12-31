@@ -649,7 +649,7 @@ mod tests {
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 date,
-                Some(REGULAR),
+                REGULAR,
                 hours,
                 0.0,
             )])

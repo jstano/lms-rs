@@ -208,7 +208,8 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 - [x] `employee_shift.shift_category_id`: required in schema, optional in Rust
 - [x] `planned_shift.shift_category_id`: required in schema, optional in `scheduler`
 - [x] `pre_schedule.shift_category_id`: required in schema, optional in `scheduler`
-- [ ] `hours_distribution.hours_distribution_type_id`: part of the primary key, optional in `workrules`
+- [x] `hours_distribution.hours_distribution_type_id`: part of the primary key, optional in `workrules`
+- [ ] `employee_shift.property_id`, `hours_distribution.property_id`: required in schema (part of the primary key for distributions), optional in `workrules`
 - [ ] `employee_job_status.pay_type_code`: required in schema, optional in `scheduler`
 - [ ] `employee_job_status.contract_hours`: optional in schema and `workrules`, required in `scheduler`
 - [ ] `employee_shift_punch.rounded`: optional enum in schema, `bool` in `workrules`
@@ -231,6 +232,16 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-30: Phase 5, `hours_distribution.hours_distribution_type_id`
+
+- Decided: the schema is right, so the `workrules` field lost its `Option`. `scheduler`'s
+  `HoursDistribution` has no type ID, so it is unchanged.
+- The one production distribution with no type was the throwaway one `shiftdifferenceot` hands a
+  rate rule to price; it now has the Overtime type. No rate rule reads it.
+- Added the `property_id` item: it has the same mismatch. Phase 4 made it optional on purpose, and
+  without a property, hours are not split by work week and a schedule change is not permitted.
+- Left: the rest of Phase 5.
 
 ### 2026-12-28: Phase 5, shift category on `employee_shift`, `planned_shift`, `pre_schedule`
 

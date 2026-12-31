@@ -395,7 +395,7 @@ mod tests {
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, REGULAR, hours, 0.0)
     }
 
     /// `newEmployeeShift(netHours, date)` — one regular distribution on the
@@ -821,13 +821,13 @@ mod java_parity_tests {
 
         // The first shift already carries an overtime row from a prior run:
         // eight regular hours out of nine original, plus one overtime hour.
-        let mut carried = HoursDistribution::new(PropertyId::from_u128(1), day(22), Some(REGULAR), 8.0, 0.0);
+        let mut carried = HoursDistribution::new(PropertyId::from_u128(1), day(22), REGULAR, 8.0, 0.0);
         carried.set_original_hours(9.0);
         let first = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, day(22), ShiftType::Actual, Vec::new())
             .with_net_hours(9.0)
             .with_hours_distributions(vec![
                 carried,
-                HoursDistribution::new(PropertyId::from_u128(1), day(22), Some(OVERTIME), 1.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(1), day(22), OVERTIME, 1.0, 0.0),
             ]);
 
         let mut card = card(vec![

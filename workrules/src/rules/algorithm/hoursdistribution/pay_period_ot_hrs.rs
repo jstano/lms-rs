@@ -169,9 +169,7 @@ fn convert_hours_distribution_to_ot(
     // `getHoursDistributionFromShift(shift, getRegularHoursDistributionTypeIds())`
     // — the *first* non-premium row, whatever its date.
     let regular_index = shift.hours_distributions().iter().position(|distribution| {
-        distribution
-            .hours_distribution_type_id()
-            .is_some_and(|id| regular_type_ids.contains(&id))
+        regular_type_ids.contains(&distribution.hours_distribution_type_id())
     });
 
     // `updateOTHoursDistribution` — assign, do not accumulate.
@@ -270,7 +268,7 @@ mod tests {
     }
 
     fn distribution(date: LocalDate, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(type_id), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, type_id, hours, 0.0)
     }
 
     /// A shift whose punches give it `worked_hours`, carrying `distributions`.
@@ -324,7 +322,7 @@ mod tests {
         )
     }
 
-    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(Option<HoursDistributionTypeId>, f64)> {
+    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(HoursDistributionTypeId, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -357,7 +355,7 @@ mod tests {
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 50.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 50.0)]);
     }
 
     #[test]
@@ -366,8 +364,8 @@ mod tests {
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 8.0)]);
-        assert_eq!(rows(&card, 1), vec![(Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 8.0)]);
+        assert_eq!(rows(&card, 1), vec![(REGULAR, 8.0)]);
     }
 
     #[test]
@@ -376,10 +374,10 @@ mod tests {
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 30.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 30.0)]);
         assert_eq!(
             rows(&card, 1),
-            vec![(Some(REGULAR), 10.0), (Some(OVERTIME), 10.0)],
+            vec![(REGULAR, 10.0), (OVERTIME, 10.0)],
             "fifty hours over a limit of forty is ten"
         );
     }
@@ -396,11 +394,11 @@ mod tests {
 
         assert_eq!(
             rows(&card, 1),
-            vec![(Some(REGULAR), 0.0), (Some(OVERTIME), 8.0)]
+            vec![(REGULAR, 0.0), (OVERTIME, 8.0)]
         );
         assert_eq!(
             rows(&card, 2),
-            vec![(Some(REGULAR), 0.0), (Some(OVERTIME), 6.0)]
+            vec![(REGULAR, 0.0), (OVERTIME, 6.0)]
         );
     }
 
@@ -444,10 +442,10 @@ mod tests {
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 100.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 100.0)]);
         assert_eq!(
             rows(&card, 1),
-            vec![(Some(REGULAR), 8.0)],
+            vec![(REGULAR, 8.0)],
             "the exempt shift's hundred hours never entered the total"
         );
     }
@@ -458,8 +456,8 @@ mod tests {
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 50.0)]);
-        assert_eq!(rows(&card, 1), vec![(Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 50.0)]);
+        assert_eq!(rows(&card, 1), vec![(REGULAR, 8.0)]);
     }
 
     #[test]
@@ -471,7 +469,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 1),
-            vec![(Some(REGULAR), 10.0), (Some(OVERTIME), 10.0)]
+            vec![(REGULAR, 10.0), (OVERTIME, 10.0)]
         );
     }
 
@@ -495,9 +493,9 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (Some(REGULAR), 30.0),
-                (Some(REGULAR), 10.0),
-                (Some(OVERTIME), 10.0)
+                (REGULAR, 30.0),
+                (REGULAR, 10.0),
+                (OVERTIME, 10.0)
             ],
             "40 - 10 = 30, then the budget is 10 - 40 = -30 and the rest is skipped"
         );
@@ -523,9 +521,9 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (Some(DOUBLE_TIME), 0.0),
-                (Some(REGULAR), 40.0),
-                (Some(OVERTIME), 10.0)
+                (DOUBLE_TIME, 0.0),
+                (REGULAR, 40.0),
+                (OVERTIME, 10.0)
             ],
             "the double time row absorbs nothing and is rewritten to its zero original"
         );
@@ -551,9 +549,9 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (Some(REGULAR), 40.0),
-                (Some(DOUBLE_TIME), 4.0),
-                (Some(OVERTIME), 10.0)
+                (REGULAR, 40.0),
+                (DOUBLE_TIME, 4.0),
+                (OVERTIME, 10.0)
             ]
         );
     }
@@ -571,7 +569,7 @@ mod tests {
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(DOUBLE_TIME), 40.0)]);
+        assert_eq!(rows(&card, 0), vec![(DOUBLE_TIME, 40.0)]);
     }
 
     #[test]
@@ -581,7 +579,7 @@ mod tests {
 
         PayPeriodOTHrsRule.execute(&mut card, &work_week(), &rule_item("40.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(REGULAR), 50.0)]);
+        assert_eq!(rows(&card, 0), vec![(REGULAR, 50.0)]);
     }
 }
 
@@ -659,7 +657,7 @@ mod java_parity_tests {
             vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 date,
-                Some(REGULAR),
+                REGULAR,
                 original_hours,
                 0.0,
             )],

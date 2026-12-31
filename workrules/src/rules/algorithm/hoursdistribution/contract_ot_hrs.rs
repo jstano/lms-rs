@@ -796,7 +796,7 @@ mod tests {
     }
 
     pub(super) fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PROPERTY, date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PROPERTY, date, REGULAR, hours, 0.0)
     }
 
     pub(super) fn shift(
@@ -849,7 +849,7 @@ mod tests {
             .map(|d| {
                 (
                     d.date(),
-                    d.hours_distribution_type_id().unwrap_or(HoursDistributionTypeId::from_u128(0)),
+                    d.hours_distribution_type_id(),
                     d.hours(),
                     d.original_hours(),
                 )

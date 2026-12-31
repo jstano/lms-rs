@@ -176,7 +176,7 @@ mod tests {
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(11),
                 date,
-                Some(REGULAR),
+                REGULAR,
                 8.0,
                 10.0,
             )])
@@ -329,7 +329,7 @@ mod tests {
         .with_hours_distributions(vec![HoursDistribution::new(
             PropertyId::from_u128(11),
             LocalDate::of(2010, 1, 10),
-            Some(REGULAR),
+            REGULAR,
             4.0,
             10.0,
         )]);
@@ -346,6 +346,7 @@ mod tests {
 /// date on the card directly and names the pay period start it came from.
 #[cfg(test)]
 mod java_parity_tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, JobId, PropertyId};
     use super::*;
     use crate::common::enums::employee_pay_type::EmployeePayType;
@@ -425,7 +426,7 @@ mod java_parity_tests {
     /// the distribution dates and the job are.
     fn shift(shift_date: LocalDate) -> EmployeeShift {
         EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
-            .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(11), shift_date, None, 8.0, 0.0)])
+            .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(11), shift_date, HoursDistributionType::OVERTIME_ID, 8.0, 0.0)])
     }
 
     /// `empShiftWithPunchesSpanningDayCut` — a 20:00 start, so its hours land
@@ -433,8 +434,8 @@ mod java_parity_tests {
     fn spanning_shift(shift_date: LocalDate) -> EmployeeShift {
         EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, shift_date, ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![
-                HoursDistribution::new(PropertyId::from_u128(11), shift_date, None, 4.0, 0.0),
-                HoursDistribution::new(PropertyId::from_u128(11), shift_date.plus_days(1), None, 4.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(11), shift_date, HoursDistributionType::OVERTIME_ID, 4.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(11), shift_date.plus_days(1), HoursDistributionType::OVERTIME_ID, 4.0, 0.0),
             ])
     }
 

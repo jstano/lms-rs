@@ -158,9 +158,7 @@ fn update_hours_distributions(
 }
 
 fn is_regular_type(distribution: &HoursDistribution, regular_type_ids: &[HoursDistributionTypeId]) -> bool {
-    distribution
-        .hours_distribution_type_id()
-        .is_some_and(|id| regular_type_ids.contains(&id))
+    regular_type_ids.contains(&distribution.hours_distribution_type_id())
 }
 
 #[cfg(test)]
@@ -198,7 +196,7 @@ mod tests {
         hours: f64,
         original_hours: f64,
     ) -> HoursDistribution {
-        let mut d = HoursDistribution::new(PropertyId::from_u128(1), date, Some(type_id), hours, 0.0);
+        let mut d = HoursDistribution::new(PropertyId::from_u128(1), date, type_id, hours, 0.0);
         d.set_original_hours(original_hours);
         d
     }
@@ -267,7 +265,7 @@ mod tests {
         assert_eq!(distributions[0].hours(), 8.0);
         assert_eq!(
             distributions[0].hours_distribution_type_id(),
-            Some(HoursDistributionType::REGULAR_ID)
+            HoursDistributionType::REGULAR_ID
         );
     }
 
@@ -334,7 +332,7 @@ mod tests {
         assert!(
             distributions
                 .iter()
-                .all(|d| d.hours_distribution_type_id() != Some(HoursDistributionType::OVERTIME_ID))
+                .all(|d| d.hours_distribution_type_id() != HoursDistributionType::OVERTIME_ID)
         );
     }
 }
@@ -390,7 +388,7 @@ mod java_parity_tests {
         hours: f64,
         original_hours: f64,
     ) -> HoursDistribution {
-        let mut d = HoursDistribution::new(PropertyId::from_u128(1), date, Some(type_id), hours, 0.0);
+        let mut d = HoursDistribution::new(PropertyId::from_u128(1), date, type_id, hours, 0.0);
         d.set_original_hours(original_hours);
         d
     }
@@ -450,7 +448,7 @@ mod java_parity_tests {
         assert_eq!(open_after[0].hours(), 8.0);
         assert_eq!(
             open_after[0].hours_distribution_type_id(),
-            Some(HoursDistributionType::REGULAR_ID)
+            HoursDistributionType::REGULAR_ID
         );
     }
 
@@ -498,7 +496,7 @@ mod java_parity_tests {
         let open_regular_today: Vec<&HoursDistribution> = card.shifts()[1]
             .hours_distributions()
             .iter()
-            .filter(|d| d.date() == today() && d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID))
+            .filter(|d| d.date() == today() && d.hours_distribution_type_id() == HoursDistributionType::REGULAR_ID)
             .collect();
         assert_eq!(open_regular_today.len(), 2, "both today rows survive");
         assert!(
@@ -561,7 +559,7 @@ mod java_parity_tests {
         assert!(
             spanning_shift_distributions
                 .iter()
-                .all(|d| d.hours_distribution_type_id() != Some(PREMIUM)),
+                .all(|d| d.hours_distribution_type_id() != PREMIUM),
             "the open premium distribution is removed"
         );
         assert_eq!(

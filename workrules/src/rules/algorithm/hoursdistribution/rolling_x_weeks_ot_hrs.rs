@@ -121,9 +121,7 @@ impl<P: EmployeeShiftPort> RollingXWeeksOTHrsRule<P> {
                     if !prior_weeks.contains_date(distribution.date()) {
                         continue;
                     }
-                    let is_regular = distribution
-                        .hours_distribution_type_id()
-                        .is_some_and(|id| regular_type_ids.contains(&id));
+                    let is_regular = regular_type_ids.contains(&distribution.hours_distribution_type_id());
 
                     // `getShiftNetHours` reads originalHours, `getShiftOTHours`
                     // reads hours — and everything not regular counts as
@@ -196,9 +194,7 @@ impl<P: EmployeeShiftPort> HoursDistributionRule for RollingXWeeksOTHrsRule<P> {
 
             for index in 0..time_card.shifts()[shift_index].hours_distributions().len() {
                 let distribution = &time_card.shifts()[shift_index].hours_distributions()[index];
-                let is_regular = distribution
-                    .hours_distribution_type_id()
-                    .is_some_and(|id| regular_type_ids.contains(&id));
+                let is_regular = regular_type_ids.contains(&distribution.hours_distribution_type_id());
 
                 if !is_regular || !work_week.contains_date(distribution.date()) {
                     continue;
@@ -311,7 +307,7 @@ mod tests {
     }
 
     pub(super) fn distribution(date: LocalDate, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(type_id), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, type_id, hours, 0.0)
     }
 
     pub(super) fn shift(
@@ -350,7 +346,7 @@ mod tests {
     pub(super) fn rows(
         card: &TimeCardData,
         shift_index: usize,
-    ) -> Vec<(LocalDate, Option<HoursDistributionTypeId>, f64)> {
+    ) -> Vec<(LocalDate, HoursDistributionTypeId, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -368,7 +364,7 @@ mod tests {
 
         no_prior_weeks().execute(&mut card, &work_week(), &item("40.0", "1"));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 8.0)]);
     }
 
     #[test]
@@ -385,7 +381,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(jan(1), Some(REGULAR), 10.0), (jan(1), Some(OVERTIME), 2.0)]
+            vec![(jan(1), REGULAR, 10.0), (jan(1), OVERTIME, 2.0)]
         );
     }
 
@@ -411,7 +407,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(1), Some(REGULAR), 10.0), (jan(1), Some(OVERTIME), 2.0)],
+            vec![(jan(1), REGULAR, 10.0), (jan(1), OVERTIME, 2.0)],
             "30 held plus 12 is 42, two over the limit"
         );
     }
@@ -433,7 +429,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(jan(1), Some(REGULAR), 10.0), (jan(1), Some(OVERTIME), 2.0)]
+            vec![(jan(1), REGULAR, 10.0), (jan(1), OVERTIME, 2.0)]
         );
     }
 
@@ -448,7 +444,7 @@ mod tests {
 
         no_prior_weeks().execute(&mut card, &work_week(), &item("40.0", "3"));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 12.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 12.0)]);
     }
 
     #[test]
@@ -468,7 +464,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(jan(1), Some(REGULAR), 0.0), (jan(1), Some(OVERTIME), 12.0)],
+            vec![(jan(1), REGULAR, 0.0), (jan(1), OVERTIME, 12.0)],
             "57 - 40 - 5 = 12"
         );
     }
@@ -493,7 +489,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(1), Some(REGULAR), 4.0), (jan(1), Some(OVERTIME), 4.0)],
+            vec![(jan(1), REGULAR, 4.0), (jan(1), OVERTIME, 4.0)],
             "48 - 40 - 4 already paid, where the port would have said 8"
         );
     }
@@ -509,7 +505,7 @@ mod tests {
 
         no_prior_weeks().execute(&mut card, &work_week(), &item("40.0", "1"));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 50.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 50.0)]);
     }
 
     #[test]
@@ -528,7 +524,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(jan(1), Some(REGULAR), 2.0), (jan(3), Some(REGULAR), 2.0)],
+            vec![(jan(1), REGULAR, 2.0), (jan(3), REGULAR, 2.0)],
             "reordered even though no overtime was paid"
         );
     }
@@ -549,8 +545,8 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (jan(1), Some(REGULAR), 8.0),
-                (LocalDate::of(2016, 1, 20), Some(REGULAR), 50.0)
+                (jan(1), REGULAR, 8.0),
+                (LocalDate::of(2016, 1, 20), REGULAR, 50.0)
             ]
         );
     }
@@ -566,7 +562,7 @@ mod tests {
 
         no_prior_weeks().execute(&mut card, &work_week(), &item("40.0", "1"));
 
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 50.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 50.0)]);
     }
 }
 
@@ -611,10 +607,10 @@ mod java_parity_tests {
         no_prior_weeks().execute(&mut card, &work_week(), &item("10", "1"));
 
         // Ten hours is not *over* ten, so the first shift is untouched.
-        assert_eq!(rows(&card, 0), vec![(jan(1), Some(REGULAR), 10.0)]);
+        assert_eq!(rows(&card, 0), vec![(jan(1), REGULAR, 10.0)]);
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(3), Some(REGULAR), 0.0), (jan(3), Some(OVERTIME), 5.0)]
+            vec![(jan(3), REGULAR, 0.0), (jan(3), OVERTIME, 5.0)]
         );
     }
 
@@ -636,12 +632,12 @@ mod java_parity_tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(jan(1), Some(REGULAR), 9.0), (jan(1), Some(OVERTIME), 1.0)],
+            vec![(jan(1), REGULAR, 9.0), (jan(1), OVERTIME, 1.0)],
             "16 + 10 is one over the limit of 25"
         );
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(3), Some(REGULAR), 0.0), (jan(3), Some(OVERTIME), 5.0)]
+            vec![(jan(3), REGULAR, 0.0), (jan(3), OVERTIME, 5.0)]
         );
     }
 
@@ -664,16 +660,16 @@ mod java_parity_tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (jan(1), Some(REGULAR), 4.0),
-                (jan(2), Some(REGULAR), 0.0),
-                (jan(1), Some(OVERTIME), 1.0),
-                (jan(2), Some(OVERTIME), 5.0)
+                (jan(1), REGULAR, 4.0),
+                (jan(2), REGULAR, 0.0),
+                (jan(1), OVERTIME, 1.0),
+                (jan(2), OVERTIME, 5.0)
             ],
             "the overnight shift's two days are charged in date order"
         );
         assert_eq!(
             rows(&card, 1),
-            vec![(jan(3), Some(REGULAR), 0.0), (jan(3), Some(OVERTIME), 5.0)]
+            vec![(jan(3), REGULAR, 0.0), (jan(3), OVERTIME, 5.0)]
         );
     }
 }

@@ -32,7 +32,7 @@ use joda_rs::LocalDate;
 #[derive(Debug, Clone, PartialEq)]
 pub struct HoursDistribution {
     property_id: Option<PropertyId>,
-    hours_distribution_type_id: Option<HoursDistributionTypeId>,
+    hours_distribution_type_id: HoursDistributionTypeId,
     hours_rule_item_id: Option<RuleItemId>,
     rate_rule_item_id: Option<RuleItemId>,
     date: LocalDate,
@@ -48,7 +48,7 @@ impl HoursDistribution {
     pub fn new(
         property_id: impl Into<Option<PropertyId>>,
         date: LocalDate,
-        hours_distribution_type_id: Option<HoursDistributionTypeId>,
+        hours_distribution_type_id: HoursDistributionTypeId,
         hours: f64,
         base_rate: f64,
     ) -> Self {
@@ -75,7 +75,7 @@ impl HoursDistribution {
 
     /// Which distribution bucket these hours fall in — regular, overtime and so
     /// on. `getHoursDistributionTypeID()`.
-    pub fn hours_distribution_type_id(&self) -> Option<HoursDistributionTypeId> {
+    pub fn hours_distribution_type_id(&self) -> HoursDistributionTypeId {
         self.hours_distribution_type_id
     }
 
@@ -150,7 +150,7 @@ impl HoursDistribution {
     }
 
     /// `setHoursDistributionTypeID()`.
-    pub fn set_hours_distribution_type_id(&mut self, id: Option<HoursDistributionTypeId>) {
+    pub fn set_hours_distribution_type_id(&mut self, id: HoursDistributionTypeId) {
         self.hours_distribution_type_id = id;
     }
 
@@ -175,12 +175,8 @@ impl HoursDistribution {
     }
 
     /// Whether this distribution sits in a given bucket. `isOfType(int)`.
-    ///
-    /// Java compares `Integer == int`, which unboxes: a distribution with no
-    /// type id throws rather than answering `false`. An untyped distribution is
-    /// in no bucket under any reading, so it answers `false` here.
     pub fn is_of_type(&self, hours_distribution_type_id: HoursDistributionTypeId) -> bool {
-        self.hours_distribution_type_id == Some(hours_distribution_type_id)
+        self.hours_distribution_type_id == hours_distribution_type_id
     }
 
     /// `calculateTotalCosts()` — note it rounds to **currency** precision, four
@@ -196,7 +192,7 @@ mod tests {
     use super::*;
 
     fn distribution() -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(11), LocalDate::of(2010, 1, 2), Some(HoursDistributionType::REGULAR_ID), 8.0, 10.0)
+        HoursDistribution::new(PropertyId::from_u128(11), LocalDate::of(2010, 1, 2), HoursDistributionType::REGULAR_ID, 8.0, 10.0)
     }
 
     #[test]
@@ -232,7 +228,7 @@ mod tests {
     #[test]
     fn the_cost_is_rounded_to_currency_precision() {
         // Four places, not two: 3 * 3.33333 = 9.99999 -> 10.0 at 4dp.
-        let mut d = HoursDistribution::new(PropertyId::from_u128(11), LocalDate::of(2010, 1, 2), None, 3.0, 3.33333);
+        let mut d = HoursDistribution::new(PropertyId::from_u128(11), LocalDate::of(2010, 1, 2), HoursDistributionType::OVERTIME_ID, 3.0, 3.33333);
         assert_eq!(d.total_costs(), 10.0);
 
         d.set_base_rate(1.000_05);
@@ -271,13 +267,6 @@ mod tests {
     fn a_distribution_is_of_exactly_one_type() {
         assert!(distribution().is_of_type(HoursDistributionType::REGULAR_ID));
         assert!(!distribution().is_of_type(HoursDistributionType::OVERTIME_ID));
-    }
-
-    #[test]
-    fn an_untyped_distribution_is_of_no_type() {
-        // Java unboxes and throws here; no bucket is the only sound reading.
-        let untyped = HoursDistribution::new(PropertyId::from_u128(11), LocalDate::of(2010, 1, 2), None, 8.0, 10.0);
-        assert!(!untyped.is_of_type(HoursDistributionType::REGULAR_ID));
     }
 
     #[test]

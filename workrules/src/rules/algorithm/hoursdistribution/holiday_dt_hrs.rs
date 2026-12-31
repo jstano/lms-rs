@@ -213,7 +213,7 @@ mod tests {
         HoursDistribution::new(
             PROPERTY,
             date,
-            Some(HoursDistributionType::REGULAR_ID),
+            HoursDistributionType::REGULAR_ID,
             hours,
             10.0,
         )
@@ -240,12 +240,12 @@ mod tests {
         );
         assert_eq!(
             distributions[0].hours_distribution_type_id(),
-            Some(HoursDistributionType::REGULAR_ID)
+            HoursDistributionType::REGULAR_ID
         );
         assert_eq!(distributions[1].hours(), 8.0);
         assert_eq!(
             distributions[1].hours_distribution_type_id(),
-            Some(HoursDistributionType::DT_ID)
+            HoursDistributionType::DT_ID
         );
     }
 
@@ -448,7 +448,7 @@ mod java_parity_tests {
         HoursDistribution::new(
             PROPERTY,
             date,
-            Some(HoursDistributionType::REGULAR_ID),
+            HoursDistributionType::REGULAR_ID,
             hours,
             0.0,
         )
@@ -533,13 +533,13 @@ mod java_parity_tests {
 
         assert_eq!(distributions.len(), 3);
         assert!(distributions.iter().any(|d| d.date() == today()
-            && d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID)
+            && d.hours_distribution_type_id() == HoursDistributionType::REGULAR_ID
             && d.hours() == 6.0));
         assert!(distributions.iter().any(|d| d.date() == tomorrow()
-            && d.hours_distribution_type_id() == Some(HoursDistributionType::REGULAR_ID)
+            && d.hours_distribution_type_id() == HoursDistributionType::REGULAR_ID
             && d.hours() == 0.0));
         assert!(distributions.iter().any(|d| d.date() == tomorrow()
-            && d.hours_distribution_type_id() == Some(HoursDistributionType::DT_ID)
+            && d.hours_distribution_type_id() == HoursDistributionType::DT_ID
             && d.hours() == 2.0));
     }
 }

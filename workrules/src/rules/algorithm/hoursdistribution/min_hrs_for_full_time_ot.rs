@@ -727,7 +727,7 @@ mod tests {
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 date,
-                Some(REGULAR),
+                REGULAR,
                 hours,
                 0.0,
             )])
@@ -820,7 +820,7 @@ mod tests {
             .map(|d| {
                 (
                     d.date(),
-                    d.hours_distribution_type_id().unwrap_or(HoursDistributionTypeId::from_u128(0)),
+                    d.hours_distribution_type_id(),
                     d.hours(),
                 )
             })
@@ -906,8 +906,8 @@ mod tests {
         let two_rows = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, jan(0), ShiftType::Actual, Vec::new())
             .with_net_hours(8.0)
             .with_hours_distributions(vec![
-                HoursDistribution::new(PropertyId::from_u128(1), jan(0), Some(REGULAR), 4.0, 0.0),
-                HoursDistribution::new(PropertyId::from_u128(1), jan(0), Some(REGULAR), 4.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(1), jan(0), REGULAR, 4.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(1), jan(0), REGULAR, 4.0, 0.0),
             ]);
         let mut card = card(vec![two_rows]);
 
@@ -1098,8 +1098,8 @@ mod java_parity_tests {
     fn distributions_from_a_previous_period_are_not_counted_toward_ot() {
         let part_closed = EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, jan(-1), ShiftType::Actual, Vec::new())
             .with_hours_distributions(vec![
-                HoursDistribution::new(PropertyId::from_u128(1), jan(-1), Some(REGULAR), 8.0, 0.0),
-                HoursDistribution::new(PropertyId::from_u128(1), jan(0), Some(REGULAR), 4.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(1), jan(-1), REGULAR, 8.0, 0.0),
+                HoursDistribution::new(PropertyId::from_u128(1), jan(0), REGULAR, 4.0, 0.0),
             ]);
 
         let mut card = card(vec![

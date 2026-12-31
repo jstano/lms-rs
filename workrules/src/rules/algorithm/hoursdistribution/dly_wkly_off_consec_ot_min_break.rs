@@ -532,8 +532,7 @@ fn break_overtime(
         .hours_distributions()
         .iter()
         .filter(|d| {
-            d.hours_distribution_type_id()
-                .is_some_and(|id| regular_buckets.contains(&id))
+            regular_buckets.contains(&d.hours_distribution_type_id())
                 && d.date() == date
         })
         .map(|d| d.original_hours())
@@ -612,7 +611,7 @@ mod tests {
             .with_hours_distributions(vec![HoursDistribution::new(
                 PropertyId::from_u128(1),
                 day(date_offset),
-                Some(REGULAR),
+                REGULAR,
                 hours,
                 0.0,
             )])
@@ -677,7 +676,7 @@ mod tests {
         let mut rows: Vec<(HoursDistributionTypeId, f64)> = card.shifts()[shift_index]
             .hours_distributions()
             .iter()
-            .map(|d| (d.hours_distribution_type_id().unwrap_or(HoursDistributionTypeId::from_u128(0)), d.hours()))
+            .map(|d| (d.hours_distribution_type_id(), d.hours()))
             .collect();
         let rank = |type_id| [HoursDistributionType::REGULAR_ID, HoursDistributionType::OVERTIME_ID, HoursDistributionType::DT_ID].iter().position(|id| *id == type_id);
         rows.sort_by(|a, b| rank(a.0).cmp(&rank(b.0)).then(a.1.total_cmp(&b.1)));
@@ -749,7 +748,7 @@ mod tests {
                     .with_hours_distributions(vec![HoursDistribution::new(
                         PropertyId::from_u128(1),
                         day(0),
-                        Some(REGULAR),
+                        REGULAR,
                         4.0,
                         0.0,
                     )]),

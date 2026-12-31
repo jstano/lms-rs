@@ -85,6 +85,7 @@ pub fn add_overtime_rate(earning: &mut EmployeeEarning, rate: f64) {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, JobId, PropertyId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -95,7 +96,7 @@ mod tests {
 
     #[test]
     fn set_overtime_rates_writes_premium_rate_and_rule_item() {
-        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2016, 6, 1), None, 0.0, 0.0);
+        let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2016, 6, 1), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
         let rule_item = RI::new(RuleItemId::from_u128(9), RuleSetId::from_u128(1), "OT", RuleClass::JobOrr, RuleParams::new());
 
         set_overtime_rates(&mut distribution, 12.0, &rule_item);

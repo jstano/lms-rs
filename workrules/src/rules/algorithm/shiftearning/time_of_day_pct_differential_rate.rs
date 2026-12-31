@@ -471,7 +471,7 @@ mod tests {
         EmployeeShiftPunch::new(id, t, PunchSource::Clock, when)
     }
     fn dist(date: LocalDate, hours: f64) -> HoursDistribution {
-        let mut d = HoursDistribution::new(PropertyId::from_u128(1), date, Some(HoursDistributionType::REGULAR_ID), hours, 0.0);
+        let mut d = HoursDistribution::new(PropertyId::from_u128(1), date, HoursDistributionType::REGULAR_ID, hours, 0.0);
         d.set_original_hours(hours);
         d
     }

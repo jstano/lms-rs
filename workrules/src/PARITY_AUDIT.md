@@ -2507,9 +2507,8 @@ Ground truth for the implementation side is `ActualsTimeCard.java` and its four
     `Property` is reached by id here. Both current call sites read the weekly
     map directly.
 
-26. **`HoursDistribution.isOfType` answers `false` for an untyped
-    distribution.** Java compares `Integer == int`, which unboxes and throws.
-    An untyped distribution is in no bucket under any reading.
+26. **No longer applies.** An `HoursDistribution` always has a type ID, as the schema has it,
+    so there is no untyped distribution for `isOfType` to answer for.
 
 27. **`getDatesWithHoursDistributions` returns a sorted `Vec`, not a
     `HashSet`.** Nothing depends on the hash order, and a caller that iterates

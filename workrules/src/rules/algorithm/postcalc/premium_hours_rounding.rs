@@ -82,10 +82,10 @@ impl PostCalcRule for PremiumHoursRoundingRule {
         for distribution in shift.hours_distributions_mut() {
             let hours = distribution.hours();
             match distribution.hours_distribution_type_id() {
-                Some(HoursDistributionType::OVERTIME_ID) => {
+                HoursDistributionType::OVERTIME_ID => {
                     round_premium_hours(hours, round_ot, ot_minutes, distribution)
                 }
-                Some(HoursDistributionType::DT_ID) => {
+                HoursDistributionType::DT_ID => {
                     round_premium_hours(hours, round_dt, dt_minutes, distribution)
                 }
                 _ => {}
@@ -105,7 +105,7 @@ mod tests {
     use crate::rules::rule_class::RuleClass;
 
     fn dist(hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2010, 11, 21), Some(HoursDistributionType::OVERTIME_ID), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2010, 11, 21), HoursDistributionType::OVERTIME_ID, hours, 0.0)
     }
 
     // ---- java_parity_tests: PremiumHoursRoundingRuleImplTest.groovy ----
@@ -160,7 +160,7 @@ mod tests {
         .with_hours_distributions(distributions)
     }
     fn typed(type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2010, 11, 21), Some(type_id), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2010, 11, 21), type_id, hours, 0.0)
     }
     fn item(ot: &str, up_ot: &str, dt: &str, up_dt: &str) -> RuleItem {
         RuleItem::new(

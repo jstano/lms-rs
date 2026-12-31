@@ -244,7 +244,7 @@ mod tests {
     }
 
     fn regular(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, REGULAR, hours, 0.0)
     }
 
     fn shift(
@@ -275,7 +275,7 @@ mod tests {
         RuleItem::new(RuleItemId::from_u128(1), RuleSetId::from_u128(1), "", RuleClass::ScheduledShiftOtHdr, rule_params)
     }
 
-    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(LocalDate, Option<HoursDistributionTypeId>, f64)> {
+    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(LocalDate, HoursDistributionTypeId, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -301,8 +301,8 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 8.0),
-                (today(), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 8.0),
+                (today(), OVERTIME, 2.0)
             ]
         );
     }
@@ -322,7 +322,7 @@ mod tests {
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(today(), Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(today(), REGULAR, 8.0)]);
     }
 
     #[test]
@@ -340,7 +340,7 @@ mod tests {
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(today(), Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(today(), REGULAR, 8.0)]);
     }
 
     #[test]
@@ -367,7 +367,7 @@ mod tests {
 
         assert_eq!(
             rows(&one_minute_late, 0),
-            vec![(today(), Some(REGULAR), 10.0)]
+            vec![(today(), REGULAR, 10.0)]
         );
     }
 
@@ -396,8 +396,8 @@ mod tests {
             assert_eq!(
                 rows(&card, 0),
                 vec![
-                    (today(), Some(REGULAR), 8.0),
-                    (today(), Some(OVERTIME), 2.0)
+                    (today(), REGULAR, 8.0),
+                    (today(), OVERTIME, 2.0)
                 ],
                 "a schedule exactly on the window edge still matches"
             );
@@ -425,8 +425,8 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 8.0),
-                (today(), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 8.0),
+                (today(), OVERTIME, 2.0)
             ],
             "the 04:30 schedule is nearer than the 03:00 one"
         );
@@ -453,8 +453,8 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 6.0),
-                (today(), Some(OVERTIME), 4.0)
+                (today(), REGULAR, 6.0),
+                (today(), OVERTIME, 4.0)
             ],
             "the six-hour schedule listed first"
         );
@@ -473,7 +473,7 @@ mod tests {
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(today(), Some(REGULAR), 10.0)]);
+        assert_eq!(rows(&card, 0), vec![(today(), REGULAR, 10.0)]);
     }
 
     #[test]
@@ -488,7 +488,7 @@ mod tests {
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(today(), Some(REGULAR), 10.0)]);
+        assert_eq!(rows(&card, 0), vec![(today(), REGULAR, 10.0)]);
     }
 
     #[test]
@@ -508,7 +508,7 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(today(), Some(REGULAR), 5.0)],
+            vec![(today(), REGULAR, 5.0)],
             "five hours is under the default minimum of eight"
         );
     }
@@ -531,8 +531,8 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 6.0),
-                (today(), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 6.0),
+                (today(), OVERTIME, 2.0)
             ]
         );
     }
@@ -553,7 +553,7 @@ mod tests {
 
         ScheduledShiftOTRule.execute(&mut card, &week(), &rule_item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(today(), Some(REGULAR), 10.0)]);
+        assert_eq!(rows(&card, 0), vec![(today(), REGULAR, 10.0)]);
     }
 
     #[test]
@@ -575,9 +575,9 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 2.0),
-                (today().plus_days(1), Some(REGULAR), 6.0),
-                (today().plus_days(1), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 2.0),
+                (today().plus_days(1), REGULAR, 6.0),
+                (today().plus_days(1), OVERTIME, 2.0)
             ]
         );
     }
@@ -600,10 +600,10 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 6.0),
-                (today().plus_days(1), Some(REGULAR), 0.0),
-                (today().plus_days(1), Some(OVERTIME), 2.0),
-                (today(), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 6.0),
+                (today().plus_days(1), REGULAR, 0.0),
+                (today().plus_days(1), OVERTIME, 2.0),
+                (today(), OVERTIME, 2.0)
             ],
             "four hours over: two from the second day, then two from the first"
         );
@@ -641,9 +641,9 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 2.0),
-                (today().plus_days(1), Some(REGULAR), 4.0),
-                (today().plus_days(1), Some(OVERTIME), 4.0)
+                (today(), REGULAR, 2.0),
+                (today().plus_days(1), REGULAR, 4.0),
+                (today().plus_days(1), OVERTIME, 4.0)
             ],
             "the closed first day contributes nothing and keeps its hours"
         );
@@ -659,7 +659,7 @@ mod tests {
                 10.0,
                 vec![
                     regular(today(), 6.0),
-                    HoursDistribution::new(PropertyId::from_u128(1), today(), Some(OVERTIME), 4.0, 0.0),
+                    HoursDistribution::new(PropertyId::from_u128(1), today(), OVERTIME, 4.0, 0.0),
                 ],
             )],
             vec![shift(EmployeeShiftId::from_u128(2), at(0, 0), at(0, 8), 8.0, Vec::new())],
@@ -670,9 +670,9 @@ mod tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 4.0),
-                (today(), Some(OVERTIME), 4.0),
-                (today(), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 4.0),
+                (today(), OVERTIME, 4.0),
+                (today(), OVERTIME, 2.0)
             ],
             "only the regular row absorbs, and the existing overtime row is untouched"
         );
@@ -725,7 +725,7 @@ mod java_parity_tests {
     }
 
     fn distribution(date: LocalDate, type_id: HoursDistributionTypeId, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(type_id), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, type_id, hours, 0.0)
     }
 
     fn shift(
@@ -760,7 +760,7 @@ mod java_parity_tests {
         RuleItem::new(RuleItemId::from_u128(0), RuleSetId::from_u128(1), "", RuleClass::ScheduledShiftOtHdr, rule_params)
     }
 
-    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(LocalDate, Option<HoursDistributionTypeId>, f64)> {
+    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(LocalDate, HoursDistributionTypeId, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -837,7 +837,7 @@ mod java_parity_tests {
 
         ScheduledShiftOTRule.execute(&mut card, &work_week(), &rule_item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(today(), Some(REGULAR), 5.0)]);
+        assert_eq!(rows(&card, 0), vec![(today(), REGULAR, 5.0)]);
     }
 
     #[test]
@@ -856,7 +856,7 @@ mod java_parity_tests {
 
         ScheduledShiftOTRule.execute(&mut card, &work_week(), &rule_item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(today(), Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(today(), REGULAR, 8.0)]);
     }
 
     #[test]
@@ -882,7 +882,7 @@ mod java_parity_tests {
 
         ScheduledShiftOTRule.execute(&mut card, &work_week(), &rule_item(&[]));
 
-        assert_eq!(rows(&card, 0), vec![(today(), Some(REGULAR), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(today(), REGULAR, 8.0)]);
     }
 
     #[test]
@@ -911,8 +911,8 @@ mod java_parity_tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 8.0),
-                (today(), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 8.0),
+                (today(), OVERTIME, 2.0)
             ]
         );
     }
@@ -946,9 +946,9 @@ mod java_parity_tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 2.0),
-                (day(1), Some(REGULAR), 6.0),
-                (day(1), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 2.0),
+                (day(1), REGULAR, 6.0),
+                (day(1), OVERTIME, 2.0)
             ]
         );
     }
@@ -986,10 +986,10 @@ mod java_parity_tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 6.0),
-                (day(1), Some(REGULAR), 0.0),
-                (day(1), Some(OVERTIME), 2.0),
-                (today(), Some(OVERTIME), 2.0)
+                (today(), REGULAR, 6.0),
+                (day(1), REGULAR, 0.0),
+                (day(1), OVERTIME, 2.0),
+                (today(), OVERTIME, 2.0)
             ]
         );
     }
@@ -1034,8 +1034,8 @@ mod java_parity_tests {
         assert_eq!(
             rows(&card, 0),
             vec![
-                (today(), Some(REGULAR), 2.0),
-                (today(), Some(OVERTIME), 6.0)
+                (today(), REGULAR, 2.0),
+                (today(), OVERTIME, 6.0)
             ],
             "the two-hour schedule starts at the same instant as the shift"
         );

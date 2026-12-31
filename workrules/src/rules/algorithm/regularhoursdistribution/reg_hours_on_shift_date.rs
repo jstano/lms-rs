@@ -88,7 +88,7 @@ mod tests {
         assert_eq!(distribution.original_hours(), 8.0);
         assert_eq!(
             distribution.hours_distribution_type_id(),
-            Some(HoursDistributionType::REGULAR_ID)
+            HoursDistributionType::REGULAR_ID
         );
         assert_eq!(distribution.hours_rule_item_id(), Some(RuleItemId::from_u128(7)));
     }
@@ -104,7 +104,7 @@ mod tests {
 
         assert_eq!(
             shift.hours_distributions()[0].hours_distribution_type_id(),
-            Some(ids::HoursDistributionTypeId::from_u128(3))
+            ids::HoursDistributionTypeId::from_u128(3)
         );
     }
 }

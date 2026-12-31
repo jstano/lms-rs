@@ -329,6 +329,7 @@ mod registry_tests {
 /// Fixtures shared by the slice's rule tests.
 #[cfg(test)]
 pub(crate) mod fixtures {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
@@ -424,7 +425,7 @@ pub(crate) mod fixtures {
     /// A shift carrying one distribution of `original_hours` dated `date`.
     pub fn shift_with_hours(date: LocalDate, original_hours: f64) -> EmployeeShift {
         EmployeeShift::test(EmployeeShiftId::from_u128(1), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new()).with_hours_distributions(
-            vec![HoursDistribution::new(PropertyId::from_u128(1), date, None, original_hours, 0.0)],
+            vec![HoursDistribution::new(PropertyId::from_u128(1), date, HoursDistributionType::OVERTIME_ID, original_hours, 0.0)],
         )
     }
 

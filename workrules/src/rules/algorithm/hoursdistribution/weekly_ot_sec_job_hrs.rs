@@ -294,7 +294,7 @@ mod tests {
         HoursDistribution::new(
             PropertyId::from_u128(1),
             date,
-            Some(HoursDistributionType::REGULAR_ID),
+            HoursDistributionType::REGULAR_ID,
             hours,
             10.0,
         )
@@ -323,7 +323,7 @@ mod tests {
     }
 
     /// Every distribution on a shift, as `(type id, hours)`.
-    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(Option<HoursDistributionTypeId>, f64)> {
+    fn rows(card: &TimeCardData, shift_index: usize) -> Vec<(HoursDistributionTypeId, f64)> {
         card.shifts()[shift_index]
             .hours_distributions()
             .iter()
@@ -337,7 +337,7 @@ mod tests {
 
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("40.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(HoursDistributionType::REGULAR_ID), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(HoursDistributionType::REGULAR_ID, 8.0)]);
     }
 
     #[test]
@@ -346,7 +346,7 @@ mod tests {
 
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("8.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(HoursDistributionType::REGULAR_ID), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(HoursDistributionType::REGULAR_ID, 8.0)]);
     }
 
     #[test]
@@ -360,10 +360,10 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(Some(HoursDistributionType::REGULAR_ID), 8.0)],
+            vec![(HoursDistributionType::REGULAR_ID, 8.0)],
             "the home job is whole"
         );
-        assert_eq!(rows(&card, 1), vec![(Some(HoursDistributionType::REGULAR_ID), 2.0), (Some(HoursDistributionType::OVERTIME_ID), 6.0)]);
+        assert_eq!(rows(&card, 1), vec![(HoursDistributionType::REGULAR_ID, 2.0), (HoursDistributionType::OVERTIME_ID, 6.0)]);
     }
 
     #[test]
@@ -377,8 +377,8 @@ mod tests {
         // job only has 4 to give.
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("5.0"));
 
-        assert_eq!(rows(&card, 1), vec![(Some(HoursDistributionType::REGULAR_ID), 0.0), (Some(HoursDistributionType::OVERTIME_ID), 4.0)]);
-        assert_eq!(rows(&card, 0), vec![(Some(HoursDistributionType::REGULAR_ID), 5.0), (Some(HoursDistributionType::OVERTIME_ID), 3.0)]);
+        assert_eq!(rows(&card, 1), vec![(HoursDistributionType::REGULAR_ID, 0.0), (HoursDistributionType::OVERTIME_ID, 4.0)]);
+        assert_eq!(rows(&card, 0), vec![(HoursDistributionType::REGULAR_ID, 5.0), (HoursDistributionType::OVERTIME_ID, 3.0)]);
     }
 
     #[test]
@@ -390,8 +390,8 @@ mod tests {
 
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("12.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(HoursDistributionType::REGULAR_ID), 8.0)], "the earlier shift");
-        assert_eq!(rows(&card, 1), vec![(Some(HoursDistributionType::REGULAR_ID), 4.0), (Some(HoursDistributionType::OVERTIME_ID), 4.0)]);
+        assert_eq!(rows(&card, 0), vec![(HoursDistributionType::REGULAR_ID, 8.0)], "the earlier shift");
+        assert_eq!(rows(&card, 1), vec![(HoursDistributionType::REGULAR_ID, 4.0), (HoursDistributionType::OVERTIME_ID, 4.0)]);
     }
 
     #[test]
@@ -405,10 +405,10 @@ mod tests {
 
         assert_eq!(
             rows(&card, 0),
-            vec![(Some(HoursDistributionType::REGULAR_ID), 40.0)],
+            vec![(HoursDistributionType::REGULAR_ID, 40.0)],
             "the exempt shift's forty hours are not in the week's total"
         );
-        assert_eq!(rows(&card, 1), vec![(Some(HoursDistributionType::REGULAR_ID), 8.0)], "so nothing is over");
+        assert_eq!(rows(&card, 1), vec![(HoursDistributionType::REGULAR_ID, 8.0)], "so nothing is over");
     }
 
     #[test]
@@ -424,8 +424,8 @@ mod tests {
 
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("10.0"));
 
-        assert_eq!(rows(&card, 1), vec![(Some(HoursDistributionType::REGULAR_ID), 2.0), (Some(HoursDistributionType::OVERTIME_ID), 6.0)]);
-        assert_eq!(rows(&card, 0), vec![(Some(HoursDistributionType::REGULAR_ID), 8.0)], "closed, so untouched");
+        assert_eq!(rows(&card, 1), vec![(HoursDistributionType::REGULAR_ID, 2.0), (HoursDistributionType::OVERTIME_ID, 6.0)]);
+        assert_eq!(rows(&card, 0), vec![(HoursDistributionType::REGULAR_ID, 8.0)], "closed, so untouched");
     }
 
     #[test]
@@ -437,7 +437,7 @@ mod tests {
 
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("4.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(HoursDistributionType::REGULAR_ID), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(HoursDistributionType::REGULAR_ID, 8.0)]);
     }
 
     #[test]
@@ -452,13 +452,13 @@ mod tests {
 
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("10.0"));
 
-        assert_eq!(rows(&card, 1), vec![(Some(HoursDistributionType::REGULAR_ID), 2.0), (Some(HoursDistributionType::OVERTIME_ID), 6.0)]);
+        assert_eq!(rows(&card, 1), vec![(HoursDistributionType::REGULAR_ID, 2.0), (HoursDistributionType::OVERTIME_ID, 6.0)]);
 
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("10.0"));
 
         assert_eq!(
             rows(&card, 1),
-            vec![(Some(HoursDistributionType::REGULAR_ID), -4.0), (Some(HoursDistributionType::OVERTIME_ID), 6.0), (Some(HoursDistributionType::OVERTIME_ID), 6.0)],
+            vec![(HoursDistributionType::REGULAR_ID, -4.0), (HoursDistributionType::OVERTIME_ID, 6.0), (HoursDistributionType::OVERTIME_ID, 6.0)],
             "2 - 6 = -4, and a second premium row beside the first"
         );
     }
@@ -472,8 +472,8 @@ mod tests {
 
         WeeklyOTSecJobHrsRule.execute(&mut card, &week(), &rule_item("4.0"));
 
-        assert_eq!(rows(&card, 0), vec![(Some(HoursDistributionType::REGULAR_ID), 4.0), (Some(HoursDistributionType::OVERTIME_ID), 4.0)]);
-        assert_eq!(rows(&card, 1), vec![(Some(HoursDistributionType::REGULAR_ID), 8.0)]);
+        assert_eq!(rows(&card, 0), vec![(HoursDistributionType::REGULAR_ID, 4.0), (HoursDistributionType::OVERTIME_ID, 4.0)]);
+        assert_eq!(rows(&card, 1), vec![(HoursDistributionType::REGULAR_ID, 8.0)]);
     }
 }
 
@@ -554,7 +554,7 @@ mod java_parity_tests {
     }
 
     fn distribution(date: LocalDate, hours: f64) -> HoursDistribution {
-        HoursDistribution::new(PropertyId::from_u128(1), date, Some(REGULAR), hours, 0.0)
+        HoursDistribution::new(PropertyId::from_u128(1), date, REGULAR, hours, 0.0)
     }
 
     fn shift(
@@ -637,7 +637,7 @@ mod java_parity_tests {
         let row = |date: LocalDate, type_id: HoursDistributionTypeId| {
             split
                 .iter()
-                .find(|d| d.date() == date && d.hours_distribution_type_id() == Some(type_id))
+                .find(|d| d.date() == date && d.hours_distribution_type_id() == type_id)
                 .map(|d| d.hours())
         };
 

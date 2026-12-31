@@ -54,7 +54,7 @@ pub fn create_distribution(
     let mut distribution = HoursDistribution::new(
         property_id,
         distribution_date,
-        Some(hours_distribution_type_id),
+        hours_distribution_type_id,
         hours,
         base_rate,
     );
@@ -197,7 +197,7 @@ mod tests {
         HoursDistribution::new(
             PropertyId::from_u128(11),
             LocalDate::of(2010, 1, 4),
-            Some(HoursDistributionType::REGULAR_ID),
+            HoursDistributionType::REGULAR_ID,
             8.0,
             10.0,
         )
@@ -217,7 +217,7 @@ mod tests {
         assert_eq!(premium.base_rate(), 10.0);
         assert_eq!(
             premium.hours_distribution_type_id(),
-            Some(HoursDistributionType::OVERTIME_ID)
+            HoursDistributionType::OVERTIME_ID
         );
         assert_eq!(premium.hours(), 2.0);
     }

@@ -177,6 +177,7 @@ fn config_for(rule_class: RuleClass) -> &'static dyn RuleConfig {
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, PropertyId, RuleSetId};
     use super::*;
     use crate::common::enums::earning_source::EarningSource;
@@ -281,7 +282,7 @@ mod tests {
         let tomorrow = today().plus_days(1);
         let shift = |id| {
             EmployeeShift::test(id, EmployeeId::from_u128(1), JOB, tomorrow, ShiftType::Actual, Vec::new())
-                .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), tomorrow, None, 1.0, 0.0)])
+                .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), tomorrow, HoursDistributionType::OVERTIME_ID, 1.0, 0.0)])
         };
         TimeCardData::new()
             .with_employee(employee())

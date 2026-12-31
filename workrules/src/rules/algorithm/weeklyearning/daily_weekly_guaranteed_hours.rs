@@ -299,7 +299,7 @@ mod tests {
         let date = today().plus_days(i64::from(day));
         EmployeeShift::test(EmployeeShiftId::from_u128((day + 10) as u128), EmployeeId::from_u128(1), JOB, date, ShiftType::Actual, Vec::new())
             .with_net_hours(8.0)
-            .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), date, Some(HoursDistributionType::REGULAR_ID), 8.0, 0.0)])
+            .with_hours_distributions(vec![HoursDistribution::new(PropertyId::from_u128(1), date, HoursDistributionType::REGULAR_ID, 8.0, 0.0)])
     }
 
     fn five_shifts() -> Vec<EmployeeShift> {

@@ -336,6 +336,7 @@ fn rate_for_highest_paid(
 
 #[cfg(test)]
 mod tests {
+    use crate::entity::hours_distribution_type::HoursDistributionType;
     use ids::{EarningTypeId, EmployeeEarningId, EmployeeId, EmployeeJobStatusId, EmployeeShiftId, RuleItemId, RuleSetId};
     use super::*;
     use crate::common::enums::earn_type::EarnType;
@@ -416,7 +417,7 @@ mod tests {
             .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0)]);
         let checked_shift = shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0);
         let mut distribution =
-            HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+            HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
         let rule =
             CombinationJobsRegRateRule::new(FixedPeriodEnd(PERIOD_END()), regular_earning_types());
 
@@ -494,7 +495,7 @@ mod tests {
                 .with_employee(employee())
                 .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0)]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -548,7 +549,7 @@ mod tests {
                 .with_shifts(vec![shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 5.0)]);
             dataset = dataset.with_calculation_start_date(LocalDate::of(2015, 10, 19));
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 18), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 18), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -576,7 +577,7 @@ mod tests {
                     shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 3.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -609,7 +610,7 @@ mod tests {
                     shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 3.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             let params = rule_params! {
                 HOURS_THRESHOLD => "4", DAYS_THRESHOLD => "2",
                 HIGHER_CLASSIFICATION_MUST_BE_SEPARATE_JOB => "false",
@@ -640,7 +641,7 @@ mod tests {
                     shift_with_errors(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 4.0, true, ShiftType::Actual),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -674,7 +675,7 @@ mod tests {
                     ),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -779,7 +780,7 @@ mod tests {
                     ),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             let rule = CombinationJobsRegRateRule::new(FixedPeriodEnd(PERIOD_END()), earning_types);
 
             rule.execute_for_shift(
@@ -809,7 +810,7 @@ mod tests {
                     shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 3.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
             rule().execute_for_shift(
@@ -834,7 +835,7 @@ mod tests {
                     shift(LocalDate::of(2015, 10, 21), JobId::from_u128(2), 4.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
             rule().execute_for_shift(
@@ -861,7 +862,7 @@ mod tests {
                     shift(LocalDate::of(2015, 10, 21), JobId::from_u128(1), 4.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
             rule().execute_for_shift(
@@ -887,7 +888,7 @@ mod tests {
                     shift(LocalDate::of(2015, 10, 22), JobId::from_u128(1), 5.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 21), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             let params = rule_params! { DAYS_THRESHOLD => "2" };
 
             rule().execute_for_shift(
@@ -917,7 +918,7 @@ mod tests {
                     shift(LocalDate::of(2015, 10, 22), JobId::from_u128(1), 4.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -948,7 +949,7 @@ mod tests {
 
             let mut checked = shift(LocalDate::of(2015, 10, 20), JobId::from_u128(1), 8.0);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 20), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 20), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             rule().execute_for_shift(
                 &checked,
                 &mut distribution,
@@ -959,7 +960,7 @@ mod tests {
 
             checked = shift(LocalDate::of(2015, 10, 22), JobId::from_u128(2), 8.0);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 22), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             rule().execute_for_shift(
                 &checked,
                 &mut distribution,
@@ -970,7 +971,7 @@ mod tests {
 
             checked = shift(LocalDate::of(2015, 10, 24), JobId::from_u128(3), 3.0);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 24), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2015, 10, 24), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             rule().execute_for_shift(&checked, &mut distribution, &dataset, &rule_item(RuleItemId::from_u128(1), params));
             assert_eq!(distribution.base_rate(), 12.0);
         }
@@ -1029,7 +1030,7 @@ mod tests {
                     shift(shift_date, JobId::from_u128(1), 8.0),
                     shift(RATE_CHANGE_DATE(), JobId::from_u128(1), 8.0),
                 ]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1058,7 +1059,7 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1096,7 +1097,7 @@ mod tests {
                     shift(shift_date, JobId::from_u128(1), 8.0),
                     shift(RATE_CHANGE_DATE(), JobId::from_u128(1), 8.0),
                 ]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1126,7 +1127,7 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1160,7 +1161,7 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0)]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1190,7 +1191,7 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(employee)
                 .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1298,7 +1299,7 @@ mod tests {
                     shift(shift_date, JobId::from_u128(1), 8.0),
                     shift(RATE_CHANGE_DATE(), JobId::from_u128(1), 8.0),
                 ]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(&checked_shift, &mut distribution, &dataset, &item(None));
 
@@ -1327,7 +1328,7 @@ mod tests {
                     shift(LocalDate::of(2025, 12, 24), JobId::from_u128(1), 8.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2025, 12, 24), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2025, 12, 24), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1367,7 +1368,7 @@ mod tests {
                     shift(LocalDate::of(2025, 12, 26), JobId::from_u128(1), 8.0),
                 ]);
             let mut distribution =
-                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2025, 12, 23), None, 0.0, 0.0);
+                HoursDistribution::new(PropertyId::from_u128(1), LocalDate::of(2025, 12, 23), HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1421,7 +1422,7 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(split_employee(12.0))
                 .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1442,7 +1443,7 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(split_employee(12.0))
                 .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1463,7 +1464,7 @@ mod tests {
             let dataset = TimeCardData::new()
                 .with_employee(split_employee(20.0))
                 .with_shifts(vec![shift(shift_date, JobId::from_u128(1), 8.0), shift(shift_date, JobId::from_u128(2), 4.0)]);
-            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, None, 0.0, 0.0);
+            let mut distribution = HoursDistribution::new(PropertyId::from_u128(1), shift_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
 
             rule().execute_for_shift(
                 &checked_shift,
@@ -1495,7 +1496,7 @@ mod tests {
             let dataset_early = TimeCardData::new()
                 .with_employee(flat_employee())
                 .with_shifts(vec![shift(early_date, JobId::from_u128(1), 8.0), shift(early_date, JobId::from_u128(2), 4.0)]);
-            let mut distribution_early = HoursDistribution::new(PropertyId::from_u128(1), early_date, None, 0.0, 0.0);
+            let mut distribution_early = HoursDistribution::new(PropertyId::from_u128(1), early_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             rule().execute_for_shift(
                 &checked_early,
                 &mut distribution_early,
@@ -1508,7 +1509,7 @@ mod tests {
             let dataset_late = TimeCardData::new()
                 .with_employee(flat_employee())
                 .with_shifts(vec![shift(late_date, JobId::from_u128(1), 8.0), shift(late_date, JobId::from_u128(2), 4.0)]);
-            let mut distribution_late = HoursDistribution::new(PropertyId::from_u128(1), late_date, None, 0.0, 0.0);
+            let mut distribution_late = HoursDistribution::new(PropertyId::from_u128(1), late_date, HoursDistributionType::OVERTIME_ID, 0.0, 0.0);
             rule().execute_for_shift(
                 &checked_late,
                 &mut distribution_late,
