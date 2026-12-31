@@ -11,7 +11,8 @@ pub struct FlowPattern {
     property_id: PropertyId,
     name: String,
     total_percent: f64,
-    total_units: i32,
+    /// The sum of the periods' actual values. Java's `totalUnits`.
+    total_actual: i32,
     periods: Vec<FlowPatternPeriod>,
 }
 
@@ -20,7 +21,7 @@ impl FlowPattern {
         property_id: PropertyId,
         name: String,
         total_percent: f64,
-        total_units: i32,
+        total_actual: i32,
         periods: Vec<FlowPatternPeriod>,
     ) -> Self {
         Self {
@@ -28,7 +29,7 @@ impl FlowPattern {
             property_id,
             name,
             total_percent,
-            total_units,
+            total_actual,
             periods,
         }
     }
@@ -49,8 +50,8 @@ impl FlowPattern {
         self.total_percent
     }
 
-    pub fn total_units(&self) -> i32 {
-        self.total_units
+    pub fn total_actual(&self) -> i32 {
+        self.total_actual
     }
 
     pub fn periods(&self) -> &[FlowPatternPeriod] {

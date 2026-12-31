@@ -348,7 +348,7 @@ mechanism behind the `ADVANCED`/business-driver-related generator.
 | `property_id` | `PropertyId` |
 | `name` | `String` |
 | `total_percent` | `f64` |
-| `total_units` | `u32` |
+| `total_actual` | `i32` |
 | `periods` | `Vec<FlowPatternPeriodId>` |
 
 | `FlowPatternPeriod` field | Type |

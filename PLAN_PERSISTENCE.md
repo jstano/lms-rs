@@ -213,7 +213,7 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 - [x] `employee_job_status.pay_type_code`: required in schema, optional in `scheduler`
 - [x] `employee_job_status.contract_hours`: optional in schema and `workrules`, required in `scheduler`
 - [x] `employee_shift_punch.rounded`: optional enum in schema, `bool` in `workrules`
-- [ ] `flow_pattern.total_actual`: decimal in schema, `i32` `total_units` in `planner`
+- [x] `flow_pattern.total_actual`: decimal in schema, `i32` `total_units` in `planner`
 - [ ] `flow_plan.start_date`, `end_date`: required in schema, missing in `planner`
 - [ ] Audit every remaining Rust field against its column (only spot-checked so far). Known: `planner` `PlannedShift` has no `shift_category_id`
 - [ ] Decide whether entities that differ between crates (`Employee`, `EmployeeShift`, `PlannedShift`, `Property`) stay per-crate or move to a shared crate
@@ -232,6 +232,12 @@ For each mismatch, check the Java behaviour, then change either the Rust type or
 ## Session notes
 
 Newest first. Date, what was done, what was decided, what is left.
+
+### 2026-12-30: Phase 5, `flow_pattern.total_actual`
+
+- Decided: the Rust type is right, so the column is now `int` (legacy `decimal(19,4)`; Java maps it
+  to `int`). `planner` `total_units` is renamed to `total_actual`.
+- Left: the rest of Phase 5.
 
 ### 2026-12-30: Phase 5, `employee_shift_punch.rounded`
 
